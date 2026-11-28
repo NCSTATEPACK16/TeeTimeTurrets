@@ -296,6 +296,9 @@ function clampPolygon(poly: Polygon, fieldSize: number): Polygon {
   };
 }
 
+/** Metres from the centreline a lateral pond may reach, at most. */
+export const LATERAL_WATER_REACH_M = 80;
+
 /**
  * Water, one polygon per hazard form.
  *
@@ -334,7 +337,10 @@ export function placeWater(
       // Starts outside the mown corridor and its blend band, so it is a lateral hazard rather
       // than a fairway the player is asked to drive through.
       const inner = (half + 12) * side;
-      const outer = reach * side;
+      // No further out than `LATERAL_WATER_REACH_M`. Out to the field's edge, a big field's pond
+      // reached into the next hole: hole 18's ran some 150 m out, under hole 14's fairway, where
+      // the course blend dug a notch steeper than a cart slides on (BACKLOG #28c).
+      const outer = Math.min(reach, LATERAL_WATER_REACH_M) * side;
       return [
         clampPolygon(
           bandAt(frame, between(random, 45, 70), inner, outer),

@@ -321,17 +321,11 @@ describe("the course the game actually plays", () => {
     // real gameplay limit: a corridor's blended slope must stay under the angle a cart starts
     // sliding on, even where the hole's own unblended ground already climbs closer to it.
     //
-    // One known exception, found when this test moved from the generated course to the authored
-    // one (Stage 9): hole 14, about 38% of the way down its centreline, near course (-297, -100),
-    // where a neighbour's ground blends a notch of grade 0.64 into a corridor whose own grade is
-    // 0.02. The baked grids the sim drives on carry it too (0.66 over that patch). Fixing it moves
-    // the golden, so it is out of a refactor's scope; it is in docs/BACKLOG.md. It is pinned, not
-    // excused: no worse than today, and every other hole is held to the limit.
-    const KNOWN_NOTCH_HOLE = 13;
-    const KNOWN_NOTCH_MAX = 0.65;
+    // Hole 14 broke this when the test moved onto the authored course (Stage 9): hole 18's side
+    // pond reached 150 m off its own hole, under hole 14's fairway, and the blend dug a 0.64 notch.
+    // Side ponds are now capped (`LATERAL_WATER_REACH_M`).
     const { holes, terrain } = realCourse();
     let worstCourse = 0;
-    let worstNotch = 0;
     let worstOwn = 0;
     for (const hole of holes) {
       let previous: { course: number; own: number; x: number; z: number } | null = null;
@@ -348,8 +342,7 @@ describe("the course the game actually plays", () => {
           const run = Math.hypot(here.x - previous.x, here.z - previous.z);
           if (run > 0.05) {
             const grade = Math.abs(here.course - previous.course) / run;
-            if (hole.spec.index === KNOWN_NOTCH_HOLE) worstNotch = Math.max(worstNotch, grade);
-            else worstCourse = Math.max(worstCourse, grade);
+            worstCourse = Math.max(worstCourse, grade);
             worstOwn = Math.max(worstOwn, Math.abs(here.own - previous.own) / run);
           }
         }
@@ -360,10 +353,6 @@ describe("the course the game actually plays", () => {
     // it is a little steeper than the hole's own generator produced in isolation.
     const slideLimit = Math.tan((CART_MIN_SLOPE_SLIDE_DEG * Math.PI) / 180);
     expect(worstCourse).toBeLessThan(slideLimit);
-    // The known notch is held where it is, and must still exist: once it is fixed, this premise
-    // fails and the exception goes.
-    expect(worstNotch).toBeGreaterThan(slideLimit);
-    expect(worstNotch).toBeLessThan(KNOWN_NOTCH_MAX);
     // The control: those corridors have real steepness in them -- a causeway shoulder is the
     // steepest thing on the course -- so this is not two flat profiles agreeing with each other.
     expect(worstOwn).toBeGreaterThan(0.3);
