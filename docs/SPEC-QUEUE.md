@@ -22,7 +22,7 @@ the existing files there use. Build order is unchanged: 3.5b, 3.5c, 4b, 5, 6, 8,
 | Work | Design | What the plan must settle |
 |---|---|---|
 | **4b gamepad, controller navigation, iOS shell** | `specs/2026-11-07-ios-gamepad-and-asset-adoption-design.md` | **Built as draft #101** (28 Nov) straight from prompt C's seven slices, without a separate plan file, at the user's direction. Waits on the play-test and the Mac steps in `docs/IOS.md`. |
-| **Stage 9 refactor** | § Stage 9 | The order of the `world.ts` split, with the golden unchanged after every step. Branch `arena-only` holds 48 unmerged commits of this work (`vec.ts`, `credit.ts`, `snapshot.ts`; merged there as #86), written before Stage 3.5a and 4 changed `world.ts`. Decide whether to rebase it or redo it. |
+| **Stage 9 refactor** | `specs/2026-11-28-stage-9-refactor-design.md` | **Built as one draft PR** (28 Nov), with four slices and the hole 14 slope fix, every question built to its default. Redone on today's `world.ts` rather than rebasing `arena-only`. Waits on a short smoke match; see the spec's §8. |
 
 ## Needs a spec (decisions are still missing)
 

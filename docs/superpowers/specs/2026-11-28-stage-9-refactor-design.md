@@ -9,6 +9,10 @@ A refactor changes no behaviour. **The golden fingerprint must not move in any s
 tick, and `npm test` must stay green after every commit. That is the stage's acceptance; there is
 no play-test beyond a short smoke match.
 
+One change in this PR is not a refactor and does move the golden: the hole 14 slope fix, folded in
+at the user's request (§8). It is its own commit, and the golden is re-recorded there and nowhere
+else.
+
 What the plan asked for, and where each item lands:
 
 | Plan item | Here |
@@ -141,4 +145,66 @@ Per `docs/TEST-AND-SPEC-PITFALLS.md`, each slice's check is one the change could
 
 ## 8. Built
 
-Filled in as the slices land.
+One PR, one commit per slice, `npm test` green and `npx tsc --noEmit` clean after each.
+
+- **Slice 1 (0809864), the generator is deleted.** Gone: `courseRelaxation.ts` and its test,
+  `routing.test.ts`, and the generator's half of `course.ts`, `courseLayout.ts` and
+  `courseGeometry.ts`. The tests that used a generated course as a specimen moved to the
+  authored course (Q1) and kept their assertions. Moving them found two slope problems on the
+  authored course (BACKLOG #28c). The first is a notch on hole 14 above the slide limit, pinned
+  there as a known exception and fixed below. The second is the camber on holes 5 and 16.
+  Golden unchanged.
+- **Slice 2 (8907309), moves and renames.** `validateHole` and its constants move to
+  `sim/holeValidation.ts`, with no re-export from `course.ts` (Q2). The authored holes are
+  validated with `draftingLimits: false`, which skips the field-box and three-driver checks
+  that were written for the generator's draft. `tools/feelProbe.ts` is now
+  `tools/turretProbe.ts`, and `npm run probe` checks the authored course's holes (Q3). Golden
+  unchanged.
+- **Slice 3 (2b28faf), `world.ts` is split.** The module is about 550 lines (Q5). The logic
+  moves to the following modules:
+  - `physicsWorld.ts`: building the world, the ground, and the cart rig's bodies.
+  - `rigs.ts`: the rig type, transforms, and bot seeds and skill.
+  - `respawn.ts`: kills and respawns.
+  - `hazardRules.ts`: water and the zone.
+  - `shots.ts`: shots, the mortar, splash, hit credit and the trajectory preview.
+  - `botDriver.ts`: bot intent and routing.
+  - `simPickups.ts`: the per-tick pickup driver (Q4).
+  - `snapshot.ts`: the previous and current snapshots.
+
+  Each module function takes the `Sim`. Fields the modules need are public and marked
+  `/** @internal */`. The constructor, `stepCarts`, `holdIntent` and `stepRig` stay private.
+  `world.ts` re-exports what importers already used. The golden is unchanged and
+  `simAllocation.test.mjs` passes.
+- **The hole 14 fix (4d0ae11), at the user's request.** Hole 18's side pond ran out to its
+  field's edge, about 150 m off the hole and under hole 14's fairway. The course blend dug a
+  notch there at a grade of 0.64, against the 0.625 at which a cart slides. Side ponds now reach
+  at most `LATERAL_WATER_REACH_M` (80 m) from their centreline. The user's message suggested
+  60 m, but a 60 m cap spilled two ponds shallower than the water mesh draws and narrowed the
+  pond that the nav graph's routing test needs. At 80 m all six ponds are drawn and the worst
+  centreline grade is 0.457. `courseTerrain.test.ts` lost its hole 14 exception and fails
+  without the cap. **The golden is re-recorded, 2703140360 -> 273097205** (Linux x64). The
+  camber on holes 5 and 16 is left open, as asked.
+- **Slice 4 (26590da), cleanup.**
+  - **`sim/vec.ts`** declares `Vec2` and `Vec3` once. `course.ts`, `mapGeometry.ts` and
+    `physics/Ballistics.ts` re-export them.
+  - **No helpers in `vec.ts`.** The scan found no repeated distance, length or dot helper to
+    share: the sim does that arithmetic inline, mostly on hot paths.
+  - **`tools/importDirection.test.mjs`** replaces `simIsolation.test.mjs` and holds both rules
+    from §5. It was seen to fail on a planted `three` import in `src/sim/vec.ts`.
+    - **It reads no test files.** The sim's integration tests drive a real `Sim` through
+      `src/input/ScriptedInputSource`, and `loadout.test.ts` checks its tables against the
+      render side's. That is their purpose, and they ship in no build.
+    - **Tests still catch `three`.** A stray `three` import in a test fails it, because Vitest
+      runs tests in the node environment.
+  - **Dead members:**
+    - **Deleted, because nothing calls them:** `cartGrip`, `obstacleCorner`, and
+      `firstBlocking` with its two clip helpers (the mortar spec's "round a building" idea,
+      which `navGraph` replaced), plus `DEPOT_CLEAR_M` and `CLUBHOUSE_GAP_M` (the generator's).
+    - **No longer exported:** values used only in their own file, mainly tuning constants, plus
+      `convexHull`, `signedArea`, `pathLegs`, `blendWeight` and `upgradeValue`.
+    - **Still exported:** types used only in their own file, because they name the shapes in
+      exported signatures.
+  - Golden unchanged.
+- **Timing.** `npm test` measured back to back on this container took 74.6 s on `main` and
+  77.7 s on this branch, with an earlier run of the branch at 74.4 s. The two are level within
+  noise. Both are over the 60 s cap here, as `main` already was before this stage.

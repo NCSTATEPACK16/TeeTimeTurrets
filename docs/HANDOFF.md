@@ -1,7 +1,22 @@
 # Handoff — next session
 
 Rewritten 2026-11-23. Slice C of the Caswell look (pine straw and grass tufts, #92) was play-tested ("looks good") and merged. **Next is slice D, loblolly pines, which needs a local Blender session: prompt A in `docs/NEXT-SESSION-PROMPT.md`.** For a cloud session, **3.5c is ready to build** (27 Nov): the spec `docs/superpowers/specs/2026-11-27-mortar-and-capture-flags-design.md` is answered (every default stands; the mortar is on G, since F already fires), and the plan is `docs/superpowers/plans/2026-11-27-mortar-and-capture-flags-implementation.md`. **All three slices (the flags, the player's mortar, and bots with the golden) are built together in draft #100 (27-28 Nov), stacked at the user's request, and wait on the user's play-test. Do not merge before it.** The golden is now `1822785344` (Linux x64) and hashes both sides' `teamStrokes`. Slice 3 changed two of the spec's §4 rules; see its §4.1. #100 merged on 28 Nov. **Stage 4b is built as draft #101**, waiting on the play-test; see its section below.
-- **Stage 8, the economy, is built as a draft PR (28 Nov), waiting on the play-test.** Spec:
+- **Stage 9, the refactor, is built as a draft PR (28 Nov), waiting on a short smoke match.** Spec:
+  `docs/superpowers/specs/2026-11-28-stage-9-refactor-design.md`, every question built to its
+  default; §8 lists what each commit did. Stage 8 merged as #104.
+  - The course generator is gone. `validateHole` lives in `sim/holeValidation.ts`, and
+    `npm run probe` runs `tools/turretProbe.ts` over the authored holes.
+  - `world.ts` is split into `physicsWorld`, `rigs`, `respawn`, `hazardRules`, `shots`,
+    `botDriver`, `simPickups` and `snapshot`. Each module's functions take the `Sim`, and the
+    fields they read are marked `/** @internal */`.
+  - `sim/vec.ts` holds `Vec2` and `Vec3`. `tools/importDirection.test.mjs` replaces
+    `simIsolation.test.mjs` and also guards the Apache-to-AGPL boundary. Dead members were
+    removed.
+  - **Hole 14's slope notch is fixed** (BACKLOG #28c). Side ponds are capped at 80 m from their
+    centreline. **The golden is now `273097205`** (Linux x64). The camber on holes 5 and 16 is
+    still open, and `npm run probe` reports it.
+  - `npm test` takes about 75 s here, level with `main` on this container (§8).
+- **Stage 8, the economy, merged as #104 (28 Nov).** Spec:
   `docs/superpowers/specs/2026-11-28-stage-8-economy-design.md`, every open question built to its
   default (§8). Stage 7 was skipped: it needs a local Blender session.
   - `sim/scoring.ts`'s `MatchTally` counts each cart's enemy kills, assists (damage within 5 s of a
