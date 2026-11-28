@@ -82,7 +82,7 @@ export interface SimEvent {
 }
 
 /** How many events a log keeps. At 8 carts a busy tick writes a handful, so this is seconds. */
-export const SIM_EVENT_CAPACITY = 256;
+const SIM_EVENT_CAPACITY = 256;
 
 export class SimEventLog {
   private readonly slots: SimEvent[];

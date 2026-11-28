@@ -155,7 +155,7 @@ export const PAD_SLOTS = 4;
 /** Metres between slots on a pad, which run north from the clubhouse's own line. */
 export const PAD_SLOT_SPACING_M = 7;
 /** `SpawnPoint.hole` for a pad slot: it belongs to no hole. */
-export const NO_HOLE = -1;
+const NO_HOLE = -1;
 
 /**
  * The two team pads beside the clubhouse, `[team][slot]`, each slot at ground height and facing

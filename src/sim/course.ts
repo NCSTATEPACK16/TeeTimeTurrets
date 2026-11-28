@@ -11,20 +11,8 @@ import { BLEND_WIDTH, GREEN_RADIUS, HALF_WIDTH } from "./terrain";
 import type { Ellipse, Polygon } from "./hazards";
 import { hashChannel, mulberry32 } from "./rng";
 
-export interface Vec2 {
-  readonly x: number;
-  readonly z: number;
-}
-
-/**
- * Mutable on purpose: this is the shape the sim passes around as reusable scratch, per the
- * no-allocation-in-the-hot-loop rule. `Vec2` is immutable because it is spec data.
- */
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
+export type { Vec2, Vec3 } from "./vec";
+import type { Vec2 } from "./vec";
 
 /**
  * Which set of colours and props a hole is dressed in.

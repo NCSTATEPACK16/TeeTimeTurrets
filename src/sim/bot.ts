@@ -45,7 +45,7 @@ export const BOT_STANDOFF = 15;
  * How near a bot holding at the zone's edge (#52) stops short of its drive point: about its braking
  * distance from top speed (20^2 / (2 * 24) = 8.3 m), so it stops on the point rather than orbiting it.
  */
-export const BOT_EDGE_HOLD_M = 8;
+const BOT_EDGE_HOLD_M = 8;
 /**
  * Metres. The bot pulls the trigger only inside this. Aiming still begins at `BOT_ENGAGE_RANGE`,
  * so the turret is lined up before the target is in range. Short of the 40 m the pistol is held
@@ -76,7 +76,7 @@ export const BOT_STUCK_S = 2;
 /** Seconds the bot reverses on full lock to get off whatever it was wedged against. */
 export const BOT_UNSTICK_S = 1;
 /** Metres a driving bot has to cover for it to count as getting somewhere. */
-export const BOT_PROGRESS_M = 1;
+const BOT_PROGRESS_M = 1;
 /** The lowest charge a bot lets go at: `Cart` only fires a release with some charge on it. */
 const MIN_RELEASE_CHARGE = 0.01;
 

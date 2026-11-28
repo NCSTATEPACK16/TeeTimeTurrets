@@ -115,10 +115,6 @@ export interface CourseLayout {
   readonly clubhouse: Vec2;
 }
 
-/** Metres between the 1st tee and the 10th, so the two nines leave from opposite sides of the
- *  clubhouse rather than from the same square metre. */
-export const CLUBHOUSE_GAP_M = 90;
-
 export interface CorridorConflict {
   readonly a: number;
   readonly b: number;

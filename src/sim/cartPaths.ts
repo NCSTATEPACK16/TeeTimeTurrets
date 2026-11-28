@@ -32,9 +32,9 @@ import type { CourseFrame } from "./courseGeometry";
 /** Half the paved width. A cart is 1.2 m across; two pass on 4 m. */
 export const PATH_HALF_WIDTH_M = 2;
 /** The search grid's pitch. */
-export const PATH_CELL_M = 4;
+const PATH_CELL_M = 4;
 /** Steeper than this is a bank, not somewhere to pave: about 12°. */
-export const PATH_MAX_GRADE = 0.21;
+const PATH_MAX_GRADE = 0.21;
 /**
  * Price of a cell in the band where fairway meets rough -- a cell of either with one of the other
  * beside it: the outer edge of the corridor's flat terrace, where a real course lays its path.
@@ -57,12 +57,12 @@ const ROAD_CLEAR_M = 10;
 /** Metres clear of a building's footprint. */
 const BUILDING_CLEAR_M = 4;
 /** A path ends this close to the tee it serves. */
-export const TEE_REACH_M = 14;
+const TEE_REACH_M = 14;
 /** And this close to the edge of the green. */
-export const GREEN_REACH_M = 10;
+const GREEN_REACH_M = 10;
 /** The clubhouse end of a path: a ring round the front of the lot. */
-export const CLUBHOUSE_FRONT_M = 42;
-export const CLUBHOUSE_REACH_M = 16;
+const CLUBHOUSE_FRONT_M = 42;
+const CLUBHOUSE_REACH_M = 16;
 
 /** The ground the planner reads: the baked grids answer all of it. */
 export interface PathGround {
@@ -113,7 +113,7 @@ interface Leg {
  * The legs, in the order they are planned. Order matters: each leg is priced against the paving
  * of the ones before it, so the hole paths go first and the links join them.
  */
-export function pathLegs(holeCount: number, clubhouse: boolean): Leg[] {
+function pathLegs(holeCount: number, clubhouse: boolean): Leg[] {
   const legs: Leg[] = [];
   for (let h = 0; h < holeCount; h++) {
     legs.push({ kind: "hole", name: `h${h + 1}`, from: { kind: "tee", hole: h }, to: { kind: "green", hole: h } });
@@ -520,12 +520,12 @@ export function stampCartPaths(
 }
 
 /** Metres a mask cell spans. */
-export const PATH_MASK_CELL_M = 1;
+const PATH_MASK_CELL_M = 1;
 /**
  * How far either side of a path the renderer keeps clear: the paved half width and a verge, so a
  * tree's crown or a tuft does not stand on the concrete.
  */
-export const PATH_CLEAR_M = PATH_HALF_WIDTH_M + 1;
+const PATH_CLEAR_M = PATH_HALF_WIDTH_M + 1;
 
 /** A 1 m raster of where the paths are, for render-side placement and the map. */
 export interface CartPathMask {

@@ -21,11 +21,11 @@ import type { SimEventLog } from "./events";
 /** From the cup, in x and z only: the green's 11 m and a metre more. */
 export const CAPTURE_RADIUS_M = 12;
 /** One cart alone takes a neutral flag in this long, and an enemy one in twice it (through neutral). */
-export const CAPTURE_TIME_S = 6;
+const CAPTURE_TIME_S = 6;
 /** More carts capture faster, up to this many. */
-export const CAPTURE_MAX_CARTS = 3;
+const CAPTURE_MAX_CARTS = 3;
 /** A side holding two or more flags costs the other side one stroke this often. */
-export const FLAG_BLEED_INTERVAL_S = 20;
+const FLAG_BLEED_INTERVAL_S = 20;
 
 /** The sim's fixed rate. `world.ts`'s `FIXED_DT` is 1/60; this module counts in its ticks. */
 const TICKS_PER_S = 60;

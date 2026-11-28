@@ -32,7 +32,7 @@ import { cartsOf } from "./rigs";
  * Height above a cart's position a sight line is taken from and to, for bots: the hull's middle,
  * about where a putter ball flies. `clearOfObstacles` compares it against building tops.
  */
-export const BOT_EYE_M = 1;
+const BOT_EYE_M = 1;
 
 /** Neutral intent for callers that step without driving. Frozen: `Sim` never writes to it. */
 export const IDLE_INTENT: PlayerIntent = Object.freeze(neutralIntent());
@@ -41,7 +41,7 @@ export const IDLE_INTENT: PlayerIntent = Object.freeze(neutralIntent());
 export const ROUTE_DIRECT_M = 80;
 
 /** Ticks between a bot's scheduled planning chances: once a second. */
-export const ROUTE_PERIOD_TICKS = 60;
+const ROUTE_PERIOD_TICKS = 60;
 
 /** Bot `i` plans on tick `(i x stride) % period` of each second, so no two bots of seven share one. */
 export const ROUTE_SLOT_STRIDE = 7;
@@ -50,7 +50,7 @@ export const ROUTE_SLOT_STRIDE = 7;
 export const ROUTE_GOAL_MOVED_M = 12;
 
 /** Metres from a waypoint at which a bot moves on to the next (Q5). */
-export const ROUTE_REACH_M = 6;
+const ROUTE_REACH_M = 6;
 
 /** The player's rig gets the player's intent; a bot's gets whatever `sim/bot.ts` decides. */
 export function intentFor(sim: Sim, rig: CartRig, playerIntent: PlayerIntent): PlayerIntent {

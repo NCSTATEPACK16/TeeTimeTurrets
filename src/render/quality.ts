@@ -4,7 +4,7 @@
  * Low, Med and High. **Med on a desktop is the design target** (`docs/DECISIONS.md`, 2026-09-27),
  * Low is kept working for a later phone build, and High adds the post chain. A preset never
  * changes gameplay: nothing under `src/sim/**` or `src/physics/**` may import this
- * (`tools/simIsolation.test.mjs`).
+ * (`tools/importDirection.test.mjs`).
  *
  * The pattern -- a ladder of data the renderer modules read, picked automatically from the device
  * and overridable by the player -- and the device heuristic are adapted from Claude of Tanks'

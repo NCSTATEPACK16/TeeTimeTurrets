@@ -31,17 +31,17 @@ import { halfWidthAt } from "./terrain";
 /** Hole indices, zero-based: holes 1, 9, 10, 14, 15 and 18. */
 export const ZONE_HOLE_INDICES: readonly number[] = [0, 8, 9, 13, 14, 17];
 /** Beyond each corridor's own half-width. A corridor is ~15-19 m half-wide, so this is ~40 m of playable ground either side of the centreline. */
-export const ZONE_PAD_M = 22;
+const ZONE_PAD_M = 22;
 /** The clubhouse pad: the complex, both barns and the team pads (each about 30 m out). */
-export const ZONE_HUB_RADIUS_M = 60;
+const ZONE_HUB_RADIUS_M = 60;
 /** A zone hole's tee or cup this close to the clubhouse joins the hub, so the hub reaches it. */
-export const ZONE_HUB_REACH_M = 170;
+const ZONE_HUB_REACH_M = 170;
 /** The hard clamp: the furthest out of the zone a cart can get. */
 export const ZONE_HARD_LIMIT_M = 30;
 export const ZONE_DRAIN_INTERVAL_S = 2;
 export const ZONE_DRAIN_HP = 1;
 /** How far inside the edge a bot's clamped target is put, so it is not driving at the line itself. */
-export const ZONE_TARGET_INSET_M = 6;
+const ZONE_TARGET_INSET_M = 6;
 /** The zone stays this far north of the road, and this far inside the ground's box. */
 const ZONE_ROAD_INSET_M = 8;
 const ZONE_BOUNDS_INSET_M = 10;
@@ -210,7 +210,7 @@ function chainField(chain: Chain, x: number, z: number): number {
 }
 
 /** Andrew's monotone chain; counter-clockwise, no repeated end point. */
-export function convexHull(points: readonly Vec2[]): Vec2[] {
+function convexHull(points: readonly Vec2[]): Vec2[] {
   const sorted = [...points].sort((a, b) => a.x - b.x || a.z - b.z);
   const cross = (o: Vec2, a: Vec2, b: Vec2): number => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
   const lower: Vec2[] = [];
@@ -387,7 +387,7 @@ function largestLoop(values: Float64Array, nx: number, nz: number, x0: number, z
 }
 
 /** Shoelace; positive counter-clockwise (x right, z up). */
-export function signedArea(poly: readonly Vec2[]): number {
+function signedArea(poly: readonly Vec2[]): number {
   let sum = 0;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     sum += poly[j]!.x * poly[i]!.z - poly[i]!.x * poly[j]!.z;

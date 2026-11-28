@@ -74,7 +74,7 @@ export function upgradeById(id: UpgradeId): Upgrade {
 }
 
 /** The value at `tier`, clamped to the table: tier 0 is the base. */
-export function upgradeValue(id: UpgradeId, tier: number): number {
+function upgradeValue(id: UpgradeId, tier: number): number {
   const u = upgradeById(id);
   const t = Math.max(0, Math.min(u.tiers.length, Math.floor(tier)));
   return t === 0 ? u.base : u.tiers[t - 1]!.value;

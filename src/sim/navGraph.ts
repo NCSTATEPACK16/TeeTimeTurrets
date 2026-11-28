@@ -43,7 +43,7 @@ const SNAP_RINGS = 3;
 /** Nodes A* may expand before giving up (§2.3, Q4). */
 export const NAV_MAX_EXPANSIONS = 20_000;
 /** Waypoints a route holds (§2.3). */
-export const NAV_ROUTE_CAPACITY = 64;
+const NAV_ROUTE_CAPACITY = 64;
 /**
  * The line walk's step. With every passable cell inside the zone by `ZONE_MARGIN_M` and samples this
  * close, no point of a clear line is more than half a step from a sample, so none leaves the zone.
