@@ -6,13 +6,22 @@ import { mulberry32 } from "../sim/rng";
  * image ships. Cell order is `SpriteFrame`'s. White on transparent throughout; each sprite is
  * tinted by its instance colour.
  *
- * An authored atlas (a CC0 pack repacked to this layout) can replace the painters later; nothing
- * else would change, since every consumer addresses cells by `SpriteFrame`.
+ * An authored atlas replaces some cells once it loads (3.5b): Kenney's CC0 particle pack, repacked
+ * to this layout by `tools/textures/packFxAtlas.mjs` into `public/textures/fx/fx-atlas.png`. Only
+ * `AUTHORED_CELLS` are taken from it; the rest stay painted, and if it fails to load, every cell
+ * does. Nothing else changes, since every consumer addresses cells by `SpriteFrame`.
  */
 
 export const ATLAS_COLS = 4;
 export const ATLAS_ROWS = 2;
 const CELL = 128;
+
+/**
+ * Cells the authored atlas supplies, in `SpriteFrame` order: puff, smoke, flash, ring and clump.
+ * Spark, confetti and drop stay painted; their plain shapes read better at sprite size. Must match
+ * `CELLS` in tools/textures/packFxAtlas.mjs.
+ */
+export const AUTHORED_CELLS: readonly number[] = [0, 1, 2, 5, 6];
 
 export function createSpriteAtlas(): THREE.Texture {
   const canvas = document.createElement("canvas");
@@ -31,7 +40,28 @@ export function createSpriteAtlas(): THREE.Texture {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
+  loadAuthoredCells(g, texture);
   return texture;
+}
+
+/**
+ * Draws the authored cells over the painted ones when the file arrives. A failure is silent: the
+ * painted atlas is already a complete one. The texture is re-uploaded once, on success.
+ */
+function loadAuthoredCells(g: CanvasRenderingContext2D, texture: THREE.CanvasTexture): void {
+  if (typeof Image === "undefined") return;
+  const image = new Image();
+  image.decoding = "async";
+  image.onload = () => {
+    for (const i of AUTHORED_CELLS) {
+      const x = (i % ATLAS_COLS) * CELL;
+      const y = Math.floor(i / ATLAS_COLS) * CELL;
+      g.clearRect(x, y, CELL, CELL);
+      g.drawImage(image, x, y, CELL, CELL, x, y, CELL, CELL);
+    }
+    texture.needsUpdate = true;
+  };
+  image.src = `${import.meta.env.BASE_URL}textures/fx/fx-atlas.png`;
 }
 
 type Painter = (g: CanvasRenderingContext2D, random: () => number) => void;

@@ -123,6 +123,18 @@ Ground textures
   https://ambientcg.com/view?id=Ground077.
 
 
+--------------------------------------------------------------------------------
+Effects sprites
+
+  art/textures-src/fx/kenney_*.png and the atlas packed from them,
+  public/textures/fx/fx-atlas.png, are from Kenney's "Particle Pack"
+  (Kenney Vleugels, kenney.nl), CC0 1.0, fetched from
+  https://opengameart.org/content/particle-pack-80-sprites on 29 Nov 2026.
+  Its licence file is art/textures-src/fx/kenney-particle-pack-License.txt.
+  No attribution is required; this credit is given because the author asks
+  for it.
+
+
 "Very fast procedural ocean" by afl_ext
 ---------------------------------------
 

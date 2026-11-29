@@ -17,6 +17,7 @@ and feel better and be fun for the whole family, using the roadmap and the conce
 | Ambient life | `render/ambientLife.ts`: a flock of birds over each capture flag and the clubhouse, and pollen motes in a box that wraps round the camera. Both are animated in the vertex shader. `QualityPreset.ambientLife`: Low 0.5, Med and High 1. A cart blowing up within 140 m scatters a flock (`EffectsLayer.onBlast`). | `ambientLife.test.ts` |
 | Sprinklers | `render/sprinklers.ts`: two impact sprinklers on each capture green's apron, outside the ring. Each faces in and ticks its fan back and forth. The water is a vertex-shader point stream, with brass heads in one instanced draw. Count from `ambientLife`. | `sprinklers.test.ts` |
 | Sand drift | `render/sandDrift.ts`: a few times a second, random points within 70 m of the camera are tried. Where one is sand, a faint wisp blows down-wind through the smoke pool (`EffectsLayer.sandDrift`). Rate from `ambientLife`. | `sandDrift.test.ts` |
+| FX atlas | Five sprites from Kenney's CC0 Particle Pack (puff, smoke, flash, ring, clump), packed by `tools/textures/packFxAtlas.mjs` (`npm run pack:fx`) into `public/textures/fx/fx-atlas.png` (45 KB). `spriteAtlas.ts` draws them over the painted cells when the file loads and keeps the painted ones if it fails. Spark, confetti and drop stay painted. Credited in `NOTICE` and `LICENSES.md`. | `tools/fxAtlas.test.mjs` |
 | Ride select | Bots: Family / Standard / Tough replaces the paint row while Turrets is picked. | (title tests) |
 | Results | A Sunset card, and confetti on a win. The confetti is deterministic per piece and off under reduced motion (`src/ui/screens/results.css`). | seen in a headless capture |
 | Panels | Settings, controls, pause and the clubhouse in the Sunset style (`src/ui/screens/sunsetPanels.css`). The M map gets the minimap's frame. Every screen now shares one look. | seen in a headless capture |
@@ -38,7 +39,7 @@ import `MatchResultsScreen` through Vite in the page and give it a stand-in `Mat
 
 **Next, in order.**
 1. Play-test this branch and #105, then merge #105 and open this branch's PR.
-2. 3.5b's only leftover is the Kenney sprites for the FX atlas (`SPEC-QUEUE.md`): fetch them from opengameart.org.
+2. 3.5b is complete. Look at the new smoke and flash on a real GPU; if a cell reads worse than the painted one, drop it from `AUTHORED_CELLS` and the packer's `CELLS`.
 3. Slice D (loblolly pines) and Stage 7 still need a local Blender session.
 
 ---
