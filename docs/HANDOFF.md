@@ -1,5 +1,50 @@
 # Handoff — next session
 
+## Pick up here (29 Nov 2026): the modernise pass
+
+**Branch `claude/keen-bardeen-noeid7`, stacked on Stage 9's draft #105** (`claude/modest-brahmagupta-alqfjt`,
+`d18b15a`), because #105 splits `world.ts` and this branch touches the sim. Merge #105 first. No PR
+is open for this branch yet; it waits on the user's play-test. The user asked for the game to look
+and feel better and be fun for the whole family, using the roadmap and the concept art.
+
+**What was built.** Each item is one commit, render and UI only unless marked otherwise:
+
+| Commit | What | Smoke check |
+|---|---|---|
+| HUD | The match HUD in the title's Clubhouse Sunset style (cream stickers, ink outline, Shrikhand), laid out on concept 08. The scoreboard is top-centre, health and balls bottom-left. Bottom-right is the club selector (H4), with drawn club heads, 1-2-3 keys and a reload shade (H5), beside a vertical power meter (H3). The banner, countdown, hit markers and kill feed are restyled. Styles moved from `index.html` to `src/ui/hud.css`; icons are `src/ui/hudIcons.ts`. | `hudState.test.ts`: club index and a reload gauge that survives a mid-reload swap |
+| Minimap | H8's corner minimap (`src/ui/miniMap.ts`): always on, top right, turns with the cart, with flags and allies pinned to the rim. **Fixed:** the M map's player wedge pointed 90° off (Cart drives along (cos h, sin h)). Map markers are pooled. | `miniMap.test.ts` |
+| Difficulty (**sim**) | `sim/difficulty.ts`: Family, Standard or Tough bots. Family bots slew at 0.55× and scatter 2.4×, and the player has 1.5× health. Tough bots slew at 1.3× and scatter 0.6×. **Standard is an exact identity, so the golden is unchanged** (`273097205`, #105's). It is in Settings (v3) and on ride select. | `sim/difficulty.test.ts` |
+| Ambient life | `render/ambientLife.ts`: a flock of birds over each capture flag and the clubhouse, and pollen motes in a box that wraps round the camera. Both are animated in the vertex shader. `QualityPreset.ambientLife`: Low 0.5, Med and High 1. | `ambientLife.test.ts` |
+| Ride select | Bots: Family / Standard / Tough replaces the paint row while Turrets is picked. | (title tests) |
+| Results | A Sunset card, and confetti on a win. The confetti is deterministic per piece and off under reduced motion (`src/ui/screens/results.css`). | seen in a headless capture |
+| Panels | Settings, controls and pause in the Sunset style (`src/ui/screens/sunsetPanels.css`). The M map gets the minimap's frame. | seen in a headless capture |
+
+**Checks.** `tsc` is clean. `npm test` passed 141 files and 1,186 tests in 69 s on a cloud container.
+That is over the 60 s cap, but `main` already was (75 s, below). The golden test passes unchanged.
+
+**Play-test list (each 60 s or less, at `?match=60`):**
+- [ ] Ride select: pick Family under Turrets and tee off. The bots miss a lot more and you last longer. Settings shows BOTS: FAMILY.
+- [ ] HUD: press 1, 2 and 3. The raised card follows and pops. Fire the driver and watch the shade drain off its card. Hold fire and watch the power meter fill.
+- [ ] Minimap: drive and turn. Up is always the way the cart faces, and flags A-C sit on the rim when they are far. Press M: the big map opens and the minimap hides.
+- [ ] Look up near the clubhouse: birds circle overhead. Pollen drifts in the air near the cart.
+- [ ] Win or lose a match: the results card is cream, and a win rains confetti.
+- [ ] Pause (Esc): the pause card is in the Sunset style.
+
+**Not seen on a real GPU.** Every capture was software GL in a container. The headless Rapier crash
+(below) still stops a match about a second after the first shots. To screenshot the results screen,
+import `MatchResultsScreen` through Vite in the page and give it a stand-in `Match`.
+
+**Next, in order.**
+1. Play-test this branch and #105, then merge #105 and open this branch's PR.
+2. The clubhouse screen is the last screen in the old dark style (`ClubhouseScreen.ts`, the
+   `.clubhouse*` rules in `index.html`).
+3. 3.5b leftovers (`SPEC-QUEUE.md`): sand drift sprites, sprinklers, flag cloth.
+4. Slice D (loblolly pines) and Stage 7 still need a local Blender session.
+
+---
+
+## Earlier state (before 29 Nov)
+
 Rewritten 2026-11-23. Slice C of the Caswell look (pine straw and grass tufts, #92) was play-tested ("looks good") and merged. **Next is slice D, loblolly pines, which needs a local Blender session: prompt A in `docs/NEXT-SESSION-PROMPT.md`.** For a cloud session, **3.5c is ready to build** (27 Nov): the spec `docs/superpowers/specs/2026-11-27-mortar-and-capture-flags-design.md` is answered (every default stands; the mortar is on G, since F already fires), and the plan is `docs/superpowers/plans/2026-11-27-mortar-and-capture-flags-implementation.md`. **All three slices (the flags, the player's mortar, and bots with the golden) are built together in draft #100 (27-28 Nov), stacked at the user's request, and wait on the user's play-test. Do not merge before it.** The golden is now `1822785344` (Linux x64) and hashes both sides' `teamStrokes`. Slice 3 changed two of the spec's §4 rules; see its §4.1. #100 merged on 28 Nov. **Stage 4b is built as draft #101**, waiting on the play-test; see its section below.
 - **Stage 9, the refactor, is built as a draft PR (28 Nov), waiting on a short smoke match.** Spec:
   `docs/superpowers/specs/2026-11-28-stage-9-refactor-design.md`, every question built to its

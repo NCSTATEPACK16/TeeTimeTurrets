@@ -63,12 +63,12 @@ and the second owns the presentation.
 |---|---|---|---|---|---|
 | H1 | Stroke + par chip | 02, 08 | 1.75 / 4 | `Sim.strokes`, `Hole.par` | Top-left stack. `par` does not exist yet — Phase 1.75 adds it. |
 | H2 | Surface chip | 08 | 4 | `Sim.surfaceUnderBall` | Icon + label under H1. Already populated every tick; currently invisible. |
-| H3 | Power meter | 02, 08, 00 | 4 | `Ballistics.chargeFraction` | Extends the existing `#power-fill`. Art is inconsistent on orientation (02/08 vertical, 00 horizontal) — **vertical**, it reads better beside a portrait phone layout. |
-| H4 | Club selector | 02, 03, 08, 00 | 2 / 4 | equipped `ClubType`, `CLUB_STATS` | Three buttons, active one outlined. Labels on desktop (02/08), icons only when cramped (03). 00 adds per-club POWER/RANGE/RELOAD bars — that variant belongs to the clubhouse (S3), not the HUD. |
-| H5 | Reload gauge | 03, 07, 08, 09, 14 | 2 / 4 | `Cart.reloadRemaining` ÷ `CLUB_STATS[club].reloadSeconds` | Must actually block re-fire, per Phase 2's gate. |
+| H3 | Power meter | 02, 08, 00 | 4 | `Ballistics.chargeFraction` | Extends the existing `#power-fill`. Art is inconsistent on orientation (02/08 vertical, 00 horizontal) — **vertical**, it reads better beside a portrait phone layout. **Built (29 Nov):** a vertical meter beside the club selector, `#power-track` in `src/ui/hud.css`. |
+| H4 | Club selector | 02, 03, 08, 00 | 2 / 4 | equipped `ClubType`, `CLUB_STATS` | Three buttons, active one outlined. Labels on desktop (02/08), icons only when cramped (03). 00 adds per-club POWER/RANGE/RELOAD bars — that variant belongs to the clubhouse (S3), not the HUD. **Built (29 Nov):** three cards bottom-right with drawn heads (`hudIcons.ts`) and their keys; the equipped one is raised. |
+| H5 | Reload gauge | 03, 07, 08, 09, 14 | 2 / 4 | `Cart.reloadRemaining` ÷ `CLUB_STATS[club].reloadSeconds` | Must actually block re-fire, per Phase 2's gate. **Built (29 Nov):** a shade draining off the equipped club card, its length read off the timer (`hudState.reload01`). |
 | H6 | Health bar | 03, 07, 08, 09, 14 | 3 / 4 | `Cart.health` | **Built.** Heart icon + bar, presented by `src/ui/hud.ts`. |
 | H7 | Ammo counter | 06 | 3 / 4 | `Cart.ammo` | **Built.** Bottom-left card, presented by `src/ui/hud.ts`. **Hidden entirely in stroke-play** — see §5. |
-| H8 | Minimap | 02, 03, 08, 09, 14 | 4 | `surfaceAt`, entity positions | **Built.** `M` cycles closed -> this hole -> the whole course -> closed, `Escape` closes from anywhere; `src/ui/courseMap.ts` draws it and `src/ui/mapCamera.ts` frames it, both from `src/sim/mapGeometry.ts` -- the same functions the committed hole plans are drawn from. In *every* in-game shot; the single most under-planned element in the old roadmap. Top-right, rounded. Renders from `surfaceAt` alone — no authored map data, so nothing to keep in sync (same argument as `surfaces.ts`). Shows hole shape, own heading arrow, and in multiplayer a dot per cart (09). Since 3.5c it also shows each capture flag as a lettered disc in its owner's colour (`MapMarker` kind `"flag"`). |
+| H8 | Minimap | 02, 03, 08, 09, 14 | 4 | `surfaceAt`, entity positions | **Built.** `M` cycles closed -> this hole -> the whole course -> closed, `Escape` closes from anywhere; `src/ui/courseMap.ts` draws it and `src/ui/mapCamera.ts` frames it, both from `src/sim/mapGeometry.ts` -- the same functions the committed hole plans are drawn from. In *every* in-game shot; the single most under-planned element in the old roadmap. Top-right, rounded. Renders from `surfaceAt` alone — no authored map data, so nothing to keep in sync (same argument as `surfaces.ts`). Shows hole shape, own heading arrow, and in multiplayer a dot per cart (09). Since 3.5c it also shows each capture flag as a lettered disc in its owner's colour (`MapMarker` kind `"flag"`). **Corner minimap built (29 Nov):** `src/ui/miniMap.ts`, always on top right, heading-up, far flags and allies pinned to the rim; hidden while `M` is open. |
 | H9 | Trajectory preview arc | 02 | 4 | new `Sim.previewTrajectory()` | Solid arc through the air + dashed line on the ground. Needs a **non-mutating** integration of `computeLaunchVelocity` — it must not touch the Rapier world or advance `Sim`. |
 | H10 | Ball-flight tracer | 00, 04, 15 | 4 (optional) | ball position history | Fading trail behind a struck ball. BACKLOG #32. **Built in Stage 3.5a** as additive sprite dots (`render/trails.ts`), from frame-to-frame ball motion. |
 | H11 | Hit markers | 00, 05 | 4 | ball/target collision events | `+100`, `DIRECT HIT!`, `HOLE IN ONE!`, `CRITICAL HIT!`, `SAND TRAP!`. Ease-out 0.8–1.5 s rise-and-fade (`DECISIONS.md`). One-shot DOM nodes; cluster manager stacks them. |
@@ -149,8 +149,9 @@ From 01 (the form-language sheet) and consistent across 02–14:
   per mesh vertex in the same pass as the sand tinting (Phase 4).
 - **Turret barrel terminates in a club head** (01, 03). Image 09 simplifies it to a plain box
   at distance — that is an LOD, not a redesign. Follow 01/03.
-- **HUD chrome**: dark translucent rounded rectangles, white bold condensed type, heavy
-  outlines on floating text, orange as the single accent for the primary action.
+- **HUD chrome** (29 Nov 2026, superseding the dark panels): the title's Clubhouse Sunset — cream
+  stickers with a thick ink outline and a hard drop shadow, Shrikhand for big moments and Rubik for
+  reading, sunset orange as the single accent for the primary action. `src/ui/hud.css` holds it.
 
 ## 7. Where the art and the spec disagree
 
