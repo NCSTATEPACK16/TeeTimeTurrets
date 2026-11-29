@@ -5,6 +5,8 @@ import { EffectsLayer } from "./effects";
 import { MotionTrails } from "./trails";
 import { BattleAmbience } from "./battleAmbience";
 import { createAmbientLife } from "./ambientLife";
+import { createSprinklers } from "./sprinklers";
+import type { Sprinklers } from "./sprinklers";
 import type { AmbientLife } from "./ambientLife";
 import { Knockables } from "./knockables";
 import { fxRandom } from "./fxRandom";
@@ -179,6 +181,8 @@ export class RenderScene {
   readonly battle: BattleAmbience;
   /** Birds over the arena and pollen near the camera (Stage 3.5b). */
   private readonly life: AmbientLife;
+  /** Sprinklers watering the capture greens (Stage 3.5b). */
+  private readonly sprinklers: Sprinklers;
   /** Tee furniture carts bowl over. Render-only: no collider, the sim never sees it. */
   private readonly knockables: Knockables;
   /** Called at a prop as it is knocked over, for the clatter. */
@@ -387,6 +391,13 @@ export class RenderScene {
     });
     this.scene.add(this.life.group);
     this.effects.onBlast = (x, z) => void this.life.startle(x, z);
+    this.sprinklers = createSprinklers({
+      greens: arena.captureSites ?? [],
+      heightAt,
+      seed: arena.seed ?? 0,
+      amount: quality.ambientLife,
+    });
+    this.scene.add(this.sprinklers.group);
 
     // Everything solid casts onto the ground; the ground and the buildings receive.
     const cast = (root: THREE.Object3D, receive: boolean): void =>
@@ -484,6 +495,7 @@ export class RenderScene {
 
     this.sky.update(view.elapsedSeconds);
     this.life.update(view.elapsedSeconds, this.camera.position, this.renderer.domElement.height);
+    this.sprinklers.update(view.elapsedSeconds, this.renderer.domElement.height);
     this.shadows.update(this.cameraTarget);
     if (this.post) this.post.render();
     else this.renderer.render(this.scene, this.camera);
@@ -516,6 +528,7 @@ export class RenderScene {
     this.captureFlags?.dispose();
     this.mortarRings.dispose();
     this.life.dispose();
+    this.sprinklers.dispose();
     this.zoneStakes?.dispose();
     this.shieldPlates.dispose();
     this.courseGround.decorateMaterial = null;
