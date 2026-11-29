@@ -16,6 +16,7 @@ and feel better and be fun for the whole family, using the roadmap and the conce
 | Difficulty (**sim**) | `sim/difficulty.ts`: Family, Standard or Tough bots. Family bots slew at 0.55× and scatter 2.4×, and the player has 1.5× health. Tough bots slew at 1.3× and scatter 0.6×. **Standard is an exact identity, so the golden is unchanged** (`273097205`, #105's). It is in Settings (v3) and on ride select. | `sim/difficulty.test.ts` |
 | Ambient life | `render/ambientLife.ts`: a flock of birds over each capture flag and the clubhouse, and pollen motes in a box that wraps round the camera. Both are animated in the vertex shader. `QualityPreset.ambientLife`: Low 0.5, Med and High 1. A cart blowing up within 140 m scatters a flock (`EffectsLayer.onBlast`). | `ambientLife.test.ts` |
 | Sprinklers | `render/sprinklers.ts`: two impact sprinklers on each capture green's apron, outside the ring. Each faces in and ticks its fan back and forth. The water is a vertex-shader point stream, with brass heads in one instanced draw. Count from `ambientLife`. | `sprinklers.test.ts` |
+| Sand drift | `render/sandDrift.ts`: a few times a second, random points within 70 m of the camera are tried. Where one is sand, a faint wisp blows down-wind through the smoke pool (`EffectsLayer.sandDrift`). Rate from `ambientLife`. | `sandDrift.test.ts` |
 | Ride select | Bots: Family / Standard / Tough replaces the paint row while Turrets is picked. | (title tests) |
 | Results | A Sunset card, and confetti on a win. The confetti is deterministic per piece and off under reduced motion (`src/ui/screens/results.css`). | seen in a headless capture |
 | Panels | Settings, controls, pause and the clubhouse in the Sunset style (`src/ui/screens/sunsetPanels.css`). The M map gets the minimap's frame. Every screen now shares one look. | seen in a headless capture |
@@ -27,7 +28,7 @@ That is over the 60 s cap, but `main` already was (75 s, below). The golden test
 - [ ] Ride select: pick Family under Turrets and tee off. The bots miss a lot more and you last longer. Settings shows BOTS: FAMILY.
 - [ ] HUD: press 1, 2 and 3. The raised card follows and pops. Fire the driver and watch the shade drain off its card. Hold fire and watch the power meter fill.
 - [ ] Minimap: drive and turn. Up is always the way the cart faces, and flags A-C sit on the rim when they are far. Press M: the big map opens and the minimap hides.
-- [ ] Look up near the clubhouse: birds circle overhead. Pollen drifts in the air near the cart. Blow up a cart near a flag: its flock scatters up and out, then settles back. Sprinklers water each flag's green.
+- [ ] Look up near the clubhouse: birds circle overhead. Pollen drifts in the air near the cart. Blow up a cart near a flag: its flock scatters up and out, then settles back. Sprinklers water each flag's green. Drive near a bunker: wisps of sand blow off it.
 - [ ] Win or lose a match: the results card is cream, and a win rains confetti.
 - [ ] Pause (Esc): the pause card is in the Sunset style. The clubhouse's cards are cream stickers.
 
@@ -37,7 +38,7 @@ import `MatchResultsScreen` through Vite in the page and give it a stand-in `Mat
 
 **Next, in order.**
 1. Play-test this branch and #105, then merge #105 and open this branch's PR.
-2. 3.5b leftovers (`SPEC-QUEUE.md`): sand drift sprites, sprinklers, flag cloth.
+2. 3.5b's only leftover is the Kenney sprites for the FX atlas (`SPEC-QUEUE.md`): fetch them from opengameart.org.
 3. Slice D (loblolly pines) and Stage 7 still need a local Blender session.
 
 ---

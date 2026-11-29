@@ -6,6 +6,7 @@ import { MotionTrails } from "./trails";
 import { BattleAmbience } from "./battleAmbience";
 import { createAmbientLife } from "./ambientLife";
 import { createSprinklers } from "./sprinklers";
+import { SandDrift } from "./sandDrift";
 import type { Sprinklers } from "./sprinklers";
 import type { AmbientLife } from "./ambientLife";
 import { Knockables } from "./knockables";
@@ -183,6 +184,8 @@ export class RenderScene {
   private readonly life: AmbientLife;
   /** Sprinklers watering the capture greens (Stage 3.5b). */
   private readonly sprinklers: Sprinklers;
+  /** Wind-blown sand off the bunkers near the camera (Stage 3.5b). */
+  private readonly sandDrift: SandDrift;
   /** Tee furniture carts bowl over. Render-only: no collider, the sim never sees it. */
   private readonly knockables: Knockables;
   /** Called at a prop as it is knocked over, for the clatter. */
@@ -398,6 +401,12 @@ export class RenderScene {
       amount: quality.ambientLife,
     });
     this.scene.add(this.sprinklers.group);
+    this.sandDrift = new SandDrift({
+      surfaceAt: (x, z) => arena.surfaces.surfaceAt(x, z),
+      heightAt,
+      random: fxRandom(arena.seed ?? 0, 44),
+      amount: quality.ambientLife,
+    });
 
     // Everything solid casts onto the ground; the ground and the buildings receive.
     const cast = (root: THREE.Object3D, receive: boolean): void =>
@@ -496,6 +505,7 @@ export class RenderScene {
     this.sky.update(view.elapsedSeconds);
     this.life.update(view.elapsedSeconds, this.camera.position, this.renderer.domElement.height);
     this.sprinklers.update(view.elapsedSeconds, this.renderer.domElement.height);
+    this.sandDrift.update(view.frameSeconds, this.camera.position.x, this.camera.position.z, this.effects);
     this.shadows.update(this.cameraTarget);
     if (this.post) this.post.render();
     else this.renderer.render(this.scene, this.camera);
