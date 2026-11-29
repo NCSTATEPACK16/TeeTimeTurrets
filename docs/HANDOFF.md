@@ -22,8 +22,10 @@ and feel better and be fun for the whole family, using the roadmap and the conce
 | Results | A Sunset card, and confetti on a win. The confetti is deterministic per piece and off under reduced motion (`src/ui/screens/results.css`). | seen in a headless capture |
 | Panels | Settings, controls, pause and the clubhouse in the Sunset style (`src/ui/screens/sunsetPanels.css`). The M map gets the minimap's frame. Every screen now shares one look. | seen in a headless capture |
 
-**Checks.** `tsc` is clean. `npm test` passed 141 files and 1,186 tests in 69 s on a cloud container.
-That is over the 60 s cap, but `main` already was (75 s, below). The golden test passes unchanged.
+**Checks** (at the last commit). `tsc` is clean. `npm test` passed 145 files and 1,190 tests in 64 s on a
+cloud container. That is over the 60 s cap, but `main` already was (75 s, below). The golden test
+passes unchanged. `npm run build` passes, and the size budget is 26.92 MB of 28 MB. A `vite preview`
+capture of the HUD matches the dev server's, so the CSS load order holds in production.
 
 **Play-test list (each 60 s or less, at `?match=60`):**
 - [ ] Ride select: pick Family under Turrets and tee off. The bots miss a lot more and you last longer. Settings shows BOTS: FAMILY.
@@ -40,7 +42,8 @@ import `MatchResultsScreen` through Vite in the page and give it a stand-in `Mat
 **Next, in order.**
 1. Play-test this branch and #105, then merge #105 and open this branch's PR.
 2. 3.5b is complete. Look at the new smoke and flash on a real GPU; if a cell reads worse than the painted one, drop it from `AUTHORED_CELLS` and the packer's `CELLS`.
-3. Slice D (loblolly pines) and Stage 7 still need a local Blender session.
+3. Slice D (loblolly pines) and Stage 7 still need a local Blender session. Stage 10 (docs) comes
+   after them.
 
 ---
 
