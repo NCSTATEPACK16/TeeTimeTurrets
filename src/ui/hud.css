@@ -774,3 +774,11 @@
     top: 150px;
   }
 }
+
+/* The M map wears the same frame as the minimap. */
+.course-map.course-map {
+  border: 5px solid var(--hud-ink);
+  border-radius: 28px;
+  box-shadow: 0 8px 0 var(--hud-ink), 0 18px 48px rgba(0, 0, 0, 0.45);
+  background: #3d7a33;
+}
