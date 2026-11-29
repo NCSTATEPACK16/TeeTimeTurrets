@@ -1,0 +1,96 @@
+/*
+ * Settings, the controls card and the pause menu in the title's Clubhouse Sunset style, so every
+ * screen a player meets shares one look: cream sticker panels with an ink outline, Shrikhand
+ * titles, chunky buttons. Each rule names the panel's own class beside the shared one, so it wins
+ * over index.html's base rules by specificity, not load order.
+ */
+.settings-screen,
+.match-overlay {
+  --sp-ink: #142018;
+  --sp-cream: #fff4dc;
+  --sp-cream-dim: #efe2c4;
+  --sp-sunset: #f28c28;
+  --sp-pine: #1e4d2b;
+  font-family: 'Rubik', system-ui, sans-serif;
+}
+.settings-screen .settings-screen__panel,
+.match-overlay .match-overlay__panel {
+  background: var(--sp-cream);
+  color: var(--sp-ink);
+  border: 5px solid var(--sp-ink);
+  border-radius: 28px;
+  box-shadow: 0 8px 0 var(--sp-ink);
+  padding: 20px 28px 24px;
+  animation: sp-pop 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes sp-pop {
+  from {
+    transform: scale(0.75);
+    opacity: 0;
+  }
+}
+.settings-screen .settings-screen__title,
+.match-overlay .match-overlay__title {
+  font-family: 'Shrikhand', 'Rubik', serif;
+  font-weight: 400;
+  font-size: 36px;
+  letter-spacing: 0.01em;
+  color: var(--sp-sunset);
+  -webkit-text-stroke: 7px var(--sp-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 var(--sp-ink);
+}
+.settings-screen .settings__label,
+.match-overlay .settings__label,
+.settings-screen .settings__value,
+.match-overlay .settings__value {
+  font-weight: 800;
+  opacity: 1;
+}
+.settings-screen .settings__slider,
+.match-overlay .settings__slider {
+  accent-color: var(--sp-sunset);
+}
+.settings-screen .settings__select,
+.match-overlay .settings__select {
+  font-weight: 700;
+  color: var(--sp-ink);
+  background: var(--sp-cream-dim);
+  border: 3px solid var(--sp-ink);
+  border-radius: 12px;
+}
+.match-overlay .controls__keys {
+  color: var(--sp-pine);
+  font-weight: 800;
+}
+.match-overlay .match-overlay__note {
+  opacity: 1;
+  color: var(--sp-pine);
+  font-weight: 600;
+}
+.settings-screen .btn,
+.match-overlay .btn {
+  font-family: 'Rubik', system-ui, sans-serif;
+  font-weight: 800;
+  color: var(--sp-ink);
+  background: var(--sp-cream-dim);
+  border: 4px solid var(--sp-ink);
+  border-radius: 24px;
+  box-shadow: 0 5px 0 var(--sp-ink);
+}
+.settings-screen .btn--primary,
+.match-overlay .btn--primary {
+  background: var(--sp-sunset);
+}
+.match-overlay .match-overlay__actions .btn:not(.btn--primary) {
+  background: var(--sp-cream-dim);
+}
+.settings-screen .btn:active:not(:disabled),
+.match-overlay .btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--sp-ink);
+}
+/* The Settings screen stands on its own (from the title), so it gets the title's sky behind it. */
+.screen--scrim.settings-screen {
+  background: linear-gradient(180deg, #fbe7c6 0%, #fbe7c6 58%, #6aa865 58%, #3da35d 100%);
+}

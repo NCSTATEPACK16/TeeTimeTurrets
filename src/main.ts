@@ -28,6 +28,10 @@ import { QUALITY_PRESETS, readDeviceSignals, resolveQuality } from "./render/qua
 import type { QualityName } from "./render/quality";
 import { applyQuality, configureRenderer } from "./render/renderer";
 import { PadMenuNavigator } from "./ui/padMenuNavigator";
+import "@fontsource/shrikhand/latin-400.css";
+import "@fontsource/rubik/latin-600.css";
+import "@fontsource/rubik/latin-800.css";
+import "./ui/screens/sunsetPanels.css";
 
 type MatchPath = typeof import("./app/matchPath");
 
