@@ -386,6 +386,7 @@ export class RenderScene {
       amount: quality.ambientLife,
     });
     this.scene.add(this.life.group);
+    this.effects.onBlast = (x, z) => void this.life.startle(x, z);
 
     // Everything solid casts onto the ground; the ground and the buildings receive.
     const cast = (root: THREE.Object3D, receive: boolean): void =>
@@ -503,6 +504,7 @@ export class RenderScene {
     this.pooledBalls.dispose();
     this.aimArc.dispose();
     this.effects.onSplash = null;
+    this.effects.onBlast = null;
     this.effects.dispose();
     this.water.dispose();
     this.cattails.dispose();

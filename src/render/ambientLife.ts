@@ -19,8 +19,16 @@ export interface AmbientLife {
   readonly group: THREE.Group;
   /** `elapsed` in seconds; the camera's world position; the drawing buffer's height in pixels. */
   update(elapsed: number, camera: THREE.Vector3, viewportHeightPx: number): void;
+  /**
+   * A blast at (`x`, `z`): every flock circling within `STARTLE_RANGE_M` scatters, wheeling wider
+   * and higher for a few seconds before it settles back to its circle. Returns how many flocks did.
+   */
+  startle(x: number, z: number): number;
   dispose(): void;
 }
+
+/** Metres from a flock's anchor within which a blast scatters it. */
+export const STARTLE_RANGE_M = 140;
 
 export interface AmbientLifeOptions {
   /** Points the flocks circle over. */
@@ -51,15 +59,30 @@ export function createAmbientLife(options: AmbientLifeOptions): AmbientLife {
   if (birds) group.add(birds.mesh);
   if (pollen) group.add(pollen.points);
 
+  let now = 0;
   return {
     group,
     update(elapsed, camera, viewportHeightPx) {
+      now = elapsed;
       if (birds) birds.time.value = elapsed;
       if (pollen) {
         pollen.time.value = elapsed;
         pollen.camera.value.copy(camera);
         pollen.viewport.value = viewportHeightPx;
       }
+    },
+    startle(x, z) {
+      if (!birds) return 0;
+      let scattered = 0;
+      for (let f = 0; f < birds.anchors.length; f++) {
+        const a = birds.anchors[f]!;
+        if (Math.hypot(a.x - x, a.z - z) > STARTLE_RANGE_M) continue;
+        // A flock already scattering is not restarted, or a firefight would pin it in the air.
+        if (now - birds.startle.value[f]! < STARTLE_S * 0.6) continue;
+        birds.startle.value[f] = now;
+        scattered++;
+      }
+      return scattered;
     },
     dispose() {
       if (birds) {
@@ -106,7 +129,18 @@ export function birdGeometry(): { position: Float32Array; wing: Float32Array } {
   return { position, wing };
 }
 
-function createBirds(options: AmbientLifeOptions): { mesh: THREE.Mesh; time: { value: number } } | null {
+/** Seconds a scattered flock takes to settle back to its circle. */
+const STARTLE_S = 7;
+
+interface Birds {
+  mesh: THREE.Mesh;
+  time: { value: number };
+  /** When each flock was last startled, in `time`'s seconds; far in the past when never. */
+  startle: { value: number[] };
+  anchors: readonly { readonly x: number; readonly z: number }[];
+}
+
+function createBirds(options: AmbientLifeOptions): Birds | null {
   const anchors = options.anchors.slice(0, MAX_FLOCKS);
   if (anchors.length === 0) return null;
   const random = fxRandom(options.seed, 41);
@@ -120,8 +154,10 @@ function createBirds(options: AmbientLifeOptions): { mesh: THREE.Mesh; time: { v
   // speed with the sign giving the direction, flap phase, flap rate).
   const orbit = new Float32Array(count * 4);
   const motion = new Float32Array(count * 4);
+  const flock = new Float32Array(count);
   let i = 0;
-  for (const anchor of anchors) {
+  for (let f = 0; f < anchors.length; f++) {
+    const anchor = anchors[f]!;
     // A flock shares a circle's centre and direction; each bird has its own lane and place in it.
     const dir = random() < 0.5 ? -1 : 1;
     const baseRadius = 26 + random() * 24;
@@ -138,21 +174,27 @@ function createBirds(options: AmbientLifeOptions): { mesh: THREE.Mesh; time: { v
       motion[i * 4 + 1] = (dir * speed) / radius;
       motion[i * 4 + 2] = random() * Math.PI * 2;
       motion[i * 4 + 3] = 7 + random() * 3;
+      flock[i] = f;
     }
   }
   geometry.setAttribute("aOrbit", new THREE.InstancedBufferAttribute(orbit, 4));
   geometry.setAttribute("aMotion", new THREE.InstancedBufferAttribute(motion, 4));
+  geometry.setAttribute("aFlock", new THREE.InstancedBufferAttribute(flock, 1));
   geometry.instanceCount = count;
 
   const time = { value: 0 };
+  const startle = { value: Array.from({ length: MAX_FLOCKS }, () => -1e4) };
   const material = new THREE.MeshBasicMaterial({ color: BIRD_COLOUR, side: THREE.DoubleSide, fog: true });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBirdTime = time;
+    shader.uniforms.uStartle = startle;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
 uniform float uBirdTime;
+uniform float uStartle[${MAX_FLOCKS}];
+attribute float aFlock;
 attribute float aWing;
 attribute vec4 aOrbit;
 attribute vec4 aMotion;`,
@@ -162,8 +204,12 @@ attribute vec4 aMotion;`,
         `vec3 transformed = vec3(position);
 {
   // Flap: the tips rise and fall; the glide every few seconds holds them level.
-  float glide = smoothstep(0.2, 0.6, sin(uBirdTime * 0.45 + aMotion.z));
-  transformed.y += sin(uBirdTime * aMotion.w + aMotion.z) * 0.55 * abs(aWing) * (1.0 - glide);
+  // Startled: up and out at once, settling back over STARTLE_S. Each bird by its own amount.
+  float since = uBirdTime - uStartle[int(aFlock + 0.5)];
+  float scare = since < 0.0 ? 0.0 : smoothstep(0.0, 0.5, since) * (1.0 - smoothstep(2.0, ${STARTLE_S.toFixed(1)}, since));
+  scare *= 0.6 + 0.4 * fract(aMotion.z * 7.31);
+  float glide = smoothstep(0.2, 0.6, sin(uBirdTime * 0.45 + aMotion.z)) * (1.0 - scare);
+  transformed.y += sin(uBirdTime * aMotion.w + aMotion.z) * (0.55 + 0.35 * scare) * abs(aWing) * (1.0 - glide);
   float ang = aMotion.x + uBirdTime * aMotion.y;
   float dir = sign(aMotion.y);
   vec2 fwd = vec2(-sin(ang), cos(ang)) * dir;
@@ -175,7 +221,8 @@ attribute vec4 aMotion;`,
   // The circle's centre wanders, and the bird bobs on it.
   vec2 drift = vec2(sin(uBirdTime * 0.031 + aOrbit.x), cos(uBirdTime * 0.027 + aOrbit.y)) * 22.0;
   float bob = sin(uBirdTime * 0.8 + aMotion.z) * 1.2;
-  transformed = vec3(aOrbit.x + drift.x + cos(ang) * aOrbit.z, aOrbit.w + bob, aOrbit.y + drift.y + sin(ang) * aOrbit.z) + turned;
+  float radius = aOrbit.z * (1.0 + 1.6 * scare);
+  transformed = vec3(aOrbit.x + drift.x + cos(ang) * radius, aOrbit.w + bob + 22.0 * scare, aOrbit.y + drift.y + sin(ang) * radius) + turned;
 }`,
       );
   };
@@ -183,7 +230,7 @@ attribute vec4 aMotion;`,
   mesh.name = "birds";
   // The vertex shader places every bird, so the geometry's own bounds mean nothing.
   mesh.frustumCulled = false;
-  return { mesh, time };
+  return { mesh, time, startle, anchors };
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -245,6 +245,7 @@ export class EffectsLayer {
   }
 
   death(x: number, y: number, z: number): void {
+    this.onBlast?.(x, z);
     this.shards.burst(x, y + 0.8, z, DEATH_BODY);
     this.shards.burst(x, y + 0.8, z, DEATH_FIRE);
     this.shards.burst(x, y + 1.2, z, DEATH_SMOKE);
@@ -298,6 +299,8 @@ export class EffectsLayer {
 
   /** Told of every splash, so the water surface can ring where it landed (`render/water.ts`). */
   onSplash: ((x: number, z: number) => void) | null = null;
+  /** A cart blew up at (x, z): the scene startles the birds near it. */
+  onBlast: ((x: number, z: number) => void) | null = null;
 
   splash(x: number, y: number, z: number): void {
     this.onSplash?.(x, z);

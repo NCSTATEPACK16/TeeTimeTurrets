@@ -14,7 +14,7 @@ the existing files there use. Build order is unchanged: 3.5b, 3.5c, 4b, 5, 6, 8,
 | **One cart in both games, and hole flags in free drive** (user, 25 Nov): the Turrets cart in Chill and Joyride, a Tee Time Links logo, waving hole flags and tee signs | `specs/2026-11-25-shared-cart-and-hole-flags-design.md` | **Done.** Three PRs: the logo (#95), flags and tee signs (#96), and the shared cart (#98, merged 27 Nov; `plans/2026-11-26-shared-cart-implementation.md`). |
 | 3.5b sand drift sprites | `NEXT-SESSION-PROMPT-3.5.md` item 3 | Small. Reuses `EffectsLayer.smoke`. The bunker texture and lip are in the Caswell plan. |
 | 3.5b assets: Kenney sprites into the 4 × 2 atlas | same file, item 5 | Fetch from opengameart.org; kenney.nl refuses scripted requests. |
-| 3.5b ambient life: birds, sprinklers, flag cloth, motes | same file, item 6 | Optional. Each is one small render module. **Birds and motes done** (29 Nov, `render/ambientLife.ts`); sprinklers and flag cloth remain. |
+| 3.5b ambient life: birds, sprinklers, flag cloth, motes | same file, item 6 | Optional. Each is one small render module. **Birds (scattering at blasts) and motes done** (29 Nov, `render/ambientLife.ts`); flag cloth already waved (`Flagstick`). Sprinklers remain. |
 | Stage 10 docs | `REVAMP-PLAN.md` § Stage 10 | Last. |
 
 ## Needs an implementation plan (the design is decided)

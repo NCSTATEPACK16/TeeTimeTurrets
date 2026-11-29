@@ -7,7 +7,7 @@ describe("ambient life", () => {
     const anchors = [
       { x: 10, z: 0 },
       { x: -40, z: 60 },
-      { x: 90, z: -20 },
+      { x: 400, z: -20 },
     ];
     const life = createAmbientLife({ anchors, heightAt: () => 3, seed: 7, amount: 0.5 });
     const birds = life.group.getObjectByName("birds") as THREE.Mesh;
@@ -18,6 +18,10 @@ describe("ambient life", () => {
     const orbit = birds.geometry.getAttribute("aOrbit");
     for (let i = 0; i < orbit.count; i++) expect(orbit.getW(i)).toBeGreaterThan(23);
     life.update(12, new THREE.Vector3(1, 2, 3), 900);
+    // A blast beside the first anchor scatters its flock and the one 80 m away, not the one 385 m off;
+    // a second blast straight after does not restart them.
+    expect(life.startle(15, 5)).toBe(2);
+    expect(life.startle(15, 5)).toBe(0);
     life.dispose();
     expect(life.group.children).toHaveLength(0);
 
