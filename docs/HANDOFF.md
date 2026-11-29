@@ -17,7 +17,7 @@ and feel better and be fun for the whole family, using the roadmap and the conce
 | Ambient life | `render/ambientLife.ts`: a flock of birds over each capture flag and the clubhouse, and pollen motes in a box that wraps round the camera. Both are animated in the vertex shader. `QualityPreset.ambientLife`: Low 0.5, Med and High 1. | `ambientLife.test.ts` |
 | Ride select | Bots: Family / Standard / Tough replaces the paint row while Turrets is picked. | (title tests) |
 | Results | A Sunset card, and confetti on a win. The confetti is deterministic per piece and off under reduced motion (`src/ui/screens/results.css`). | seen in a headless capture |
-| Panels | Settings, controls and pause in the Sunset style (`src/ui/screens/sunsetPanels.css`). The M map gets the minimap's frame. | seen in a headless capture |
+| Panels | Settings, controls, pause and the clubhouse in the Sunset style (`src/ui/screens/sunsetPanels.css`). The M map gets the minimap's frame. Every screen now shares one look. | seen in a headless capture |
 
 **Checks.** `tsc` is clean. `npm test` passed 141 files and 1,186 tests in 69 s on a cloud container.
 That is over the 60 s cap, but `main` already was (75 s, below). The golden test passes unchanged.
@@ -28,7 +28,7 @@ That is over the 60 s cap, but `main` already was (75 s, below). The golden test
 - [ ] Minimap: drive and turn. Up is always the way the cart faces, and flags A-C sit on the rim when they are far. Press M: the big map opens and the minimap hides.
 - [ ] Look up near the clubhouse: birds circle overhead. Pollen drifts in the air near the cart.
 - [ ] Win or lose a match: the results card is cream, and a win rains confetti.
-- [ ] Pause (Esc): the pause card is in the Sunset style.
+- [ ] Pause (Esc): the pause card is in the Sunset style. The clubhouse's cards are cream stickers.
 
 **Not seen on a real GPU.** Every capture was software GL in a container. The headless Rapier crash
 (below) still stops a match about a second after the first shots. To screenshot the results screen,
@@ -36,10 +36,8 @@ import `MatchResultsScreen` through Vite in the page and give it a stand-in `Mat
 
 **Next, in order.**
 1. Play-test this branch and #105, then merge #105 and open this branch's PR.
-2. The clubhouse screen is the last screen in the old dark style (`ClubhouseScreen.ts`, the
-   `.clubhouse*` rules in `index.html`).
-3. 3.5b leftovers (`SPEC-QUEUE.md`): sand drift sprites, sprinklers, flag cloth.
-4. Slice D (loblolly pines) and Stage 7 still need a local Blender session.
+2. 3.5b leftovers (`SPEC-QUEUE.md`): sand drift sprites, sprinklers, flag cloth.
+3. Slice D (loblolly pines) and Stage 7 still need a local Blender session.
 
 ---
 

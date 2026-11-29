@@ -15,7 +15,6 @@ the existing files there use. Build order is unchanged: 3.5b, 3.5c, 4b, 5, 6, 8,
 | 3.5b sand drift sprites | `NEXT-SESSION-PROMPT-3.5.md` item 3 | Small. Reuses `EffectsLayer.smoke`. The bunker texture and lip are in the Caswell plan. |
 | 3.5b assets: Kenney sprites into the 4 × 2 atlas | same file, item 5 | Fetch from opengameart.org; kenney.nl refuses scripted requests. |
 | 3.5b ambient life: birds, sprinklers, flag cloth, motes | same file, item 6 | Optional. Each is one small render module. **Birds and motes done** (29 Nov, `render/ambientLife.ts`); sprinklers and flag cloth remain. |
-| Clubhouse screen in the Sunset style | `DECISIONS.md` "One look for every screen" | The last dark screen: `ClubhouseScreen.ts` and the `.clubhouse*` rules in `index.html`. |
 | Stage 10 docs | `REVAMP-PLAN.md` § Stage 10 | Last. |
 
 ## Needs an implementation plan (the design is decided)

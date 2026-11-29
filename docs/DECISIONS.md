@@ -891,7 +891,7 @@ The user asked for the game to look and feel better and to be fun for the whole 
 - **The Clubhouse Sunset style is the game's style, not just the title's.** The HUD, results,
   settings, controls and pause now use its cream stickers, ink outlines and Shrikhand. UI-SPEC §6's
   old "dark translucent rectangles" is superseded. Concept 08's layout is kept; only the skin
-  changed. The clubhouse screen is the last one still dark.
+  changed. The clubhouse followed the same day.
 - **Difficulty changes how bots aim, not the rules.** `sim/difficulty.ts` scales the bots' slew and
   spread, and for Family the player's health. `standard` must stay an exact identity (scales of 1,
   the same kit object), because the golden is recorded at it. A new lever goes in `BOT_HANDICAP`,
