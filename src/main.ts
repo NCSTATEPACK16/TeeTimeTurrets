@@ -176,6 +176,7 @@ async function main(): Promise<void> {
       botCount: ARENA_BOTS,
       matchDurationS: matchSecondsFromQuery(window.location.search),
       countdownS: MATCH_COUNTDOWN_S,
+      difficulty: settings.difficulty,
     });
     screens.show("match");
   };

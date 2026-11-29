@@ -28,6 +28,8 @@ import type { CombatContext } from "./combat";
 import { createStats } from "./stats";
 import { MatchTally } from "./scoring";
 import { DEFAULT_KIT, applyLoadout } from "./upgrades";
+import { kitAtDifficulty } from "./difficulty";
+import type { Difficulty } from "./difficulty";
 import type { CartKit } from "./upgrades";
 import { CaptureField } from "./flags";
 import { Barrage, MAX_BARRAGES, MORTAR_CHANNEL, MORTAR_DROP_SPEED } from "./mortar";
@@ -115,6 +117,8 @@ export interface SimOptions {
    * (Stage 8, `sim/upgrades.ts`). Defaults to `DEFAULT_KIT`, today's cart. Bots always get that.
    */
   readonly kit?: CartKit;
+  /** How hard the bots play (`sim/difficulty.ts`). Defaults to `standard`, today's bots. */
+  readonly difficulty?: Difficulty;
 }
 
 /**
@@ -245,6 +249,8 @@ export class Sim {
   readonly teamPads: SpawnPoint[][] | null;
   /** @internal Root of the match's seeded streams; see `ArenaGround.seed`. */
   readonly seed: number;
+  /** How hard the bots play; read by `physicsWorld.ts` when it gives each bot its mind. */
+  difficulty: Difficulty = "standard";
   /**
    * The stream respawn tees are drawn from. Seeded from the ground rather than the clock, per the
    * `AGENTS.md` no-`Math.random`-in-the-sim rule, and re-seeded by `reset()` so "play again" is a
@@ -319,8 +325,9 @@ export class Sim {
       options.countdownS ?? 0,
       (options.kit ?? DEFAULT_KIT).tire,
     );
+    sim.difficulty = options.difficulty ?? "standard";
     // The one place the player's purchases become stats (Stage 8).
-    applyLoadout(sim.cart, options.kit ?? DEFAULT_KIT);
+    applyLoadout(sim.cart, kitAtDifficulty(options.kit ?? DEFAULT_KIT, sim.difficulty));
 
     const botCount = options.botCount ?? 1;
     for (let i = 0; i < botCount; i++) {

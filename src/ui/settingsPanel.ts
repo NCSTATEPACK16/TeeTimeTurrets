@@ -2,6 +2,8 @@ import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "../app/settings";
 import type { Settings } from "../app/settings";
 import { QUALITY_CHOICES, QUALITY_PRESETS } from "../render/quality";
 import type { QualityChoice } from "../render/quality";
+import { DIFFICULTIES } from "../sim/difficulty";
+import type { Difficulty } from "../sim/difficulty";
 import { el } from "./dom";
 
 /**
@@ -57,6 +59,17 @@ export function buildSettingsPanel(initial: Settings, onChange: (next: Settings)
     emit();
   });
 
+  // Takes effect from the next match: a match's bots are made when it starts.
+  const difficulty = el("select", { class: "settings__select", attrs: { "aria-label": "Bots" } });
+  for (const choice of DIFFICULTIES) {
+    difficulty.appendChild(el("option", { text: DIFFICULTY_LABEL[choice], attrs: { value: choice } }));
+  }
+  difficulty.value = current.difficulty;
+  difficulty.addEventListener("change", () => {
+    current.difficulty = difficulty.value as Difficulty;
+    emit();
+  });
+
   return el("div", { class: "settings" }, [
     slider("MASTER", "master", 0, 1, 0.05, percent),
     slider("EFFECTS", "sfx", 0, 1, 0.05, percent),
@@ -64,5 +77,12 @@ export function buildSettingsPanel(initial: Settings, onChange: (next: Settings)
     el("label", { class: "settings__row" }, [el("span", { class: "settings__label", text: "MUTE" }), mute]),
     slider("MOUSE", "sensitivity", SENSITIVITY_MIN, SENSITIVITY_MAX, 0.05, (v) => `${v.toFixed(2)}x`),
     el("label", { class: "settings__row" }, [el("span", { class: "settings__label", text: "QUALITY" }), quality]),
+    el("label", { class: "settings__row" }, [el("span", { class: "settings__label", text: "BOTS" }), difficulty]),
   ]);
 }
+
+const DIFFICULTY_LABEL: Readonly<Record<Difficulty, string>> = {
+  family: "FAMILY — GENTLE BOTS",
+  standard: "STANDARD",
+  tough: "TOUGH — SHARP BOTS",
+};

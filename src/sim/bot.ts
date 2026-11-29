@@ -1,3 +1,5 @@
+import { BOT_HANDICAP } from "./difficulty";
+import type { BotHandicap } from "./difficulty";
 import { applyAimSpread } from "../physics/Ballistics";
 import type { PlayerIntent } from "./intent";
 import type { Cart } from "./entities/Cart";
@@ -101,6 +103,9 @@ const MIN_RELEASE_CHARGE = 0.01;
  */
 export interface BotMind {
   skill: number;
+  /** The difficulty's scale on aim rate and spread (`sim/difficulty.ts`); 1 and 1 at `standard`. */
+  aimRateScale: number;
+  spreadScale: number;
   stuckFor: number;
   unstickFor: number;
   anchorX: number;
@@ -128,9 +133,11 @@ export const BOT_HEAL_FRACTION = 1 / 3;
 /** Metres. The farthest hot dog a hurt bot will detour to. */
 export const BOT_HEAL_RANGE_M = 60;
 
-export function createBotMind(skill: number): BotMind {
+export function createBotMind(skill: number, handicap: BotHandicap = BOT_HANDICAP.standard): BotMind {
   return {
     skill,
+    aimRateScale: handicap.aimRateScale,
+    spreadScale: handicap.spreadScale,
     stuckFor: 0,
     unstickFor: 0,
     anchorX: 0,
@@ -333,8 +340,9 @@ export function computeBotIntent(
 
   // Skill 0.5 is exactly the untuned bot: both scales are 1 there.
   const skill = mind === null ? 0.5 : mind.skill;
-  const aimRate = BOT_AIM_RATE * (0.75 + 0.5 * skill);
-  const spreadScale = 1.6 - 1.2 * skill;
+  // The difficulty's scales are exactly 1 at `standard`, so the untuned arithmetic is unchanged.
+  const aimRate = BOT_AIM_RATE * (0.75 + 0.5 * skill) * (mind === null ? 1 : mind.aimRateScale);
+  const spreadScale = (1.6 - 1.2 * skill) * (mind === null ? 1 : mind.spreadScale);
 
   // Aim: ease the turret toward the bearing at a bounded rate. Done from the full tracking range
   // so the turret is lined up before the target is close enough to shoot.

@@ -24,6 +24,7 @@ import { clampToPlayable } from "./courseBarrier";
 import { SURFACES, SurfaceId } from "./surfaces";
 import { ZONE_HARD_LIMIT_M } from "./arenaZone";
 import { NO_TARGET, createBotMind } from "./bot";
+import { BOT_HANDICAP } from "./difficulty";
 import { mulberry32 } from "./rng";
 import { FIXED_DT } from "./tickConstants";
 import type { Sim } from "./world";
@@ -191,7 +192,7 @@ export function addCartRig(sim: Sim, cart: Cart, botIndex: number | null): void 
     random: botIndex === null ? null : mulberry32(botStreamSeed(sim, botIndex)),
     intentScratch: botIndex === null ? null : neutralIntent(),
     targetIndex: NO_TARGET,
-    mind: botIndex === null ? null : createBotMind(botSkill(sim, botIndex)),
+    mind: botIndex === null ? null : createBotMind(botSkill(sim, botIndex), BOT_HANDICAP[sim.difficulty]),
   });
 }
 

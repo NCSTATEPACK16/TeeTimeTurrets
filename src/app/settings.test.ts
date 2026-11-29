@@ -66,13 +66,33 @@ describe("settings", () => {
   it("keeps everything in a version-1 save, and gives it the automatic quality", () => {
     const v1 = { version: 1, master: 0.3, sfx: 0.4, music: 0.2, muted: true, sensitivity: 2, seenControls: true };
     const loaded = loadSettings(memoryStorage({ [SETTINGS_KEY]: JSON.stringify(v1) }));
-    expect(loaded).toEqual({ master: 0.3, sfx: 0.4, music: 0.2, muted: true, sensitivity: 2, seenControls: true, quality: "auto" });
+    expect(loaded).toEqual({
+      master: 0.3,
+      sfx: 0.4,
+      music: 0.2,
+      muted: true,
+      sensitivity: 2,
+      seenControls: true,
+      quality: "auto",
+      difficulty: "standard",
+    });
+  });
+
+  /** Version 3 added the bots' difficulty; a version-2 save keeps its quality and plays standard. */
+  it("reads a version-2 save as standard bots, and keeps a saved difficulty", () => {
+    const v2 = { version: 2, master: 0.5, sfx: 1, music: 0.5, muted: false, sensitivity: 1, seenControls: true, quality: "low" };
+    const loaded = loadSettings(memoryStorage({ [SETTINGS_KEY]: JSON.stringify(v2) }));
+    expect(loaded.quality).toBe("low");
+    expect(loaded.difficulty).toBe("standard");
+    const storage = memoryStorage();
+    saveSettings(storage, { ...DEFAULT_SETTINGS, difficulty: "family" });
+    expect(loadSettings(storage).difficulty).toBe("family");
   });
 
   it("writes the current version", () => {
     const storage = memoryStorage();
     saveSettings(storage, DEFAULT_SETTINGS);
-    expect(JSON.parse(storage.getItem(SETTINGS_KEY)!).version).toBe(2);
+    expect(JSON.parse(storage.getItem(SETTINGS_KEY)!).version).toBe(3);
   });
 
   it("ignores a save from a different version rather than misreading it", () => {
