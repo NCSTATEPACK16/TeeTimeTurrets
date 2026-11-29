@@ -194,6 +194,10 @@ async function main(): Promise<void> {
         multiplayer: undefined,
         settings: () => screens.show("settings"),
       },
+      difficulty: {
+        get: () => settings.difficulty,
+        set: (difficulty) => applySettings({ ...settings, difficulty }),
+      },
     });
   });
 
