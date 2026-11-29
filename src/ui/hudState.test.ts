@@ -121,3 +121,25 @@ describe("the arena readout", () => {
     expect(state.pointsText).toBe("KILLS 0");
   });
 });
+
+describe("the club selector", () => {
+  it("indexes the equipped club in 1-2-3 order and drains the reload from the shot's own length", () => {
+    const out = createHudStateScratch();
+    const cart = { ...source().cart, equippedClub: ClubType.Iron };
+    deriveHudState(source({ cart }), out);
+    expect(out.clubIndex).toBe(1);
+    expect(out.reload01).toBe(0);
+
+    // A 2.2 s driver reload, then swapped to the putter mid-reload: the gauge keeps the driver's.
+    deriveHudState(source({ cart: { ...cart, canFire: false, reloadRemaining: 2.2 } }), out);
+    expect(out.reload01).toBe(1);
+    deriveHudState(source({ cart: { ...cart, equippedClub: ClubType.Putter, canFire: false, reloadRemaining: 1.1 } }), out);
+    expect(out.clubIndex).toBe(0);
+    expect(out.reload01).toBeCloseTo(0.5, 5);
+
+    // The next shot starts a fresh reload.
+    deriveHudState(source({ cart: { ...cart, canFire: false, reloadRemaining: 0.25 } }), out);
+    deriveHudState(source({ cart: { ...cart, canFire: false, reloadRemaining: 1.1 } }), out);
+    expect(out.reload01).toBe(1);
+  });
+});

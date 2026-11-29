@@ -1,4 +1,4 @@
-import type { ClubType } from "../physics/Ballistics";
+import { ClubType } from "../physics/Ballistics";
 
 /**
  * The DOM-free half of the HUD: sim state in, display values out. Split from the writing half so
@@ -71,8 +71,20 @@ const PLAYER = 0;
 const PLAYER_TEAM = 0;
 const ENEMY_TEAM = 1;
 
+/** The club selector's order, which is also the 1-2-3 keys' and the D-pad's. */
+export const HUD_CLUBS: readonly ClubType[] = [ClubType.Putter, ClubType.Iron, ClubType.Driver];
+
 export interface HudState {
   clubText: string;
+  /** Which of `HUD_CLUBS` is equipped. */
+  clubIndex: number;
+  /** How much of the current reload is left, 1 just after a shot down to 0 when ready. */
+  reload01: number;
+  /**
+   * The reload's length when it started, read off the timer's jump rather than `CLUB_STATS`: a
+   * swap mid-reload keeps the old club's timer and an upgrade scales it, so the table would lie.
+   */
+  reloadPeak: number;
   charge01: number;
   status: string;
   healthFraction: number;
@@ -100,6 +112,9 @@ export interface HudState {
 export function createHudStateScratch(): HudState {
   return {
     clubText: "",
+    clubIndex: 0,
+    reload01: 0,
+    reloadPeak: 0,
     charge01: 0,
     status: "",
     healthFraction: 0,
@@ -131,6 +146,10 @@ export function deriveHudState(source: HudSource, out: HudState): void {
   const cart = source.cart;
 
   out.clubText = cart.equippedClub.toUpperCase();
+  out.clubIndex = Math.max(0, HUD_CLUBS.indexOf(cart.equippedClub));
+  const reload = cart.canFire || cart.dead ? 0 : Math.max(0, cart.reloadRemaining);
+  if (reload === 0 || reload > out.reloadPeak * out.reload01 + 1e-6) out.reloadPeak = reload;
+  out.reload01 = out.reloadPeak > 0 ? clamp01(reload / out.reloadPeak) : 0;
   out.charge01 = clamp01(cart.charge);
   out.status = statusText(source);
   out.healthFraction = cart.health.max > 0 ? clamp01(cart.health.hp / cart.health.max) : 0;

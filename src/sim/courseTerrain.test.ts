@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { COURSE_BLEND_M, COURSE_CELL_M, createCourseTerrain } from "./courseTerrain";
 import type { PlacedHole } from "./courseTerrain";
-import { fixedHoleSpec, generateCourse } from "./course";
+import { fixedHoleSpec } from "./course";
+import { authoredCourse } from "./authoredCourse";
+import { authoredCourseLayout } from "./authoredLayout";
 import type { HoleSpec } from "./course";
 import { BLEND_WIDTH, createTerrain, halfWidthAt } from "./terrain";
 import { CART_MAX_SLOPE_CLIMB_DEG, CART_MIN_SLOPE_SLIDE_DEG } from "./world";
-import { solveCourseLayout, toCourseFrame, toHoleFrame } from "./courseLayout";
-import type { HolePlacement, LayoutHole } from "./courseLayout";
+import { toCourseFrame, toHoleFrame } from "./courseLayout";
+import type { HolePlacement } from "./courseLayout";
 import { mulberry32 } from "./rng";
 import { createSpline } from "./spline";
 
@@ -162,7 +164,7 @@ describe("two holes over the same ground", () => {
     // centreline away from its own origin, so the origin stops being a point on the corridor and
     // `influenceAt` there stops being 1 -- which is what happened to holes 1 and 2 when the briefs
     // were re-authored against the real card and hole 1 became a bending par 5.
-    const generated = generateCourse(COURSE_SEED, 4);
+    const generated = authoredCourse(COURSE_SEED);
     const holes: PlacedHole[] = generated.holes.slice(2, 4).map((spec, i) => ({
       spec,
       terrain: createTerrain(spec),
@@ -194,8 +196,9 @@ describe("a hazard out beyond the corridor", () => {
     // A bunker or a pond is a placed thing with a floor. Fading one into the course rough leaves
     // a dish half dug -- and, for water, ground standing above the level the renderer draws the
     // surface at, which is a pond a cart drives across.
-    const generated = generateCourse(COURSE_SEED, 18);
-    const wide = generated.holes.find((h) => h.fieldSize === 300)!;
+    const generated = authoredCourse(COURSE_SEED);
+    // The widest field, so 80 m out is still inside the hole's own ground.
+    const wide = generated.holes.reduce((a, b) => (b.fieldSize > a.fieldSize ? b : a));
     const centre = createSpline(wide.control).pointAt(0.5);
     const tangent = { x: 0, z: 0 };
     createSpline(wide.control).tangentInto(0.5, tangent);
@@ -269,16 +272,10 @@ describe("the heightfield", () => {
   });
 });
 
-describe("the course the game actually generates", () => {
+describe("the course the game actually plays", () => {
   function realCourse() {
-    const course = generateCourse(COURSE_SEED, 18);
-    const layoutHoles: LayoutHole[] = course.holes.map((h) => ({
-      index: h.index,
-      tee: h.tee,
-      cup: h.cup,
-      control: h.control,
-    }));
-    const layout = solveCourseLayout(layoutHoles);
+    const course = authoredCourse(COURSE_SEED);
+    const layout = authoredCourseLayout();
     const holes: PlacedHole[] = layout.placements.map((placement) => {
       const spec = course.holes[placement.index]!;
       return { placement, spec, terrain: createTerrain(spec) };
@@ -323,6 +320,10 @@ describe("the course the game actually generates", () => {
     // property of that specific layout, not a law. What must still hold, on any layout, is the
     // real gameplay limit: a corridor's blended slope must stay under the angle a cart starts
     // sliding on, even where the hole's own unblended ground already climbs closer to it.
+    //
+    // Hole 14 broke this when the test moved onto the authored course (Stage 9): hole 18's side
+    // pond reached 150 m off its own hole, under hole 14's fairway, and the blend dug a 0.64 notch.
+    // Hole 18's pond now lies on its left, away from hole 14.
     const { holes, terrain } = realCourse();
     let worstCourse = 0;
     let worstOwn = 0;
@@ -340,7 +341,8 @@ describe("the course the game actually generates", () => {
         if (previous !== null) {
           const run = Math.hypot(here.x - previous.x, here.z - previous.z);
           if (run > 0.05) {
-            worstCourse = Math.max(worstCourse, Math.abs(here.course - previous.course) / run);
+            const grade = Math.abs(here.course - previous.course) / run;
+            worstCourse = Math.max(worstCourse, grade);
             worstOwn = Math.max(worstOwn, Math.abs(here.own - previous.own) / run);
           }
         }

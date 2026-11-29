@@ -28,6 +28,10 @@ import { QUALITY_PRESETS, readDeviceSignals, resolveQuality } from "./render/qua
 import type { QualityName } from "./render/quality";
 import { applyQuality, configureRenderer } from "./render/renderer";
 import { PadMenuNavigator } from "./ui/padMenuNavigator";
+import "@fontsource/shrikhand/latin-400.css";
+import "@fontsource/rubik/latin-600.css";
+import "@fontsource/rubik/latin-800.css";
+import "./ui/screens/sunsetPanels.css";
 
 type MatchPath = typeof import("./app/matchPath");
 
@@ -176,6 +180,7 @@ async function main(): Promise<void> {
       botCount: ARENA_BOTS,
       matchDurationS: matchSecondsFromQuery(window.location.search),
       countdownS: MATCH_COUNTDOWN_S,
+      difficulty: settings.difficulty,
     });
     screens.show("match");
   };
@@ -192,6 +197,10 @@ async function main(): Promise<void> {
         // Still undefined, so it renders visibly disabled rather than absent.
         multiplayer: undefined,
         settings: () => screens.show("settings"),
+      },
+      difficulty: {
+        get: () => settings.difficulty,
+        set: (difficulty) => applySettings({ ...settings, difficulty }),
       },
     });
   });

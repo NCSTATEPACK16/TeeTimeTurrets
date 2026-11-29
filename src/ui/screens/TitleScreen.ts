@@ -9,6 +9,7 @@ import logoUrl from "../../../art/brand/tee-time-links.svg?url";
 import type { Screen } from "../../app/ScreenManager";
 import { CLOUDS, FLAG_ICON, RIDE_SCENE, TITLE_SCENE, ballsHtml, cartSvg } from "../title/titleArt";
 import { PAINTS, paintHex, type Paint } from "../../render/teamColors";
+import type { Difficulty } from "../../sim/difficulty";
 import { RIDES, TITLE_CONFIG, freeDriveUrl, type Ride, type RideId } from "../title/titleConfig";
 import { TitleFlow } from "../title/titleFlow";
 
@@ -38,7 +39,18 @@ export interface TitleScreenOptions {
   readonly renderer: THREE.WebGLRenderer;
   readonly version: string;
   readonly actions: TitleActions;
+  /**
+   * The bots' difficulty (`sim/difficulty.ts`), picked on ride select while Turrets is chosen: the
+   * place a family deciding who plays looks, rather than the Settings screen. Absent: not shown.
+   */
+  readonly difficulty?: { readonly get: () => Difficulty; readonly set: (d: Difficulty) => void };
 }
+
+const DIFFICULTY_CHOICES: readonly { readonly id: Difficulty; readonly name: string; readonly hint: string }[] = [
+  { id: "family", name: "Family", hint: "Gentle bots and a sturdier cart" },
+  { id: "standard", name: "Standard", hint: "The bots as they come" },
+  { id: "tough", name: "Tough", hint: "Quick, sharp bots" },
+];
 
 const KEYS = {
   back: ["Escape", "Backspace"],
@@ -131,7 +143,14 @@ export class TitleScreen implements Screen {
           <div class="mn-ride-head"><h2>Choose your ride</h2><p class="mn-sticker">Turrets is the arena; Chill and Joyride are free drive on Tee Time Links</p></div>
           <div class="mn-cards" role="group" aria-label="Rides">${RIDES.map(card).join("")}</div>
           <div class="mn-ride-actions">
-            <div class="mn-paint mn-sticker" role="radiogroup" aria-label="Free-drive cart paint">
+            <div class="mn-paint mn-bots mn-sticker" role="radiogroup" aria-label="Bots" hidden>
+              <span>Bots</span>
+              ${DIFFICULTY_CHOICES.map(
+                (d) =>
+                  `<button type="button" class="mn-bot" role="radio" aria-checked="false" data-bots="${d.id}" title="${d.hint}">${d.name}</button>`,
+              ).join("")}
+            </div>
+            <div class="mn-paint mn-sticker" data-paint-group role="radiogroup" aria-label="Free-drive cart paint">
               <span>Paint</span>
               ${PAINTS.map(
                 (p) =>
@@ -203,11 +222,28 @@ export class TitleScreen implements Screen {
     }
   }
 
+  /** Turrets shows the bots' difficulty; free drive, which has no bots, shows its paint instead. */
+  private renderRideOptions(): void {
+    const box = this.container;
+    if (!box) return;
+    const turrets = this.flow.ride === "turrets";
+    const difficulty = this.options.difficulty;
+    const bots = box.querySelector<HTMLElement>(".mn-bots");
+    const paint = box.querySelector<HTMLElement>("[data-paint-group]");
+    if (bots) bots.hidden = !turrets || difficulty === undefined;
+    if (paint) paint.hidden = turrets && difficulty !== undefined;
+    const current = difficulty?.get();
+    for (const el of box.querySelectorAll<HTMLElement>(".mn-bot")) {
+      el.setAttribute("aria-checked", String(el.dataset.bots === current));
+    }
+  }
+
   private render(): void {
     const box = this.container;
     if (!box) return;
     const f = this.flow;
     this.renderPaint();
+    this.renderRideOptions();
     for (const s of box.querySelectorAll<HTMLElement>("[data-view]")) s.hidden = s.dataset.view !== f.view;
     for (const cardEl of box.querySelectorAll<HTMLElement>(".mn-card")) {
       cardEl.setAttribute("aria-pressed", String(cardEl.dataset.ride === f.ride));
@@ -233,8 +269,13 @@ export class TitleScreen implements Screen {
   }
 
   private onClick(e: MouseEvent): void {
-    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-act], [data-paint], .mn-card");
+    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-act], [data-paint], [data-bots], .mn-card");
     if (!el) return;
+    if (el.dataset.bots) {
+      this.options.difficulty?.set(el.dataset.bots as Difficulty);
+      this.renderRideOptions();
+      return;
+    }
     if (el.dataset.paint) {
       this.paint = PAINTS.find((p) => p.id === el.dataset.paint) ?? this.paint;
       savePaint(this.paint);
@@ -277,7 +318,7 @@ export class TitleScreen implements Screen {
       // Enter on a card (or anywhere on ride select but Back) tees off with the chosen ride.
       const active = document.activeElement as HTMLElement | null;
       // On Back or a paint swatch, the key presses that button instead.
-      if (active?.dataset.act === "back" || active?.dataset.paint) return;
+      if (active?.dataset.act === "back" || active?.dataset.paint || active?.dataset.bots) return;
       e.preventDefault();
       this.go(f.start());
     }

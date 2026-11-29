@@ -29,13 +29,13 @@ export const STROKE_DAMAGE = 1;
  * `RAM_MAX_DAMAGE`. It used to be 0.8 per m/s uncapped, which against an 8-point bar made every
  * ram at speed a kill -- for both carts. Ramming hurts; shooting stays the way to kill something.
  */
-export const RAM_MPS_PER_DAMAGE = 6;
+const RAM_MPS_PER_DAMAGE = 6;
 export const RAM_MAX_DAMAGE = 2;
 /**
  * m/s. When one cart's own approach speed exceeds the other's by more than this, it is the rammer
  * and takes half the damage it deals. Inside it -- a head-on -- both take the full amount.
  */
-export const RAMMER_MARGIN_MPS = 1;
+const RAMMER_MARGIN_MPS = 1;
 /** Below this, contact between two carts is parking, not ramming: no damage and no shove. */
 export const SHUNT_MIN_SPEED = 3;
 /** Fraction of the closing speed each cart carries away from a shunt as `shuntVelocity`. */

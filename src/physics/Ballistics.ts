@@ -6,11 +6,8 @@
  * seeded RNG (see docs/ARCHITECTURE.md, "Determinism").
  */
 
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
+export type { Vec3 } from "../sim/vec";
+import type { Vec3 } from "../sim/vec";
 
 export enum ClubType {
   Putter = "putter",

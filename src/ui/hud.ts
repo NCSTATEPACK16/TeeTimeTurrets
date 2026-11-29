@@ -1,5 +1,10 @@
-import { HUD_FLAG_CHIPS, createHudStateScratch, deriveHudState } from "./hudState";
+import { HUD_CLUBS, HUD_FLAG_CHIPS, createHudStateScratch, deriveHudState } from "./hudState";
 import type { HudSource } from "./hudState";
+import { CLUB_ICON_SVG, HEART_SVG, BALL_SVG } from "./hudIcons";
+import "@fontsource/shrikhand/latin-400.css";
+import "@fontsource/rubik/latin-600.css";
+import "@fontsource/rubik/latin-800.css";
+import "./hud.css";
 
 /** Reused every call rather than allocated per frame -- see deriveHudState's docstring. */
 const stateScratch = createHudStateScratch();
@@ -9,10 +14,9 @@ const stateScratch = createHudStateScratch();
  * strings and widths into elements, which is why it has no tests -- npm run smoke drives the real
  * browser and is the layer that notices if an element is wired to nothing.
  *
- * Deliberately not the image-08 HUD. UI-SPEC section 2 assigns exactly two elements to this phase,
- * H6 (health) and H7 (ammo); the power meter, club selector, reload gauge, minimap and the rest
- * are Phase 4's, and Phase 4 lays them out as one layout rather than growing them one span at a
- * time.
+ * Laid out on image 08 (UI-SPEC section 2): health and ammo bottom-left, the scoreboard and flags
+ * top-centre, and the club selector (H4) with its reload sweep (H5) and the power meter (H3)
+ * bottom-right. The look is the title's Clubhouse Sunset stickers; see `hud.css`.
  */
 
 export interface Hud {
@@ -31,6 +35,11 @@ export interface Hud {
   flagChips: HTMLElement[];
   bleed: HTMLElement;
   mortar: HTMLElement;
+  /** One card per club in `HUD_CLUBS` order, built here into `#hud-clubs`, which ships empty. */
+  clubCards: HTMLElement[];
+  clubdock: HTMLElement;
+  /** Last club index drawn, so a swap can replay the card's pop. */
+  lastClub: number;
 }
 
 export function readHud(): Hud | null {
@@ -49,6 +58,10 @@ export function readHud(): Hud | null {
     "hud-flags",
     "hud-bleed",
     "hud-mortar",
+    "hud-clubs",
+    "hud-clubdock",
+    "health-icon",
+    "ammo-icon",
   ] as const;
 
   const found = ids.map((id) => document.getElementById(id));
@@ -68,7 +81,29 @@ export function readHud(): Hud | null {
     flagRow,
     bleed,
     mortar,
+    clubRow,
+    clubdock,
+    healthIcon,
+    ammoIcon,
   ] = found as HTMLElement[];
+
+  healthIcon!.innerHTML = HEART_SVG;
+  ammoIcon!.innerHTML = BALL_SVG;
+  clubRow!.replaceChildren();
+  const clubCards: HTMLElement[] = [];
+  for (let i = 0; i < HUD_CLUBS.length; i++) {
+    const club = HUD_CLUBS[i]!;
+    const card = document.createElement("div");
+    card.className = "hud-clubcard";
+    card.dataset.club = club;
+    card.innerHTML =
+      `<span class="hud-clubcard__key">${i + 1}</span>` +
+      `<span class="hud-clubcard__icon">${CLUB_ICON_SVG[club]}</span>` +
+      `<span class="hud-clubcard__name">${club.toUpperCase()}</span>` +
+      `<span class="hud-clubcard__reload"></span>`;
+    clubRow!.append(card);
+    clubCards.push(card);
+  }
 
   // The chips are made here, not in markup, so an empty row is all the page shows until the code
   // under test fills it (docs/TEST-AND-SPEC-PITFALLS.md §1, instances 5 and 6).
@@ -97,6 +132,9 @@ export function readHud(): Hud | null {
     flagChips,
     bleed: bleed!,
     mortar: mortar!,
+    clubCards,
+    clubdock: clubdock!,
+    lastClub: -1,
   };
 }
 
@@ -104,8 +142,12 @@ export function drawHud(hud: Hud, source: HudSource): void {
   const state = stateScratch;
   deriveHudState(source, state);
 
-  setWidth(hud.powerFill, state.charge01);
+  setHeight(hud.powerFill, state.charge01);
   setText(hud.club, state.clubText);
+  drawClubs(hud, state.clubIndex, state.reload01);
+  hud.clubdock.classList.toggle("charging", state.charge01 > 0);
+  hud.clubdock.classList.toggle("reloading", state.reload01 > 0);
+  hud.healthFill.parentElement?.classList.toggle("low", state.healthFraction <= 0.3);
   setText(hud.status, state.status);
   setText(hud.timer, state.timerText);
 
@@ -138,9 +180,38 @@ function drawFlagChip(chip: HTMLElement, flag: (typeof stateScratch.flags)[numbe
   if (chip.style.getPropertyValue("--lean") !== lean) chip.style.setProperty("--lean", lean);
 }
 
+/**
+ * The equipped card is raised and outlined; the reload is a shade over it that drains from the top,
+ * set as a CSS custom property so the stylesheet decides how it is drawn.
+ */
+function drawClubs(hud: Hud, active: number, reload01: number): void {
+  for (let i = 0; i < hud.clubCards.length; i++) {
+    const card = hud.clubCards[i]!;
+    const on = i === active;
+    if (card.classList.contains("active") !== on) card.classList.toggle("active", on);
+    const reload = on ? `${Math.round(reload01 * 100)}%` : "0%";
+    if (card.style.getPropertyValue("--reload") !== reload) card.style.setProperty("--reload", reload);
+  }
+  if (hud.lastClub !== active) {
+    const card = hud.clubCards[active];
+    // Restart the swap pop: drop the class, force a style flush, add it back.
+    if (card && hud.lastClub !== -1) {
+      card.classList.remove("swapped");
+      void card.offsetWidth;
+      card.classList.add("swapped");
+    }
+    hud.lastClub = active;
+  }
+}
+
 /** Guarded so an unchanged string does not dirty the DOM every frame at 60fps. */
 function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
+}
+
+function setHeight(element: HTMLElement, fraction01: number): void {
+  const height = `${Math.round(fraction01 * 100)}%`;
+  if (element.style.height !== height) element.style.height = height;
 }
 
 function setWidth(element: HTMLElement, fraction01: number): void {

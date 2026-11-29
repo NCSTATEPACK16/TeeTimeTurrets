@@ -38,15 +38,15 @@ export interface SiteGround {
 }
 
 /** Scatter target (Stage D: "lands near 50 sites"). */
-export const SCATTER_TARGET = 50;
+const SCATTER_TARGET = 50;
 /** Minimum spacing near a cup or the clubhouse, and far out in the rough. */
 export const SCATTER_RADIUS_NEAR_M = 45;
-export const SCATTER_RADIUS_FAR_M = 140;
+const SCATTER_RADIUS_FAR_M = 140;
 /** Spacing ramps from near to far over this distance, starting this far out. */
 const RAMP_START_M = 30;
 const RAMP_LENGTH_M = 170;
 /** No scatter site inside the complex: covers the clubhouse, both barns, the lot and the depot. */
-export const COMPLEX_CLEAR_M = 45;
+const COMPLEX_CLEAR_M = 45;
 /** Dart throws before giving up short of the target. */
 const CANDIDATES = 6000;
 

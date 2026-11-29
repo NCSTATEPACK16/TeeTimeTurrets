@@ -1,5 +1,7 @@
 import { QUALITY_CHOICES } from "../render/quality";
 import type { QualityChoice } from "../render/quality";
+import { DIFFICULTIES } from "../sim/difficulty";
+import type { Difficulty } from "../sim/difficulty";
 
 /**
  * The player's settings: volumes, mute, mouse sensitivity, graphics quality, and whether the
@@ -12,7 +14,7 @@ import type { QualityChoice } from "../render/quality";
  *
  * **Versions.** 2 added `quality`. A version-1 save is read field by field as before and gets the
  * automatic quality, so a returning player keeps their volumes and is not shown the controls card
- * again.
+ * again. 3 added `difficulty`; older saves get `standard`.
  */
 
 export interface Settings {
@@ -26,12 +28,14 @@ export interface Settings {
   seenControls: boolean;
   /** Graphics preset, or "auto" for whatever suits the device (`render/quality.ts`). */
   quality: QualityChoice;
+  /** How hard the bots play from the next match (`sim/difficulty.ts`). */
+  difficulty: Difficulty;
 }
 
 export const SETTINGS_KEY = "teetimeturrets.settings";
-const VERSION = 2;
+const VERSION = 3;
 /** Versions this build can read. Everything they share is read the same way. */
-const READABLE_VERSIONS: readonly unknown[] = [1, VERSION];
+const READABLE_VERSIONS: readonly unknown[] = [1, 2, VERSION];
 
 export const SENSITIVITY_MIN = 0.25;
 export const SENSITIVITY_MAX = 3;
@@ -44,6 +48,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sensitivity: 1,
   seenControls: false,
   quality: "auto",
+  difficulty: "standard",
 };
 
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -69,6 +74,7 @@ export function loadSettings(storage: Store | null): Settings {
   if (typeof r.muted === "boolean") out.muted = r.muted;
   if (typeof r.seenControls === "boolean") out.seenControls = r.seenControls;
   if (QUALITY_CHOICES.includes(r.quality as QualityChoice)) out.quality = r.quality as QualityChoice;
+  if (DIFFICULTIES.includes(r.difficulty as Difficulty)) out.difficulty = r.difficulty as Difficulty;
   return out;
 }
 

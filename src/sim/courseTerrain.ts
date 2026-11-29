@@ -53,7 +53,7 @@ export const COURSE_CELL_M = 2;
 export const COURSE_BLEND_M = 40;
 
 /** Rough beyond the outermost field, so the perimeter is ground rather than a field edge. */
-export const COURSE_MARGIN_M = 40;
+const COURSE_MARGIN_M = 40;
 
 /** Channel for the course rough when the caller does not inject one. */
 const COURSE_ROUGH_SEED = 0xc0125e;
@@ -71,7 +71,7 @@ const COURSE_ROUGH_SEED = 0xc0125e;
  * Exported because `courseSurfaces.ts` blends over the same weights: ground that drives like
  * fairway where it looks like fairway means both answers come from one function.
  */
-export function blendWeight(influence: number): number {
+function blendWeight(influence: number): number {
   return influence * influence * influence;
 }
 

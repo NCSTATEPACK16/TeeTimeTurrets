@@ -4,6 +4,11 @@ import { AimArc } from "../entities/AimArc";
 import { EffectsLayer } from "./effects";
 import { MotionTrails } from "./trails";
 import { BattleAmbience } from "./battleAmbience";
+import { createAmbientLife } from "./ambientLife";
+import { createSprinklers } from "./sprinklers";
+import { SandDrift } from "./sandDrift";
+import type { Sprinklers } from "./sprinklers";
+import type { AmbientLife } from "./ambientLife";
 import { Knockables } from "./knockables";
 import { fxRandom } from "./fxRandom";
 import { BASE_FOV_DEG, CameraTrauma, fovForSpeed } from "./cameraTrauma";
@@ -175,6 +180,12 @@ export class RenderScene {
   private readonly trails: MotionTrails;
   /** The distant war: barrages past the fight and flares over the clubhouse. */
   readonly battle: BattleAmbience;
+  /** Birds over the arena and pollen near the camera (Stage 3.5b). */
+  private readonly life: AmbientLife;
+  /** Sprinklers watering the capture greens (Stage 3.5b). */
+  private readonly sprinklers: Sprinklers;
+  /** Wind-blown sand off the bunkers near the camera (Stage 3.5b). */
+  private readonly sandDrift: SandDrift;
   /** Tee furniture carts bowl over. Render-only: no collider, the sim never sees it. */
   private readonly knockables: Knockables;
   /** Called at a prop as it is knocked over, for the clatter. */
@@ -373,6 +384,29 @@ export class RenderScene {
     });
     this.scene.add(this.knockables.group);
     this.battle = new BattleAmbience(this.effects, heightAt, fxRandom(arena.seed ?? 0, 2), arena.clubhouse ?? null);
+    // Flocks circle the flags and the clubhouse: the places a player looks up from.
+    const lifeAnchors = [...(arena.captureSites ?? []), ...(arena.clubhouse ? [arena.clubhouse] : [])];
+    this.life = createAmbientLife({
+      anchors: lifeAnchors.length > 0 ? lifeAnchors : [{ x: 0, z: 0 }],
+      heightAt,
+      seed: arena.seed ?? 0,
+      amount: quality.ambientLife,
+    });
+    this.scene.add(this.life.group);
+    this.effects.onBlast = (x, z) => void this.life.startle(x, z);
+    this.sprinklers = createSprinklers({
+      greens: arena.captureSites ?? [],
+      heightAt,
+      seed: arena.seed ?? 0,
+      amount: quality.ambientLife,
+    });
+    this.scene.add(this.sprinklers.group);
+    this.sandDrift = new SandDrift({
+      surfaceAt: (x, z) => arena.surfaces.surfaceAt(x, z),
+      heightAt,
+      random: fxRandom(arena.seed ?? 0, 44),
+      amount: quality.ambientLife,
+    });
 
     // Everything solid casts onto the ground; the ground and the buildings receive.
     const cast = (root: THREE.Object3D, receive: boolean): void =>
@@ -469,6 +503,9 @@ export class RenderScene {
     this.grass?.update(this.camera.position.x, this.camera.position.z);
 
     this.sky.update(view.elapsedSeconds);
+    this.life.update(view.elapsedSeconds, this.camera.position, this.renderer.domElement.height);
+    this.sprinklers.update(view.elapsedSeconds, this.renderer.domElement.height);
+    this.sandDrift.update(view.frameSeconds, this.camera.position.x, this.camera.position.z, this.effects);
     this.shadows.update(this.cameraTarget);
     if (this.post) this.post.render();
     else this.renderer.render(this.scene, this.camera);
@@ -489,6 +526,7 @@ export class RenderScene {
     this.pooledBalls.dispose();
     this.aimArc.dispose();
     this.effects.onSplash = null;
+    this.effects.onBlast = null;
     this.effects.dispose();
     this.water.dispose();
     this.cattails.dispose();
@@ -499,6 +537,8 @@ export class RenderScene {
     this.pickups?.dispose();
     this.captureFlags?.dispose();
     this.mortarRings.dispose();
+    this.life.dispose();
+    this.sprinklers.dispose();
     this.zoneStakes?.dispose();
     this.shieldPlates.dispose();
     this.courseGround.decorateMaterial = null;

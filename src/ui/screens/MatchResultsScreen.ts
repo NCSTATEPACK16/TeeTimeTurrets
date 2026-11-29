@@ -6,6 +6,15 @@ import type { Match } from "../../sim/match";
 import { xpToNext } from "../../sim/scoring";
 import type { Earnings } from "../../sim/scoring";
 import { DRIVER_UNLOCK_LEVEL } from "../../sim/upgrades";
+import { TEAM_DRAW } from "../../sim/match";
+import "@fontsource/shrikhand/latin-400.css";
+import "@fontsource/rubik/latin-700.css";
+import "@fontsource/rubik/latin-800.css";
+import "./results.css";
+
+/** Confetti pieces on a win: CSS-animated spans, made once on enter and dropped on exit. */
+const CONFETTI_PIECES = 46;
+const CONFETTI_COLOURS = ["#f6c343", "#f28c28", "#c84b31", "#3da35d", "#2f7be0", "#fff4dc"];
 
 /**
  * Arena's ending: the winning side, both teams' strokes, the MVP with their kills, and the full
@@ -69,7 +78,10 @@ export class MatchResultsScreen implements Screen {
     this.teardown.push(on(mainMenu, "click", actions.mainMenu));
     buttons.append(playAgain, mainMenu);
 
-    this.container = el("div", { class: "screen screen--scrim arena-results" }, [
+    const winner = match.winningTeam();
+    const outcome = winner === 0 ? "win" : winner === TEAM_DRAW ? "draw" : "lose";
+    this.container = el("div", { class: "screen screen--scrim arena-results sunset-results", attrs: { "data-outcome": outcome } }, [
+      ...(outcome === "win" ? [buildConfetti()] : []),
       el("div", { class: "panel arena-results__panel" }, [
         el("h1", { class: "arena-results__title", text: state.headline }),
         el("div", { class: "arena-results__score" }, [
@@ -150,4 +162,28 @@ function buildRow(row: ScoreboardRow): HTMLElement {
     el("span", { class: "arena-results__row-stat", text: `${row.points} KILLS` }),
     el("span", { class: "arena-results__row-stat", text: `${row.strokes} DEATHS` }),
   ]);
+}
+
+/**
+ * Confetti for a win: each piece's colour, start, drift, spin and delay come from its index, not
+ * `Math.random`, so the same win always looks the same (and a screenshot of it means something).
+ */
+function buildConfetti(): HTMLElement {
+  const layer = el("div", { class: "sunset-results__confetti", attrs: { "aria-hidden": "true" } });
+  for (let i = 0; i < CONFETTI_PIECES; i++) {
+    const t = (i * 0.6180339887) % 1;
+    const u = (i * 0.7548776662) % 1;
+    const piece = el("span", {
+      style: {
+        left: `${(t * 100).toFixed(1)}%`,
+        background: CONFETTI_COLOURS[i % CONFETTI_COLOURS.length]!,
+        "animation-delay": `${(u * 1.6).toFixed(2)}s`,
+        "animation-duration": `${(2.6 + u * 1.8).toFixed(2)}s`,
+      },
+    });
+    piece.style.setProperty("--drift", `${Math.round((u - 0.5) * 160)}px`);
+    piece.style.setProperty("--spin", `${Math.round(360 + t * 720)}deg`);
+    layer.append(piece);
+  }
+  return layer;
 }

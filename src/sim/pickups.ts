@@ -21,7 +21,7 @@ export const PICKUP_GRAB_RADIUS_M = 3;
 /** HP a hot dog restores. */
 export const HOT_DOG_HEAL = 3;
 /** Plates a drink gives, which is also the most a cart can carry. */
-export const SHIELD_PLATES = 2;
+const SHIELD_PLATES = 2;
 /** Seconds before one plate decays by itself. */
 export const SHIELD_DECAY_S = 10;
 

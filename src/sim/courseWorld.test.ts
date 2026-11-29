@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildCourseWorld } from "./courseWorld";
 import { authoredCourse } from "./authoredCourse";
 import { toCourseFrame } from "./courseGeometry";
+import { pointInPolygon } from "./hazards";
 import { createSpawnSet } from "./spawn";
 import { SurfaceId } from "./surfaces";
 
@@ -57,6 +58,39 @@ describe("buildCourseWorld", () => {
    * structural claim TypeScript checks at the call site and nothing checks at runtime, so this
    * runs the real function over the real array: eighteen tees, each facing its own cup.
    */
+  /**
+   * A pond the brief asks for has to be water where the player drives. The course reads a point's
+   * material from whichever hole owns that ground, so a pond drawn on a neighbour's ground is rough:
+   * nothing throws, and the pond is simply not there. Stage 9 shipped exactly that: capping side
+   * ponds left holes 15 and 18 facing each other, each on the other's ground, at 5% and 6% water.
+   */
+  it("keeps at least half of every pond the briefs place as water on the course", () => {
+    let ponds = 0;
+    for (const hole of world.holes) {
+      for (const poly of hole.spec.water) {
+        ponds++;
+        const xs = poly.points.map((p) => p.x);
+        const zs = poly.points.map((p) => p.z);
+        const at = { x: 0, z: 0 };
+        let inside = 0;
+        let wet = 0;
+        for (let x = Math.min(...xs); x <= Math.max(...xs); x += 2) {
+          for (let z = Math.min(...zs); z <= Math.max(...zs); z += 2) {
+            if (!pointInPolygon(x, z, poly)) continue;
+            inside++;
+            toCourseFrame(hole.placement, x, z, at);
+            if (world.surfaces.surfaceAt(at.x, at.z) === SurfaceId.Water) wet++;
+          }
+        }
+        // The premise: a real pond was sampled, not a sliver that rounds to anything.
+        expect(inside, `hole ${hole.spec.index + 1}`).toBeGreaterThan(500);
+        expect(wet / inside, `hole ${hole.spec.index + 1}'s pond`).toBeGreaterThan(0.5);
+      }
+    }
+    // Every pond the briefs ask for was checked: holes 4, 12, 13, 15, 16 and 18.
+    expect(ponds).toBe(6);
+  });
+
   it("hands spawn a usable set of eighteen tees", () => {
     const set = createSpawnSet(world.holes, (x, z) => world.terrain.heightAt(x, z));
     expect(set).toHaveLength(18);

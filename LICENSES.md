@@ -14,6 +14,7 @@ release rather than at Phase 5.
 | `src/vendor/cot/**` (third-party, from Claude of Tanks) | MIT, notice in `src/vendor/cot/LICENSE` and `NOTICE` | `MIT` |
 | `reference/claude-of-tanks/**` (reading material, not built) | MIT, notice in that folder's `LICENSE` | `MIT` |
 | `art/textures-src/**` and `public/textures/ground/**` (ambientCG / Poly Haven, and files packed from them) | Public domain | `CC0-1.0` |
+| `art/textures-src/fx/**` and `public/textures/fx/**` (Kenney's Particle Pack, and the atlas packed from it) | Public domain | `CC0-1.0` |
 | `public/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr` (Poly Haven, "Kloofendal 48d Partly Cloudy (Pure Sky)" by Greg Zaal, sky edits by Jarod Guest; downloaded 28 Nov 2026; the clubhouse turntable's environment only) | Public domain | `CC0-1.0` |
 | `drive/**` (free drive: its app, course pipeline and docs) | Apache License 2.0, except the rows below | `Apache-2.0` |
 | `drive/pipeline/courses/tee-time-links/**` and the packet built from it, `drive/apps/web/public/levels/tee-time-links/**` | Third-party data (NC lidar and orthoimagery, OSM); see "A note on free drive's course" and `drive/ATTRIBUTION.md` | — |
@@ -167,6 +168,14 @@ Photoscanned PBR sets in `art/textures-src/`, at 1K JPG, with colour, OpenGL nor
 CC0 requires no attribution. It is recorded here so provenance is auditable.
 
 **The sources are not shipped.** `tools/textures/packGround.mjs` (`npm run pack:ground`) reads them and writes what the game loads: `public/textures/ground/detail.bin`, `normal.bin` and `ground.json`, five layers at 512 px. Those files are derived from the sets above and nothing else, so they are CC0 too. The `Rock058` set was removed on 15 Nov 2026; nothing used it.
+
+## Effects sprites (CC0)
+
+Five sprites from Kenney's Particle Pack (Kenney Vleugels, kenney.nl), CC0 1.0, fetched from
+https://opengameart.org/content/particle-pack-80-sprites on 29 Nov 2026: `smoke_04`, `smoke_08`,
+`star_09`, `circle_03` and `dirt_02`, kept as `art/textures-src/fx/kenney_*.png` with the pack's
+`License.txt`. `tools/textures/packFxAtlas.mjs` (`npm run pack:fx`) packs them into
+`public/textures/fx/fx-atlas.png` (white with luminance as alpha, 128 px cells), which is CC0 too.
 
 ## What this does not cure
 

@@ -104,12 +104,6 @@ function fillSpec(tire: TireTuning, surfaceScale: number, accel: number): void {
   SPEC.trackTraction = tire.grip;
 }
 
-/** Longitudinal grip coefficient for this tyre on ground of this blended speed scale. */
-export function cartGrip(tire: TireTuning, surfaceScale: number): number {
-  fillSpec(tire, surfaceScale, 0);
-  return trackGripCoefficient(SPEC_VIEW, "medium");
-}
-
 /**
  * The steepest grade this tyre can climb on this ground, radians: where the vendored
  * `uphillDriveMargin` reaches zero, solved in closed form.

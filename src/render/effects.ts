@@ -56,6 +56,8 @@ const FLARE: SpriteSpec = { count: 1, speed: 2, lift: 22, life: 4, sizeStart: 2.
 const FLARE_TRAIL: SpriteSpec = { count: 1, speed: 1.2, lift: 21, life: 4.2, sizeStart: 0.8, sizeEnd: 3.5, gravity: 5.5, drag: 0.2, color: 0xd8d3cc, alpha: 0.35, frame: SpriteFrame.Smoke };
 const KNOCK_DUST: SpriteSpec = { count: 6, speed: 2, lift: 0.6, life: 0.9, sizeStart: 0.4, sizeEnd: 1.5, gravity: 0.5, drag: 2.5, color: 0xd8cfb8, alpha: 0.6, frame: SpriteFrame.Puff, jitter: 0.3 };
 const KNOCK_CHIPS: BurstSpec = { count: 6, speed: 3.5, life: 0.5, gravity: 9, size: 0.08, color: 0xf1ede2, lift: 2 };
+/** A wisp of sand lifted off a bunker by the wind (3.5b): low, slow, faint, and long-lived. */
+const SAND_DRIFT: SpriteSpec = { count: 1, speed: 2.4, lift: 0.12, life: 2.4, sizeStart: 0.5, sizeEnd: 2.6, gravity: 0, drag: 0.35, color: 0xead9ad, alpha: 0.3, frame: SpriteFrame.Smoke, focus: 0.85 };
 const SAND_PLUME: SpriteSpec = { count: 12, speed: 3.5, lift: 3.5, life: 1.4, sizeStart: 0.5, sizeEnd: 2.2, gravity: 2, drag: 2.2, color: 0xe2cf9d, alpha: 0.7, frame: SpriteFrame.Smoke, jitter: 0.3 };
 
 /** Tyre roost per surface: what a spinning wheel throws up from it. */
@@ -212,6 +214,11 @@ export class EffectsLayer {
     this.smoke.pool.emit(x, y + 0.2, z, SAND_PLUME, 0, 1, 0);
   }
 
+  /** Wind lifting sand off a bunker at (x, y, z), blowing along (dx, dz). */
+  sandDrift(x: number, y: number, z: number, dx: number, dz: number): void {
+    this.smoke.pool.emit(x, y + 0.15, z, SAND_DRIFT, dx, 0.05, dz);
+  }
+
   /** One frame of tyre roost behind a wheel. `dx/dz` is backwards along the cart; `rate` 0..1. */
   roost(surface: SurfaceId, x: number, y: number, z: number, dx: number, dz: number, rate: number): void {
     const spec = ROOST[surface];
@@ -245,6 +252,7 @@ export class EffectsLayer {
   }
 
   death(x: number, y: number, z: number): void {
+    this.onBlast?.(x, z);
     this.shards.burst(x, y + 0.8, z, DEATH_BODY);
     this.shards.burst(x, y + 0.8, z, DEATH_FIRE);
     this.shards.burst(x, y + 1.2, z, DEATH_SMOKE);
@@ -298,6 +306,8 @@ export class EffectsLayer {
 
   /** Told of every splash, so the water surface can ring where it landed (`render/water.ts`). */
   onSplash: ((x: number, z: number) => void) | null = null;
+  /** A cart blew up at (x, z): the scene startles the birds near it. */
+  onBlast: ((x: number, z: number) => void) | null = null;
 
   splash(x: number, y: number, z: number): void {
     this.onSplash?.(x, z);

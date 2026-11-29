@@ -17,9 +17,9 @@ export const SCORE_PER_KILL = 100;
  * Stage 8: what a match earned (docs/superpowers/specs/2026-11-28-stage-8-economy-design.md §2).
  * ------------------------------------------------------------------------------------------- */
 
-export const SCORE_PER_ASSIST = 40;
-export const SCORE_PER_PICKUP = 15;
-export const SCORE_FOR_WIN = 250;
+const SCORE_PER_ASSIST = 40;
+const SCORE_PER_PICKUP = 15;
+const SCORE_FOR_WIN = 250;
 
 /** How long a hit keeps a claim on the victim's death: 5 s, in ticks (Q1). */
 export const ASSIST_WINDOW_TICKS = 5 * 60;

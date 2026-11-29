@@ -4,7 +4,7 @@
  * Low, Med and High. **Med on a desktop is the design target** (`docs/DECISIONS.md`, 2026-09-27),
  * Low is kept working for a later phone build, and High adds the post chain. A preset never
  * changes gameplay: nothing under `src/sim/**` or `src/physics/**` may import this
- * (`tools/simIsolation.test.mjs`).
+ * (`tools/importDirection.test.mjs`).
  *
  * The pattern -- a ladder of data the renderer modules read, picked automatically from the device
  * and overridable by the player -- and the device heuristic are adapted from Claude of Tanks'
@@ -58,6 +58,8 @@ export interface QualityPreset {
    * source's 36 is High; fewer loses the finest ripples first.
    */
   readonly waterIterations: number;
+  /** Birds and drifting pollen (`ambientLife.ts`), 0 to 1 of the full count. */
+  readonly ambientLife: number;
 }
 
 export const QUALITY_PRESETS: Readonly<Record<QualityName, QualityPreset>> = {
@@ -75,6 +77,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityName, QualityPreset>> = {
     smaa: false,
     bloom: false,
     waterIterations: 10,
+    ambientLife: 0.5,
   },
   med: {
     label: "Med",
@@ -93,6 +96,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityName, QualityPreset>> = {
     smaa: false,
     bloom: false,
     waterIterations: 18,
+    ambientLife: 1,
   },
   high: {
     label: "High",
@@ -108,6 +112,7 @@ export const QUALITY_PRESETS: Readonly<Record<QualityName, QualityPreset>> = {
     smaa: true,
     bloom: true,
     waterIterations: 36,
+    ambientLife: 1,
   },
 };
 

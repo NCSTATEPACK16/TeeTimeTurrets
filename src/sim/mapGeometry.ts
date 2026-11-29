@@ -17,6 +17,7 @@
 
 import { halfWidthAt } from "./terrain";
 import type { SurfaceId } from "./surfaces";
+import type { Vec2 } from "./vec";
 
 /* The structural slices these functions need. Structural rather than the real `HoleSpec`,
  * `Terrain` and `Surfaces` so a test can exercise the geometry against a synthetic hill without
@@ -68,10 +69,7 @@ export interface Contours {
   readonly interval: number;
 }
 
-export interface Vec2 {
-  readonly x: number;
-  readonly z: number;
-}
+export type { Vec2 } from "./vec";
 
 export interface CorridorPolylines {
   readonly centre: readonly Vec2[];

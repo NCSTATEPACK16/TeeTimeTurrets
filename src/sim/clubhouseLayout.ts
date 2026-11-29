@@ -75,9 +75,6 @@ export const DRESSING_PLACEMENTS: readonly DressingPlacement[] = [
 
 /** Pickup depot ring: radius and centre (`docs/art/specs/pickups.md`). */
 export const DEPOT_RADIUS_M = 6;
-/** The scatter keeps this far from the depot centre, so it doesn't crowd the ring. */
-export const DEPOT_CLEAR_M = 20;
-
 /** World position of a placement about `centre`. */
 export function placedAt(centre: Vec2, p: KitPlacement): Vec2 {
   return { x: centre.x + p.dx, z: centre.z + p.dz };
