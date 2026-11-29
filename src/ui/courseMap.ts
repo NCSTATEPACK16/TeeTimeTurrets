@@ -65,7 +65,7 @@ export interface MapMarker {
   readonly side?: "us" | "them" | "none";
 }
 
-const SURFACE_FILL: Readonly<Record<SurfaceId, string>> = {
+export const SURFACE_FILL: Readonly<Record<SurfaceId, string>> = {
   [SurfaceId.Green]: "#7ac95c",
   [SurfaceId.Fairway]: "#5aa544",
   [SurfaceId.Rough]: "#3d7a33",
@@ -76,7 +76,7 @@ const SURFACE_FILL: Readonly<Record<SurfaceId, string>> = {
   [SurfaceId.Path]: "#d8d2c0",
 };
 
-const MARKER_FILL: Readonly<Record<MapMarker["kind"], string>> = {
+export const MARKER_FILL: Readonly<Record<MapMarker["kind"], string>> = {
   self: "#ffffff",
   ally: "#6fb6ff",
   enemy: "#ff9a5c",
@@ -86,7 +86,7 @@ const MARKER_FILL: Readonly<Record<MapMarker["kind"], string>> = {
 };
 
 /** A flag's disc by who holds it; the same blue and orange as the ally and enemy dots. */
-const FLAG_FILL: Readonly<Record<"us" | "them" | "none", string>> = {
+export const FLAG_FILL: Readonly<Record<"us" | "them" | "none", string>> = {
   us: "#6fb6ff",
   them: "#ff9a5c",
   none: "#f2f2ee",
@@ -210,134 +210,17 @@ export class CourseMap {
     if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
 
-    for (const hole of shown) this.drawSurfaces(ctx, hole, projection);
+    for (const hole of shown) drawSurfaces(ctx, hole, projection);
     // Contours only when a single hole fills the panel. At course zoom they collapse into a grey
     // wash that hides the thing the view is for, which is where the holes are.
     if (this.zoomMode === "hole") {
-      for (const hole of shown) this.drawContours(ctx, hole, projection);
+      for (const hole of shown) drawContours(ctx, hole, projection, this.scratch);
     }
     for (const hole of shown) {
-      this.drawCorridor(ctx, hole, projection);
-      this.drawGreen(ctx, hole, projection);
-      this.drawTeeAndCup(ctx, hole, projection);
+      drawCorridor(ctx, hole, projection, this.scratch);
+      drawGreen(ctx, hole, projection, this.scratch);
+      drawTeeAndCup(ctx, hole, projection, this.scratch);
     }
-  }
-
-  private drawSurfaces(ctx: CanvasRenderingContext2D, hole: MapHole, p: MapProjection): void {
-    const { field, samples } = hole;
-    const step = field.fieldSize / samples;
-    const origin = -field.fieldSize / 2;
-    // A run is a rectangle in the hole's local frame, so a rotated hole needs the canvas rotated
-    // rather than four corners projected: an axis-aligned fill of a rotated hole would shear it.
-    ctx.save();
-    ctx.translate(p.x(field.offsetX), p.y(field.offsetZ));
-    ctx.rotate(field.rotation);
-    const s = p.scale;
-    for (const run of hole.runs) {
-      ctx.fillStyle = SURFACE_FILL[run.surface];
-      const x = (origin + run.colStart * step) * s;
-      const y = (origin + run.row * step) * s;
-      // +1 px of overdraw on each axis kills the hairline seams between neighbouring runs.
-      ctx.fillRect(x, y, (run.colEnd - run.colStart) * step * s + 1, step * s + 1);
-    }
-    ctx.restore();
-  }
-
-  private drawContours(ctx: CanvasRenderingContext2D, hole: MapHole, p: MapProjection): void {
-    ctx.save();
-    ctx.strokeStyle = "rgba(20, 50, 28, 0.28)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (const seg of hole.contours) {
-      toCourseFrame(hole.field, seg.ax, seg.az, this.scratch);
-      ctx.moveTo(p.x(this.scratch.x), p.y(this.scratch.z));
-      toCourseFrame(hole.field, seg.bx, seg.bz, this.scratch);
-      ctx.lineTo(p.x(this.scratch.x), p.y(this.scratch.z));
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  private drawCorridor(ctx: CanvasRenderingContext2D, hole: MapHole, p: MapProjection): void {
-    ctx.save();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([6, 6]);
-    this.strokePolyline(ctx, hole, hole.corridor.centre, p);
-    ctx.restore();
-  }
-
-  private strokePolyline(
-    ctx: CanvasRenderingContext2D,
-    hole: MapHole,
-    line: readonly Vec2[],
-    p: MapProjection,
-  ): void {
-    if (line.length === 0) return;
-    ctx.beginPath();
-    for (let i = 0; i < line.length; i++) {
-      const point = line[i]!;
-      toCourseFrame(hole.field, point.x, point.z, this.scratch);
-      const px = p.x(this.scratch.x);
-      const py = p.y(this.scratch.z);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-  }
-
-  private drawGreen(ctx: CanvasRenderingContext2D, hole: MapHole, p: MapProjection): void {
-    const g = hole.green;
-    toCourseFrame(hole.field, g.x, g.z, this.scratch);
-    ctx.save();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    // The green's own rotation composes with the hole's placement in the course frame.
-    ctx.ellipse(
-      p.x(this.scratch.x),
-      p.y(this.scratch.z),
-      g.radiusX * p.scale,
-      g.radiusZ * p.scale,
-      g.rotation + hole.field.rotation,
-      0,
-      Math.PI * 2,
-    );
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  private drawTeeAndCup(ctx: CanvasRenderingContext2D, hole: MapHole, p: MapProjection): void {
-    toCourseFrame(hole.field, hole.tee.x, hole.tee.z, this.scratch);
-    const teeX = p.x(this.scratch.x);
-    const teeY = p.y(this.scratch.z);
-    toCourseFrame(hole.field, hole.cup.x, hole.cup.z, this.scratch);
-    const cupX = p.x(this.scratch.x);
-    const cupY = p.y(this.scratch.z);
-
-    ctx.save();
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.rect(teeX - 3, teeY - 3, 6, 6);
-    ctx.fill();
-
-    // The cup is a ringed dot rather than a flag glyph: at course zoom eighteen flags become
-    // eighteen smudges, and the ring survives being three pixels across.
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(cupX, cupY, 4, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = "#d94a3d";
-    ctx.beginPath();
-    ctx.arc(cupX, cupY, 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-    ctx.font = "600 11px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(String(hole.number), teeX, teeY - 8);
-    ctx.restore();
   }
 
   private drawMarkers(markers: readonly MapMarker[], p: MapProjection): void {
@@ -350,8 +233,10 @@ export class CourseMap {
       if (marker.kind === "self") {
         // A wedge rather than a dot: on a course-wide view "which way am I pointing" is most of
         // what the map is being asked.
+        // The cart moves along (cos, sin) of its heading in the course frame (`Cart.ts`), which
+        // on this z-down canvas is heading + π/2 clockwise from the wedge's nose at -y.
         ctx.translate(x, y);
-        ctx.rotate(marker.heading);
+        ctx.rotate(marker.heading + Math.PI / 2);
         ctx.beginPath();
         ctx.moveTo(0, -7);
         ctx.lineTo(5, 5);
@@ -397,4 +282,139 @@ export class CourseMap {
       ctx.restore();
     }
   }
+}
+
+/** One scratch point, so projecting a hole-frame point allocates nothing. */
+export interface Scratch {
+  x: number;
+  z: number;
+}
+
+export function drawSurfaces(ctx: CanvasRenderingContext2D, hole: MapHole, p: MapProjection): void {
+  const { field, samples } = hole;
+  const step = field.fieldSize / samples;
+  const origin = -field.fieldSize / 2;
+  // A run is a rectangle in the hole's local frame, so a rotated hole needs the canvas rotated
+  // rather than four corners projected: an axis-aligned fill of a rotated hole would shear it.
+  ctx.save();
+  ctx.translate(p.x(field.offsetX), p.y(field.offsetZ));
+  ctx.rotate(field.rotation);
+  const s = p.scale;
+  for (const run of hole.runs) {
+    ctx.fillStyle = SURFACE_FILL[run.surface];
+    const x = (origin + run.colStart * step) * s;
+    const y = (origin + run.row * step) * s;
+    // +1 px of overdraw on each axis kills the hairline seams between neighbouring runs.
+    ctx.fillRect(x, y, (run.colEnd - run.colStart) * step * s + 1, step * s + 1);
+  }
+  ctx.restore();
+}
+
+function drawContours(ctx: CanvasRenderingContext2D, hole: MapHole, p: MapProjection, scratch: Scratch): void {
+  ctx.save();
+  ctx.strokeStyle = "rgba(20, 50, 28, 0.28)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const seg of hole.contours) {
+    toCourseFrame(hole.field, seg.ax, seg.az, scratch);
+    ctx.moveTo(p.x(scratch.x), p.y(scratch.z));
+    toCourseFrame(hole.field, seg.bx, seg.bz, scratch);
+    ctx.lineTo(p.x(scratch.x), p.y(scratch.z));
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawCorridor(ctx: CanvasRenderingContext2D, hole: MapHole, p: MapProjection, scratch: Scratch): void {
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 6]);
+  strokePolyline(ctx, hole, hole.corridor.centre, p, scratch);
+  ctx.restore();
+}
+
+function strokePolyline(
+  ctx: CanvasRenderingContext2D,
+  hole: MapHole,
+  line: readonly Vec2[],
+  p: MapProjection,
+  scratch: Scratch,
+): void {
+  if (line.length === 0) return;
+  ctx.beginPath();
+  for (let i = 0; i < line.length; i++) {
+    const point = line[i]!;
+    toCourseFrame(hole.field, point.x, point.z, scratch);
+    const px = p.x(scratch.x);
+    const py = p.y(scratch.z);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+}
+
+export function drawGreen(ctx: CanvasRenderingContext2D, hole: MapHole, p: MapProjection, scratch: Scratch): void {
+  const g = hole.green;
+  toCourseFrame(hole.field, g.x, g.z, scratch);
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  // The green's own rotation composes with the hole's placement in the course frame.
+  ctx.ellipse(
+    p.x(scratch.x),
+    p.y(scratch.z),
+    g.radiusX * p.scale,
+    g.radiusZ * p.scale,
+    g.rotation + hole.field.rotation,
+    0,
+    Math.PI * 2,
+  );
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** `numbered` false leaves the hole numbers off: the minimap turns, and turned numbers do not read. */
+export function drawTeeAndCup(
+  ctx: CanvasRenderingContext2D,
+  hole: MapHole,
+  p: MapProjection,
+  scratch: Scratch,
+  numbered = true,
+): void {
+  toCourseFrame(hole.field, hole.tee.x, hole.tee.z, scratch);
+  const teeX = p.x(scratch.x);
+  const teeY = p.y(scratch.z);
+  toCourseFrame(hole.field, hole.cup.x, hole.cup.z, scratch);
+  const cupX = p.x(scratch.x);
+  const cupY = p.y(scratch.z);
+
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.rect(teeX - 3, teeY - 3, 6, 6);
+  ctx.fill();
+
+  // The cup is a ringed dot rather than a flag glyph: at course zoom eighteen flags become
+  // eighteen smudges, and the ring survives being three pixels across.
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cupX, cupY, 4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#d94a3d";
+  ctx.beginPath();
+  ctx.arc(cupX, cupY, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (!numbered) {
+    ctx.restore();
+    return;
+  }
+  ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+  ctx.font = "600 11px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(String(hole.number), teeX, teeY - 8);
+  ctx.restore();
 }

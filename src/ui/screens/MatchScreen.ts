@@ -25,6 +25,10 @@ import { cueFor, heartbeatInterval } from "../../audio/audioDirector";
 import { PauseState } from "../pauseState";
 import { CourseMap } from "../courseMap";
 import type { MapMarker } from "../courseMap";
+import { MiniMap } from "../miniMap";
+
+/** `MapMarker` with its fields writable, for the reused pool behind the maps' marker list. */
+type MutableMarker = { -readonly [K in keyof MapMarker]-?: NonNullable<MapMarker[K]> };
 import { courseMapHoles, nearestHoleNumber } from "../courseMapHoles";
 import { teamOf } from "../../sim/matchConfig";
 import type { Settings } from "../../app/settings";
@@ -113,7 +117,11 @@ export class MatchScreen implements Screen {
   private overlayPanel = "";
   /** The `M` map: closed, framed on the hole you are on, or the whole course. */
   private courseMap: CourseMap | null = null;
+  private miniMap: MiniMap | null = null;
   private readonly mapMarkers: MapMarker[] = [];
+  /** Marker objects reused frame to frame: the minimap draws every frame, and must not allocate. */
+  private readonly markerPool: MutableMarker[] = [];
+  private markersUsed = 0;
   /** The pre-match countdown (#countdown). */
   private countdown = new CountdownDisplay(null);
   private readonly beatScratch: CountdownBeat = { label: "", beat: 0 };
@@ -255,6 +263,7 @@ export class MatchScreen implements Screen {
     this.pause = new PauseState({ showControls: !this.settings.seenControls });
     // The holes are sampled on first open (courseMapHoles), not here: most matches never open it.
     this.courseMap = new CourseMap(nameplateRoot, () => courseMapHoles(arena));
+    this.miniMap = new MiniMap(nameplateRoot, () => courseMapHoles(arena));
     this.overlayPanel = "";
     window.addEventListener("keydown", this.onKeyDown);
     document.addEventListener("pointerlockchange", this.onPointerLockChange);
@@ -417,6 +426,8 @@ export class MatchScreen implements Screen {
     this.overlay = null;
     this.courseMap?.dispose();
     this.courseMap = null;
+    this.miniMap?.dispose();
+    this.miniMap = null;
     this.killFeedRoot?.replaceChildren();
     this.killFeedRoot = null;
     this.damageRoot?.replaceChildren();
@@ -641,39 +652,66 @@ export class MatchScreen implements Screen {
    */
   private drawCourseMap(): void {
     const map = this.courseMap;
+    const mini = this.miniMap;
     const view = this.view;
-    if (!map || !map.visible || !view) return;
+    if (!view) return;
+    const bigOpen = map !== null && map.visible;
+    // The minimap steps aside while the big map is up, and while the cart is a wreck.
     const { sim } = this.options;
+    if (mini) mini.hidden = bigOpen || sim.cart.dead;
+    if (!bigOpen && (mini === null || sim.cart.dead)) return;
     const markers = this.mapMarkers;
     markers.length = 0;
-    if (!sim.cart.dead) {
-      markers.push({ x: view.cart.position.x, z: view.cart.position.z, kind: "self", heading: view.cart.heading });
-    }
+    this.markersUsed = 0;
+    if (!sim.cart.dead) this.pushMarker("self", view.cart.position.x, view.cart.position.z, view.cart.heading);
     for (let i = 0; i < view.botCarts.length; i++) {
       if (view.botDead[i]) continue;
       const bot = view.botCarts[i]!;
       // Bot i is rig i + 1.
-      const kind = teamOf(i + 1) === teamOf(0) ? "ally" : "enemy";
-      markers.push({ x: bot.position.x, z: bot.position.z, kind, heading: 0 });
+      this.pushMarker(teamOf(i + 1) === teamOf(0) ? "ally" : "enemy", bot.position.x, bot.position.z);
     }
     const pickups = sim.pickups;
     for (let i = 0; i < pickups.length; i++) {
       if (!sim.pickupCharged(i)) continue;
       const site = pickups[i]!.site;
-      markers.push({ x: site.x, z: site.z, kind: "pickup", heading: 0 });
+      this.pushMarker("pickup", site.x, site.z);
     }
     const captures = sim.captures;
     for (let i = 0; i < captures.sites.length; i++) {
       const site = captures.sites[i]!;
       const owner = captures.owner[i]!;
       const side = owner === teamOf(0) ? "us" : owner === NO_TEAM ? "none" : "them";
-      markers.push({ x: site.x, z: site.z, kind: "flag", heading: 0, label: FLAG_LETTERS[i] ?? "", side });
+      this.pushMarker("flag", site.x, site.z, 0, FLAG_LETTERS[i] ?? "", side);
     }
     for (const slot of this.incoming) {
-      if (this.elapsedSeconds <= slot.until) markers.push({ x: slot.x, z: slot.z, kind: "mortar", heading: 0 });
+      if (this.elapsedSeconds <= slot.until) this.pushMarker("mortar", slot.x, slot.z);
     }
-    const holes = courseMapHoles(this.options.arena);
-    map.draw(markers, nearestHoleNumber(holes, view.cart.position.x, view.cart.position.z));
+    if (bigOpen) {
+      const holes = courseMapHoles(this.options.arena);
+      map.draw(markers, nearestHoleNumber(holes, view.cart.position.x, view.cart.position.z));
+    } else if (mini) {
+      mini.draw(markers, view.cart.position.x, view.cart.position.z, view.cart.heading);
+    }
+  }
+
+  /** Appends a pooled marker to `mapMarkers`. */
+  private pushMarker(
+    kind: MapMarker["kind"],
+    x: number,
+    z: number,
+    heading = 0,
+    label = "",
+    side: MutableMarker["side"] = "none",
+  ): void {
+    const m = (this.markerPool[this.markersUsed] ??= { x: 0, z: 0, kind: "self", heading: 0, label: "", side: "none" });
+    this.markersUsed++;
+    m.kind = kind;
+    m.x = x;
+    m.z = z;
+    m.heading = heading;
+    m.label = label;
+    m.side = side;
+    this.mapMarkers.push(m);
   }
 
   /** Shows the card `PauseState` asks for, rebuilding it only when that changes. */
