@@ -347,9 +347,11 @@ export const COURSE_BRIEFS: readonly HoleBrief[] = [
     biome: "parkland",
     corridor: COVER_CORRIDOR.open,
     cover: "open",
-    hazards: { bunkers: bunkers("carry", "greenside-left"), water: { form: "lateral-right" } },
+    // Left, not right: on the right the pond reached under hole 14's fairway and dug a notch
+    // steeper than a cart slides on, and sat on hole 15's ground, where it read as rough (Stage 9).
+    hazards: { bunkers: bunkers("carry", "greenside-left"), water: { form: "lateral-left" } },
     signature: true,
-    note: "SIGNATURE. Reachable par 5 finishing past the clubhouse, the smaller pond down the right off the second shot. A hole that can be won, which is what a closing hole is for.",
+    note: "SIGNATURE. Reachable par 5 finishing past the clubhouse, the smaller pond down the left off the second shot. A hole that can be won, which is what a closing hole is for.",
   },
 ];
 

@@ -175,15 +175,26 @@ One PR, one commit per slice, `npm test` green and `npx tsc --noEmit` clean afte
   `/** @internal */`. The constructor, `stepCarts`, `holdIntent` and `stepRig` stay private.
   `world.ts` re-exports what importers already used. The golden is unchanged and
   `simAllocation.test.mjs` passes.
-- **The hole 14 fix (4d0ae11), at the user's request.** Hole 18's side pond ran out to its
-  field's edge, about 150 m off the hole and under hole 14's fairway. The course blend dug a
-  notch there at a grade of 0.64, against the 0.625 at which a cart slides. Side ponds now reach
-  at most `LATERAL_WATER_REACH_M` (80 m) from their centreline. The user's message suggested
-  60 m, but a 60 m cap spilled two ponds shallower than the water mesh draws and narrowed the
-  pond that the nav graph's routing test needs. At 80 m all six ponds are drawn and the worst
-  centreline grade is 0.457. `courseTerrain.test.ts` lost its hole 14 exception and fails
-  without the cap. **The golden is re-recorded, 2703140360 -> 273097205** (Linux x64). The
-  camber on holes 5 and 16 is left open, as asked.
+- **The hole 14 fix, at the user's request.** Hole 18's side pond ran out to its field's edge,
+  about 150 m off the hole and under hole 14's fairway. The course blend dug a notch there at a
+  grade of 0.64, against the 0.625 at which a cart slides.
+  - **First try, 4d0ae11: cap side ponds at 80 m.** This took the notch out, and the golden was
+    re-recorded as 273097205. **The play-test found it emptied two ponds.** Capped, the ponds on
+    holes 15 and 18 face each other, each on ground the other hole owns. The course reads a
+    point's material from the owning hole only, so the ponds read as rough: 5% and 6% water,
+    against 66% and 48% before.
+  - **Built: hole 18's pond moves to its left** (`briefs.ts`), and the cap is gone. The pond no
+    longer reaches hole 14 or sits on hole 15's ground. Measured as the area of each pond outline
+    that reads as water: hole 12 13,700 m² (73%), hole 15 11,200 m² (66%), hole 16 13,600 m²
+    (59%), and hole 18 23,700 m² (91%).
+  - **Rejected: flipping hole 15's pond instead.** It came back to only 9%, because hole 15 has
+    neighbours on both sides, and it dug a 0.78 notch.
+  - **The new check.** `courseWorld.test.ts` holds every pond to at least half water. It fails
+    under the 80 m cap (hole 15 at 4%) and on the original layout (hole 18 at 48%).
+  - **The golden stays 273097205.** The golden match plays near the clubhouse, where only hole
+    18's far-reaching pond touched it, and both fixes remove that pond from there. Measured:
+    the original layout gives 2703140360, and both the cap and the flip give 273097205.
+  - The camber on holes 5 and 16 is left open, as asked.
 - **Slice 4 (26590da), cleanup.**
   - **`sim/vec.ts`** declares `Vec2` and `Vec3` once. `course.ts`, `mapGeometry.ts` and
     `physics/Ballistics.ts` re-export them.

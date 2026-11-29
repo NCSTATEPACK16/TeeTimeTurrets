@@ -12,8 +12,9 @@ Rewritten 2026-11-23. Slice C of the Caswell look (pine straw and grass tufts, #
   - `sim/vec.ts` holds `Vec2` and `Vec3`. `tools/importDirection.test.mjs` replaces
     `simIsolation.test.mjs` and also guards the Apache-to-AGPL boundary. Dead members were
     removed.
-  - **Hole 14's slope notch is fixed** (BACKLOG #28c). Side ponds are capped at 80 m from their
-    centreline. **The golden is now `273097205`** (Linux x64). The camber on holes 5 and 16 is
+  - **Hole 14's slope notch is fixed** (BACKLOG #28c): hole 18's pond now lies on its left. An
+    80 m cap tried first emptied the ponds on holes 15 and 18, which the play-test caught; every
+    pond is now held to at least half water. **The golden is now `273097205`** (Linux x64). The camber on holes 5 and 16 is
     still open, and `npm run probe` reports it.
   - `npm test` takes about 75 s here, level with `main` on this container (§8).
 - **Stage 8, the economy, merged as #104 (28 Nov).** Spec:

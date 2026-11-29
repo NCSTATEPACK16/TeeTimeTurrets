@@ -323,7 +323,7 @@ describe("the course the game actually plays", () => {
     //
     // Hole 14 broke this when the test moved onto the authored course (Stage 9): hole 18's side
     // pond reached 150 m off its own hole, under hole 14's fairway, and the blend dug a 0.64 notch.
-    // Side ponds are now capped (`LATERAL_WATER_REACH_M`).
+    // Hole 18's pond now lies on its left, away from hole 14.
     const { holes, terrain } = realCourse();
     let worstCourse = 0;
     let worstOwn = 0;
