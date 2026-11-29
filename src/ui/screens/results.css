@@ -1,0 +1,205 @@
+/*
+ * The arena results in the title's Clubhouse Sunset style: a cream sticker card with an ink
+ * outline, the outcome in Shrikhand, and confetti on a win. Scoped to .sunset-results, which sits
+ * beside index.html's .arena-results, so these rules win by specificity and the layout there stays
+ * the fallback.
+ */
+.arena-results.sunset-results {
+  --rs-ink: #142018;
+  --rs-cream: #fff4dc;
+  --rs-cream-dim: #efe2c4;
+  --rs-sun: #f6c343;
+  --rs-sunset: #f28c28;
+  --rs-clay: #c84b31;
+  --rs-pine: #1e4d2b;
+  --rs-leaf: #3da35d;
+  --rs-sky: #57b8e6;
+  font-family: 'Rubik', system-ui, sans-serif;
+  background: radial-gradient(ellipse at 50% 40%, rgba(20, 32, 24, 0.35), rgba(20, 32, 24, 0.78));
+  overflow: hidden;
+}
+.sunset-results .arena-results__panel {
+  position: relative;
+  width: min(500px, 100%);
+  padding: 20px 26px 24px;
+  background: var(--rs-cream);
+  color: var(--rs-ink);
+  border: 5px solid var(--rs-ink);
+  border-radius: 30px;
+  box-shadow: 0 9px 0 var(--rs-ink);
+  animation: rs-pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes rs-pop {
+  from {
+    transform: scale(0.6) rotate(-3deg);
+    opacity: 0;
+  }
+}
+.sunset-results .arena-results__title {
+  margin: -2px 0 10px;
+  font-family: 'Shrikhand', 'Rubik', serif;
+  font-weight: 400;
+  font-size: 44px;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: var(--rs-sky);
+  -webkit-text-stroke: 8px var(--rs-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 5px 0 var(--rs-ink);
+}
+.sunset-results[data-outcome='win'] .arena-results__title {
+  color: var(--rs-sun);
+  animation: rs-cheer 1.2s ease-in-out 0.5s infinite alternate;
+}
+.sunset-results[data-outcome='lose'] .arena-results__title {
+  color: var(--rs-sunset);
+}
+@keyframes rs-cheer {
+  from {
+    transform: rotate(-2deg) scale(1);
+  }
+  to {
+    transform: rotate(2deg) scale(1.05);
+  }
+}
+.sunset-results .arena-results__score {
+  gap: 12px;
+  margin-bottom: 8px;
+  font-weight: 800;
+  font-size: 18px;
+}
+.sunset-results .arena-results__score-value {
+  padding: 4px 14px;
+  border: 3px solid var(--rs-ink);
+  border-radius: 16px;
+  color: var(--rs-cream);
+  background: #2f7be0;
+}
+.sunset-results .arena-results__score-value + .arena-results__score-value {
+  background: #f07a1a;
+}
+.sunset-results .arena-results__mvp {
+  margin: 0 0 14px;
+  color: var(--rs-pine);
+  font-weight: 800;
+  font-size: 14px;
+}
+.sunset-results .arena-results__row {
+  background: var(--rs-cream-dim);
+  border: 2px solid rgba(20, 32, 24, 0.25);
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.sunset-results .arena-results__row-name--ally {
+  color: #1f5fb8;
+}
+.sunset-results .arena-results__row-name--enemy {
+  color: #b95210;
+}
+.sunset-results .arena-results__row-stat {
+  color: rgba(20, 32, 24, 0.7);
+}
+.sunset-results .arena-results__earnings {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--rs-pine);
+  color: var(--rs-cream);
+  font-weight: 800;
+}
+.sunset-results .arena-results__earned {
+  color: var(--rs-sun);
+  font-size: 16px;
+}
+.sunset-results .arena-results__level {
+  color: var(--rs-cream);
+}
+.sunset-results .arena-results__levelup {
+  color: var(--rs-sun);
+  animation: rs-cheer 0.8s ease-in-out infinite alternate;
+}
+.sunset-results .meter {
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.sunset-results .meter__fill {
+  background: linear-gradient(90deg, var(--rs-sun), var(--rs-sunset));
+}
+.sunset-results .arena-results__actions .btn {
+  font-family: 'Rubik', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--rs-ink);
+  background: var(--rs-cream);
+  border: 4px solid var(--rs-ink);
+  border-radius: 24px;
+  box-shadow: 0 5px 0 var(--rs-ink);
+}
+.sunset-results .arena-results__actions .btn--primary {
+  font-family: 'Shrikhand', 'Rubik', serif;
+  font-weight: 400;
+  font-size: 22px;
+  background: var(--rs-sunset);
+}
+.sunset-results .arena-results__actions .btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--rs-ink);
+}
+
+/* Confetti on a win: falls, drifts and spins, then stops; deterministic per piece. */
+.sunset-results__confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sunset-results__confetti span {
+  position: absolute;
+  top: -20px;
+  width: 10px;
+  height: 16px;
+  border: 2px solid var(--rs-ink);
+  border-radius: 3px;
+  animation-name: rs-confetti;
+  animation-timing-function: cubic-bezier(0.3, 0.4, 0.6, 1);
+  animation-iteration-count: 2;
+  animation-fill-mode: both;
+}
+@keyframes rs-confetti {
+  from {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--drift), 108vh) rotate(var(--spin));
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sunset-results__confetti,
+  .sunset-results[data-outcome='win'] .arena-results__title,
+  .sunset-results .arena-results__levelup {
+    animation: none;
+  }
+  .sunset-results__confetti {
+    display: none;
+  }
+}
+
+/* Eight players, a flag line and the earnings must fit a 720 px window. */
+.sunset-results .arena-results__rows {
+  gap: 3px;
+  margin-bottom: 14px;
+}
+.sunset-results .arena-results__row {
+  padding: 4px 11px;
+}
+@media (max-height: 640px) {
+  .sunset-results .arena-results__panel {
+    transform-origin: center;
+    zoom: 0.82;
+  }
+}
