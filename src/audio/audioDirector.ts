@@ -30,6 +30,8 @@ export type Cue =
   | "clap"
   | "whistle"
   | "mortarReady"
+  | "bonk"
+  | "gopherPop"
   // Presentation cues, played by the UI rather than mapped from a sim event.
   | "beep"
   | "go"
@@ -103,6 +105,11 @@ export function cueFor(e: SimEvent, listener: Listener): CuePlay | null {
     case "mortarCalled":
       // Everyone hears a barrage coming, from where it will land: that is the telegraph.
       return e.actor === PLAYER ? centre("whistle") : placed("whistle", e, listener);
+    // Target Range: the player's bonk is theirs to hear loud; anyone's pop is heard from its hole.
+    case "gopher":
+      return e.actor === PLAYER ? centre("bonk") : placed("bonk", e, listener);
+    case "gopherUp":
+      return placed("gopherPop", e, listener);
   }
 }
 

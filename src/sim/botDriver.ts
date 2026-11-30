@@ -65,6 +65,16 @@ export function intentFor(sim: Sim, rig: CartRig, playerIntent: PlayerIntent): P
     if (rig.mind !== null) rig.mind.replanNow = true;
     return IDLE_INTENT;
   }
+  // Target Range: no enemy to fight, only gophers to race for (spec §2.2).
+  if (sim.gophers !== null) {
+    const goal = gopherTarget(sim, rig.cart);
+    if (rig.mind !== null) {
+      findAmmoFor(sim, rig.cart, rig.mind);
+      routeSteer(sim, rig.index, rig.cart, rig.mind, goal);
+    }
+    computeBotIntent(rig.cart, goal, FIXED_DT, rig.random, rig.intentScratch, rig.mind);
+    return rig.intentScratch;
+  }
   rig.targetIndex = pickTarget(rig.index, rig.targetIndex, cartsOf(sim));
   const target = botTargetScratch(sim, rig.cart, rig.targetIndex);
   // The same scratch `botTargetScratch` just wrote, through its writable type.
@@ -324,6 +334,37 @@ export function botTargetScratch(sim: Sim, self: Cart, targetIndex: number): Bot
       target.position.x,
       target.position.y + BOT_EYE_M,
       target.position.z,
+    );
+  return t;
+}
+
+/**
+ * Target Range's bot target (spec §2.2), written into the same scratch as `botTargetScratch`: the
+ * up gopher nearest the bot, driven at and shot like a cart. With none up, the nearest burrow,
+ * as a dead target held at, so the bot waits by a hole rather than idling where it stands.
+ */
+export function gopherTarget(sim: Sim, self: Cart): BotTarget {
+  const t = sim.botTarget;
+  const field = sim.gophers!;
+  const up = field.nearestUp(self.position.x, self.position.z);
+  const at = up >= 0 ? up : field.nearestBurrow(self.position.x, self.position.z);
+  const b = at >= 0 ? field.burrows[at]! : null;
+  t.x = b?.x ?? self.position.x;
+  t.z = b?.z ?? self.position.z;
+  t.driveX = t.x;
+  t.driveZ = t.z;
+  t.dead = up < 0;
+  t.holdAtDrive = up < 0 && b !== null;
+  t.hidden =
+    b !== null &&
+    !clearOfObstacles(
+      sim.obstacles,
+      self.position.x,
+      self.position.y + BOT_EYE_M,
+      self.position.z,
+      b.x,
+      b.y + BOT_EYE_M,
+      b.z,
     );
   return t;
 }
