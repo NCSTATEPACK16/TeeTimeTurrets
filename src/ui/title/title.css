@@ -913,3 +913,58 @@
   outline: 4px solid var(--sunset);
   outline-offset: 2px;
 }
+
+/* Four rides (Target Range joined on 30 Nov): the card row is zoomed rather than re-laid out, so
+   each card's art keeps the positions its animations were drawn for. */
+.mn-cards--four {
+  gap: 18px;
+}
+.mn-cards--four .mn-card {
+  zoom: 0.78;
+}
+.mn-card[data-ride='range'][aria-pressed='true'] {
+  transform: translate(-4px, -6px) rotate(-1deg);
+}
+.mn-card[data-ride='range'] .mn-card-stage {
+  background: #9fd39a;
+}
+.mn-card[data-ride='range'] .mn-ball-x {
+  animation-name: mn-ball-x-card;
+}
+.mn-card[data-ride='range'] .mn-ball-y {
+  animation-name: mn-ball-y-card;
+}
+.mn-gopher {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  width: 60px;
+  height: 64px;
+  overflow: hidden;
+}
+.mn-gopher-body {
+  animation: mn-gopher-pop 2.4s ease-in-out infinite;
+  transform-origin: 30px 56px;
+}
+@keyframes mn-gopher-pop {
+  0%,
+  12% {
+    transform: translateY(40px);
+  }
+  22% {
+    transform: translateY(-4px) scaleY(1.06);
+  }
+  28%,
+  70% {
+    transform: translateY(0);
+  }
+  80%,
+  100% {
+    transform: translateY(40px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mn-gopher-body {
+    animation: none;
+  }
+}

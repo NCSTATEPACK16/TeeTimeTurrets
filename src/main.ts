@@ -146,7 +146,10 @@ async function main(): Promise<void> {
   const governor = new FrameGovernor();
   let lastDrawMs = -1;
 
-  const startMatch = async (): Promise<void> => {
+  /** The last match's mode, so PLAY AGAIN after a level-up starts the same kind of match. */
+  let lastMode: "battle" | "range" = "battle";
+  const startMatch = async (mode: "battle" | "range" = lastMode): Promise<void> => {
+    lastMode = mode;
     // Every match tries 120 again.
     governor.reset();
     const path = await loadMatchPath();
@@ -181,6 +184,7 @@ async function main(): Promise<void> {
       matchDurationS: matchSecondsFromQuery(window.location.search),
       countdownS: MATCH_COUNTDOWN_S,
       difficulty: settings.difficulty,
+      mode,
     });
     screens.show("match");
   };
@@ -192,7 +196,7 @@ async function main(): Promise<void> {
       renderer,
       version: VERSION,
       actions: {
-        play: () => void startMatch(),
+        play: (mode) => void startMatch(mode),
         clubhouse: () => screens.show("clubhouse"),
         // Still undefined, so it renders visibly disabled rather than absent.
         multiplayer: undefined,

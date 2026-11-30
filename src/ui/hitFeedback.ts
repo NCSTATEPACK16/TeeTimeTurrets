@@ -84,6 +84,11 @@ export function lowHpIntensity(hp: number, max: number): number {
 }
 
 /** The text over a player's hit or kill: what it earned. */
+/** Target Range's bonk callout: `BONK! +1`, or `GOLDEN! +3` for a golden gopher. */
+export function gopherLabel(points: number): string {
+  return points > 1 ? `GOLDEN! +${points}` : `BONK! +${points}`;
+}
+
 export function markerLabel(kind: MarkerKind, damage: number): string {
   return kind === "kill" ? `ENEMY DOWN +${SCORE_PER_KILL}` : `+${damage * SCORE_PER_DAMAGE}`;
 }

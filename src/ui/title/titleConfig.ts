@@ -2,13 +2,14 @@
  * Copy and timings for the Clubhouse Sunset title and Choose Your Ride. Colours live in title.css;
  * everything a designer would tune by number lives here, never inline.
  *
- * The rides are the game's three ways in: the Turrets arena match (this repo's src/), and the two
- * free-drive rides, Chill and Joyride, which are the separate app in drive/ served at /drive/.
+ * The rides are the game's four ways in: the Turrets arena match and its Target Range (this repo's
+ * src/), and the two free-drive rides, Chill and Joyride, which are the separate app in drive/ served
+ * at /drive/.
  */
 
 import { paintHex } from "../../render/teamColors";
 
-export type RideId = "turrets" | "chill" | "joyride";
+export type RideId = "turrets" | "range" | "chill" | "joyride";
 
 export interface Ride {
   readonly id: RideId;
@@ -18,6 +19,8 @@ export interface Ride {
   readonly tags: readonly string[];
   /** `match` starts the arena; `drive` opens free drive in that mode. */
   readonly kind: "match" | "drive";
+  /** For a `match`: the arena's battle (the default) or Target Range (`SimOptions.mode`). */
+  readonly mode?: "battle" | "range";
 }
 
 export const RIDES: readonly Ride[] = [
@@ -29,6 +32,16 @@ export const RIDES: readonly Ride[] = [
       "The cart with the roof turret. Tee off against the bots on a full course and fire balls at anything that moves.",
     tags: ["Turret fire", "Bots", "Clubhouse loadout"],
     kind: "match",
+  },
+  {
+    id: "range",
+    name: "Target Range",
+    badge: "Family",
+    blurb:
+      "Gophers pop up all over the course. Bonk them before the bots do. Nobody can hurt anybody: just aim, fire and laugh.",
+    tags: ["Pop-up gophers", "Golden = 3", "No damage"],
+    kind: "match",
+    mode: "range",
   },
   {
     id: "chill",

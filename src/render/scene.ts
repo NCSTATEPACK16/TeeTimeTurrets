@@ -7,6 +7,8 @@ import { BattleAmbience } from "./battleAmbience";
 import { createAmbientLife } from "./ambientLife";
 import { createSprinklers } from "./sprinklers";
 import { SandDrift } from "./sandDrift";
+import { createGopherRender } from "./gophers";
+import type { GopherRender, GopherView } from "./gophers";
 import type { Sprinklers } from "./sprinklers";
 import type { AmbientLife } from "./ambientLife";
 import { Knockables } from "./knockables";
@@ -97,6 +99,12 @@ export interface ArenaSource {
   /** Capture flags A-C (`sim/arena.ts` `captureSites`), the sim's own list. None drawn when absent. */
   readonly captureSites?: readonly GroundVec2[];
   /**
+   * Target Range: the sim's burrows (`Sim.gophers.burrows`). Present, the gophers are drawn and the
+   * capture flags are not (the range fights over none); `captureSites` still places the birds and
+   * the sprinklers, which are the course's.
+   */
+  readonly burrows?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+  /**
    * The cart paths (`sim/cartPaths.ts`), the polylines the sim painted into its grids. None drawn
    * when absent. `surfaces` should then be `withCartPaths`, so the woods and tufts keep off them.
    */
@@ -149,6 +157,8 @@ export interface FrameView {
   shields?: number[];
   /** Each capture flag's owner (`CaptureField.owner`), in `captureSites` order. Absent: all neutral. */
   flagOwners?: ArrayLike<number>;
+  /** Target Range: the sim's gopher field, read in place. Absent in a battle. */
+  gophers?: GopherView;
 }
 
 /** What `flagOwners` reads as when a frame leaves it out: every flag neutral. */
@@ -184,6 +194,8 @@ export class RenderScene {
   private readonly life: AmbientLife;
   /** Sprinklers watering the capture greens (Stage 3.5b). */
   private readonly sprinklers: Sprinklers;
+  /** Target Range's gophers; null in a battle. */
+  private readonly gopherRender: GopherRender | null;
   /** Wind-blown sand off the bunkers near the camera (Stage 3.5b). */
   private readonly sandDrift: SandDrift;
   /** Tee furniture carts bowl over. Render-only: no collider, the sim never sees it. */
@@ -295,7 +307,12 @@ export class RenderScene {
     if (this.pickups) for (const object of this.pickups.objects) this.scene.add(object);
     // Stage 3.5c: capture flags A-C, on the greens the sim fights over.
     this.captureFlags =
-      arena.captureSites && arena.captureSites.length > 0 ? createCaptureFlagView(arena.captureSites, heightAt) : null;
+      arena.captureSites && arena.captureSites.length > 0 && !arena.burrows
+        ? createCaptureFlagView(arena.captureSites, heightAt)
+        : null;
+    // Target Range's gophers and their mounds.
+    this.gopherRender = arena.burrows && arena.burrows.length > 0 ? createGopherRender(arena.burrows) : null;
+    if (this.gopherRender) this.scene.add(this.gopherRender.group);
     if (this.captureFlags) for (const object of this.captureFlags.objects) this.scene.add(object);
     this.mortarRings = createMortarRings();
     for (const object of this.mortarRings.objects) this.scene.add(object);
@@ -505,6 +522,9 @@ export class RenderScene {
     this.sky.update(view.elapsedSeconds);
     this.life.update(view.elapsedSeconds, this.camera.position, this.renderer.domElement.height);
     this.sprinklers.update(view.elapsedSeconds, this.renderer.domElement.height);
+    if (this.gopherRender && view.gophers) {
+      this.gopherRender.update(view.gophers, this.camera.position.x, this.camera.position.z, view.elapsedSeconds, view.frameSeconds);
+    }
     this.sandDrift.update(view.frameSeconds, this.camera.position.x, this.camera.position.z, this.effects);
     this.shadows.update(this.cameraTarget);
     if (this.post) this.post.render();
@@ -539,6 +559,7 @@ export class RenderScene {
     this.mortarRings.dispose();
     this.life.dispose();
     this.sprinklers.dispose();
+    this.gopherRender?.dispose();
     this.zoneStakes?.dispose();
     this.shieldPlates.dispose();
     this.courseGround.decorateMaterial = null;

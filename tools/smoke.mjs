@@ -201,8 +201,8 @@ const rides = await page.evaluate(() => {
 });
 check("TEE OFF opens Choose Your Ride", rides.visible, String(rides.visible));
 check(
-  "the rides are Turrets, then free drive's Chill and Joyride",
-  JSON.stringify(rides.ids) === JSON.stringify(["turrets", "chill", "joyride"]),
+  "the rides are Turrets and Target Range, then free drive's Chill and Joyride",
+  JSON.stringify(rides.ids) === JSON.stringify(["turrets", "range", "chill", "joyride"]),
   rides.ids.join(" / "),
 );
 check("Turrets is picked first", JSON.stringify(rides.picked) === JSON.stringify(["turrets"]), rides.picked.join());

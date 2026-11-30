@@ -26,6 +26,7 @@ import { PauseState } from "../pauseState";
 import { CourseMap } from "../courseMap";
 import type { MapMarker } from "../courseMap";
 import { MiniMap } from "../miniMap";
+import { gopherLabel } from "../hitFeedback";
 
 /** `MapMarker` with its fields writable, for the reused pool behind the maps' marker list. */
 type MutableMarker = { -readonly [K in keyof MapMarker]-?: NonNullable<MapMarker[K]> };
@@ -238,7 +239,9 @@ export class MatchScreen implements Screen {
   enter(): void {
     const { renderer, sim, hudRoot, nameplateRoot, arena } = this.options;
 
-    this.render = new RenderScene(renderer, arena, sim.bots.length, this.options.quality);
+    // Target Range draws its gophers and no capture flags.
+    const sceneArena = sim.gophers ? { ...arena, burrows: sim.gophers.burrows } : arena;
+    this.render = new RenderScene(renderer, sceneArena, sim.bots.length, this.options.quality);
     if (this.options.playerLook) this.render.setPlayerLook(this.options.playerLook);
     this.render.onPropKnock = (x, z) => {
       const d = Math.hypot(x - sim.cart.position.x, z - sim.cart.position.z);
@@ -314,6 +317,7 @@ export class MatchScreen implements Screen {
       pickupCharged: sim.pickups.map(() => true),
       // The sim's own array, read in place: a frame never copies it, and the render only reads it.
       flagOwners: sim.captures.owner,
+      gophers: sim.gophers ?? undefined,
       shields: [sim.cart, ...sim.bots].map(() => 0),
     };
     this.lastDrawMs = performance.now();
@@ -534,6 +538,7 @@ export class MatchScreen implements Screen {
       this.addTrauma(sim, e.kind, e.actor, e.target, e.club, e.x, e.z);
       // Markers are the player's feedback: the player's own hits, rams and kills, nobody else's.
       if (e.actor === 0) {
+        if (e.kind === "gopher") this.spawnHitMarker(e.amount > 1 ? "kill" : "hit", gopherLabel(e.amount), e.x, e.y, e.z);
         if (e.kind === "hit" || e.kind === "ram") this.spawnHitMarker("hit", markerLabel("hit", e.amount), e.x, e.y, e.z);
         else if (e.kind === "kill") this.spawnHitMarker("kill", markerLabel("kill", 0), e.x, e.y, e.z);
       }
@@ -683,6 +688,14 @@ export class MatchScreen implements Screen {
       const side = owner === teamOf(0) ? "us" : owner === NO_TEAM ? "none" : "them";
       this.pushMarker("flag", site.x, site.z, 0, FLAG_LETTERS[i] ?? "", side);
     }
+    const gophers = sim.gophers;
+    if (gophers !== null) {
+      for (let i = 0; i < gophers.burrows.length; i++) {
+        if (gophers.phase[i] !== 1) continue;
+        const b = gophers.burrows[i]!;
+        this.pushMarker(gophers.golden[i] === 1 ? "goldGopher" : "gopher", b.x, b.z);
+      }
+    }
     for (const slot of this.incoming) {
       if (this.elapsedSeconds <= slot.until) this.pushMarker("mortar", slot.x, slot.z);
     }
@@ -818,6 +831,9 @@ export class MatchScreen implements Screen {
     else if (kind === "ram") fx.ram(x, y, z);
     else if (kind === "kill") fx.death(x, y, z);
     else if (kind === "plateBroken") fx.plateBreak(x, y, z);
+    // Target Range: a bonk bursts like a hit; a pop throws up a little dirt.
+    else if (kind === "gopher") fx.impact(x, y, z);
+    else if (kind === "gopherUp") fx.knock(x, y, z);
     // A splash event is at the cart's body centre; the water is drawn on the ground under it.
     else if (kind === "splash") fx.splash(x, this.options.sim.heightAt(x, z), z);
   }
