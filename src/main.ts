@@ -12,7 +12,7 @@ import { kitFor } from "./sim/upgrades";
 import { slotColorsFor } from "./sim/loadout";
 import { coinGrantFromQuery, creditMatch, loadProfile, saveProfile } from "./app/profile";
 import type { Profile } from "./app/profile";
-import { createEarnings, matchEarnings } from "./sim/scoring";
+import { createEarnings, matchEarnings, rangeEarnings } from "./sim/scoring";
 import type { ResultsEarnings } from "./ui/screens/MatchResultsScreen";
 import type { ArenaSource } from "./render/scene";
 import { ClubhouseScreen } from "./ui/screens/ClubhouseScreen";
@@ -220,7 +220,10 @@ async function main(): Promise<void> {
       hudRoot,
       nameplateRoot,
       onMatchOver: () => {
-        const earned = matchEarnings(live.tally, live.match.winningTeam(), 0, createEarnings());
+        const earned =
+          live.mode === "range"
+            ? rangeEarnings(live.tally, live.match.pointsFor(0), live.match.topScorer(), 0, createEarnings())
+            : matchEarnings(live.tally, live.match.winningTeam(), 0, createEarnings());
         const levelBefore = profile.level;
         profile = creditMatch(profile, earned);
         saveProfile(pageStorage(), profile);
@@ -244,6 +247,7 @@ async function main(): Promise<void> {
     return new matchPath.MatchResultsScreen({
       root: screensRoot,
       match: live.match,
+      mode: live.mode,
       earnings: lastEarnings,
       // Keeps the finished match on screen under the scrim.
       drawBehind: behind ? () => behind.drawStill() : undefined,

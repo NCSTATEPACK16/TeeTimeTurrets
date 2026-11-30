@@ -7,7 +7,7 @@ import { CART_COLLIDER } from "./entities/Cart";
 import type { Cart } from "./entities/Cart";
 import { NO_KILLER, teamOf } from "./matchConfig";
 import { TEAM_DRAW } from "./match";
-import { ASSIST_WINDOW_TICKS, MatchTally, addXp, createEarnings, matchEarnings, xpToNext } from "./scoring";
+import { ASSIST_WINDOW_TICKS, MatchTally, addXp, createEarnings, matchEarnings, rangeEarnings, xpToNext } from "./scoring";
 import { Sim } from "./world";
 
 /**
@@ -94,5 +94,16 @@ describe("Stage 8 scoring", () => {
     sim.reset();
     expect([sim.tally.kills[1], sim.tally.damage[1]]).toEqual([0, 0]);
     sim.dispose();
+  });
+});
+
+describe("rangeEarnings", () => {
+  it("pays gopher points and an outright win, and nothing for a tie at the top", () => {
+    const tally = new MatchTally();
+    const won = rangeEarnings(tally, 7, 0, 0, createEarnings());
+    expect(won.score).toBe(7 * 40 + 250);
+    expect(won.coins).toBe(Math.floor(won.score / 2));
+    // TEAM_DRAW (-1) from topScorer: a shared first place is not a win.
+    expect(rangeEarnings(tally, 7, -1, 0, createEarnings()).won).toBe(false);
   });
 });

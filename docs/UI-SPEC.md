@@ -123,6 +123,8 @@ The lobby (12) names three, which is the first time the mode set is stated anywh
   flag-ball stays unscheduled.
 - **TARGETS** — scoring on struck ragdolls (05, and image 13's `TARGETS DOWN` tile). Named
   here for the first time; previously implied by Phase 3 without being a mode.
+  **Built as Target Range (30 Nov 2026)** with pop-up gophers instead of ragdolls, and no damage:
+  `docs/superpowers/specs/2026-11-30-target-range-design.md`. Picked from its own ride card.
 
 **Ammo and health are mode-scoped, and this is a rule, not a preference.** Finite ammo in
 stroke play can strand a player mid-hole with no way to finish, which breaks golf. So:

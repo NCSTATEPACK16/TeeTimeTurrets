@@ -897,3 +897,16 @@ The user asked for the game to look and feel better and to be fun for the whole 
   the same kit object), because the golden is recorded at it. A new lever goes in `BOT_HANDICAP`,
   with its standard value 1.
 
+## Target Range: no damage, gophers, and pops dealt round the carts (user, 30 Nov 2026)
+
+The user picked the first no-combat mode and its shape: Target Range, bots racing for targets,
+pop-up gophers, and a fourth ride card. The calls made in building it:
+
+- **Harmless, not a separate combat path.** `CombatContext.harmless` stops a ball or a ram doing
+  damage. Water and the zone's drain still apply, because they are the course, not an opponent.
+- **Pops are dealt round the carts in turn**, each to one of the three rested burrows nearest that
+  cart, so a slow or young player always has gophers nearby. A random scatter over a 600 m zone left
+  most pops out of anyone's reach.
+- **`battle` stays an exact identity.** The range builds its gopher field only in `range`, on its own
+  channel (`GOPHER_CHANNEL` 7), so the golden is untouched.
+
