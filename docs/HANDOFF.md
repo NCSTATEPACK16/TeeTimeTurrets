@@ -35,9 +35,8 @@ capture of the HUD matches the dev server's, so the CSS load order holds in prod
 - [ ] Win or lose a match: the results card is cream, and a win rains confetti.
 - [ ] Pause (Esc): the pause card is in the Sunset style. The clubhouse's cards are cream stickers.
 
-**Not seen on a real GPU.** Every capture was software GL in a container. The headless Rapier crash
-(below) still stops a match about a second after the first shots. To screenshot the results screen,
-import `MatchResultsScreen` through Vite in the page and give it a stand-in `Match`.
+**Not seen on a real GPU.** Every capture was software GL in a container. (The headless crash is
+fixed; see below.)
 
 **Next, in order.**
 1. Play-test this branch and #105, then merge #105 and open this branch's PR.
@@ -102,19 +101,13 @@ Rewritten 2026-11-23. Slice C of the Caswell look (pine straw and grass tufts, #
   `botAcceptance` (11.1 s), `world.course`'s road barrier (9.5 s) and `cartPaths` (8.1 s). The
   next cut is to share one course bake between files, or shorten `poolPressure`'s match while
   its premise (more than 40 shots, the pool saturated) holds.
-- **Open bug, not 3.5c's:** a headless Turrets match crashes within seconds in a cloud container. Rapier's `world.step` throws "recursive use of an object detected which would lead to unsafe aliasing in rust", then the renderer segfaults. It reproduces on a clean build of `main` (`a9076f9`), from `vite preview` or `vite dev`, and at `quality: "low"`. #98 had a headless match running, so it may be a regression since then. Until it is fixed, nobody can screenshot the arena headless.
-  - **Narrowed on 28 Nov.** The browser is Chrome for Testing 153.0.8010.12 (`/opt/pw-browsers/chromium-1243`, both the full binary and the headless shell).
-    - With the full binary the first error is `RuntimeError: memory access out of bounds` deep in Rapier's WASM, at about tick 300, a second after FORE! when the first shots go out. Every Rapier allocation after it fails (`setLinvel` from `BallPool.applyRollingResistance`).
-    - **The same match is clean without the game around it:**
-      - in Node (V8 12.4), 1,200 ticks with the same course, 7 bots, a 60 s clock and a 4 s countdown;
-      - in that Chrome, a bare page that builds the course and `Sim` and steps 2,400 ticks, both in a tight loop and yielding with a forced `gc()` every tick.
-    - **Ruled out:**
-      - the page's `sim` being replaced or disposed mid-match;
-      - UI or render code calling Rapier (none does);
-      - WASM memory growth semantics (the old buffer detaches as wasm-bindgen expects);
-      - V8 flags `--liftoff-only`, `--no-turbofan` and `--no-maglev` (each still crashes).
-    - Wrapping `sim.step` in the page (a pass-through closure) stops the crash, which points at the JIT or at timing rather than the sim's logic.
-    - Not known: whether a player's Chrome is affected. The user has played the arena without reporting it. Rewrite this file at the end of each session: it is a baton, not a log.
+- **Fixed (30 Nov): the headless match crash.** Two overlapping `RAPIER.init()` calls (the title's
+  prefetch and `Sim.create`) instantiated the WASM twice, and the world's first step trapped with
+  "memory access out of bounds". It hit whenever a match started before the prefetch finished, which
+  was every headless run. Every caller now shares one promise (`sim/physicsInit.ts`).
+  `npm run smoke:match` plays a 15 s match headless to the results screen and fails on any page error
+  (opt-in: about 100 to 190 s of wall time here). Rewrite this file at the end of each session: it is
+  a baton, not a log.
 
 **Also landed (2026-11-25): free drive and the shared title.** The GolfCartSimulator repo moved in as
 `drive/` (served at `/drive/`), and the title is now Clubhouse Sunset with Choose Your Ride (Turrets /

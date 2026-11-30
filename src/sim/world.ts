@@ -10,6 +10,7 @@
  * for anything outside `src/sim/**`.
  */
 import RAPIER from "@dimforge/rapier3d-compat";
+import { initPhysics } from "./physicsInit";
 import { ClubType } from "../physics/Ballistics";
 import { neutralIntent } from "./intent";
 import type { PlayerIntent } from "./intent";
@@ -318,7 +319,7 @@ export class Sim {
   }
 
   static async create(ground: ArenaGround, options: SimOptions = {}): Promise<Sim> {
-    await RAPIER.init();
+    await initPhysics();
     const sim = new Sim(
       ground,
       options.matchDurationS ?? MATCH_DURATION_S,

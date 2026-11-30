@@ -72,6 +72,11 @@ now has a repository and agents may commit. Two rules replace the prohibition:
   the teleport. (Control: with no teleport, the queued target *is* applied, so the queue itself
   works.) This is why `Sim.checkCartWater` repositions a cart with `setTranslation` alone and
   does not need to re-issue the queued translation.
+- **Load Rapier through `initPhysics()` (`src/sim/physicsInit.ts`), never `RAPIER.init()`.** The
+  compat build's loader does not share an in-flight load: two overlapping `init()` calls instantiate
+  the WASM twice, and a world built between them traps with "memory access out of bounds" on its
+  first step. That was the November 2026 "headless match crash" (the title's prefetch racing
+  `Sim.create`). Tests may call `RAPIER.init()` directly; game code may not.
 - **Licensing is split by directory** and the split is load-bearing: `src/**` and `tools/**`
   are Apache-2.0, `server/**` is AGPL-3.0-or-later. AGPL code may import Apache-2.0 code;
   **the reverse must never happen.** Shared logic lives in `src/sim/**` or `src/physics/**`.
