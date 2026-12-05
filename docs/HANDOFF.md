@@ -1,49 +1,47 @@
 # Handoff — next session
 
-## Pick up here (29 Nov 2026): the modernise pass
+## Pick up here (30 Nov 2026): Target Range, and the headless crash fixed
 
-**Branch `claude/keen-bardeen-noeid7`, stacked on Stage 9's draft #105** (`claude/modest-brahmagupta-alqfjt`,
-`d18b15a`), because #105 splits `world.ts` and this branch touches the sim. Merge #105 first. No PR
-is open for this branch yet; it waits on the user's play-test. The user asked for the game to look
-and feel better and be fun for the whole family, using the roadmap and the concept art.
+**Branch `claude/keen-bardeen-noeid7`, restarted from `main` after #106 (the modernise pass, with
+Stage 9) merged.** No PR is open for it yet.
 
-**What was built.** Each item is one commit, render and UI only unless marked otherwise:
+**1. The headless match crash is fixed** (`efb8f23`). Two overlapping `RAPIER.init()` calls (the
+title's prefetch and `Sim.create`) instantiated the WASM twice, and the world's first step trapped
+with "memory access out of bounds". Every caller now shares one promise (`sim/physicsInit.ts`), and
+`AGENTS.md` forbids `RAPIER.init()` in game code. `npm run smoke:match` plays a 15 s match headless
+to the results screen and fails on any page error. It is opt-in: 100 to 190 s of wall time here.
+It was seen to fail without the fix.
+
+**2. Target Range, a family mode with no enemy fire.** Spec:
+`docs/superpowers/specs/2026-11-30-target-range-design.md`. The user chose these on 30 Nov:
+Target Range first, bots racing for targets, pop-up gophers, and a fourth ride card.
 
 | Commit | What | Smoke check |
 |---|---|---|
-| HUD | The match HUD in the title's Clubhouse Sunset style (cream stickers, ink outline, Shrikhand), laid out on concept 08. The scoreboard is top-centre, health and balls bottom-left. Bottom-right is the club selector (H4), with drawn club heads, 1-2-3 keys and a reload shade (H5), beside a vertical power meter (H3). The banner, countdown, hit markers and kill feed are restyled. Styles moved from `index.html` to `src/ui/hud.css`; icons are `src/ui/hudIcons.ts`. | `hudState.test.ts`: club index and a reload gauge that survives a mid-reload swap |
-| Minimap | H8's corner minimap (`src/ui/miniMap.ts`): always on, top right, turns with the cart, with flags and allies pinned to the rim. **Fixed:** the M map's player wedge pointed 90° off (Cart drives along (cos h, sin h)). Map markers are pooled. | `miniMap.test.ts` |
-| Difficulty (**sim**) | `sim/difficulty.ts`: Family, Standard or Tough bots. Family bots slew at 0.55× and scatter 2.4×, and the player has 1.5× health. Tough bots slew at 1.3× and scatter 0.6×. **Standard is an exact identity, so the golden is unchanged** (`273097205`, #105's). It is in Settings (v3) and on ride select. | `sim/difficulty.test.ts` |
-| Ambient life | `render/ambientLife.ts`: a flock of birds over each capture flag and the clubhouse, and pollen motes in a box that wraps round the camera. Both are animated in the vertex shader. `QualityPreset.ambientLife`: Low 0.5, Med and High 1. A cart blowing up within 140 m scatters a flock (`EffectsLayer.onBlast`). | `ambientLife.test.ts` |
-| Sprinklers | `render/sprinklers.ts`: two impact sprinklers on each capture green's apron, outside the ring. Each faces in and ticks its fan back and forth. The water is a vertex-shader point stream, with brass heads in one instanced draw. Count from `ambientLife`. | `sprinklers.test.ts` |
-| Sand drift | `render/sandDrift.ts`: a few times a second, random points within 70 m of the camera are tried. Where one is sand, a faint wisp blows down-wind through the smoke pool (`EffectsLayer.sandDrift`). Rate from `ambientLife`. | `sandDrift.test.ts` |
-| FX atlas | Five sprites from Kenney's CC0 Particle Pack (puff, smoke, flash, ring, clump), packed by `tools/textures/packFxAtlas.mjs` (`npm run pack:fx`) into `public/textures/fx/fx-atlas.png` (45 KB). `spriteAtlas.ts` draws them over the painted cells when the file loads and keeps the painted ones if it fails. Spark, confetti and drop stay painted. Credited in `NOTICE` and `LICENSES.md`. | `tools/fxAtlas.test.mjs` |
-| Ride select | Bots: Family / Standard / Tough replaces the paint row while Turrets is picked. | (title tests) |
-| Results | A Sunset card, and confetti on a win. The confetti is deterministic per piece and off under reduced motion (`src/ui/screens/results.css`). | seen in a headless capture |
-| Panels | Settings, controls, pause and the clubhouse in the Sunset style (`src/ui/screens/sunsetPanels.css`). The M map gets the minimap's frame. Every screen now shares one look. | seen in a headless capture |
+| Slice 1 (sim) | `SimOptions.mode: "range"`. Nobody is hurt (`CombatContext.harmless`), there are no flags, and gophers score (`Match.scorePoints`, `topScorer`). `sim/gophers.ts`: 40 burrows in the zone. Pops are dealt round the carts in turn, near each. Up 4.5–7 s, 1 in 8 golden for 3 points. A ball within 1.2 m bonks. Bots target the nearest up gopher (`gopherTarget`). **The golden is unchanged.** | `sim/targetRange.test.ts` |
+| Slices 2–3a | `render/gophers.ts`: toy gophers springing out of mounds and tumbling when bonked, in 3 instanced draws. Hit markers `BONK! +1` and `GOLDEN! +3`, and the scoreboard `GOPHERS n · 2ND OF 8`. Gophers on both maps. Bonk and pop sounds. The fourth ride card, "Target Range" (the card row zooms to 0.78). | `render/gophers.test.ts`, `hudState.test.ts` |
+| Slice 3b | Results rank every cart by gophers (`YOU WIN!`, `TIED FOR 1ST`, `4TH PLACE`). Earnings: 40 a point, 15 a pickup, 250 for an outright win (`rangeEarnings`). | `scoring.test.ts` |
 
-**Checks** (at the last commit). `tsc` is clean. `npm test` passed 145 files and 1,190 tests in 64 s on a
-cloud container. That is over the 60 s cap, but `main` already was (75 s, below). The golden test
-passes unchanged. `npm run build` passes, and the size budget is 26.92 MB of 28 MB. A `vite preview`
-capture of the HUD matches the dev server's, so the CSS load order holds in production.
+Seen headless: the ride card, a gopher up close, and a full 15 s range match played to its results.
+No page errors. Not seen on a real GPU.
 
 **Play-test list (each 60 s or less, at `?match=60`):**
-- [ ] Ride select: pick Family under Turrets and tee off. The bots miss a lot more and you last longer. Settings shows BOTS: FAMILY.
-- [ ] HUD: press 1, 2 and 3. The raised card follows and pops. Fire the driver and watch the shade drain off its card. Hold fire and watch the power meter fill.
-- [ ] Minimap: drive and turn. Up is always the way the cart faces, and flags A-C sit on the rim when they are far. Press M: the big map opens and the minimap hides.
-- [ ] Look up near the clubhouse: birds circle overhead. Pollen drifts in the air near the cart. Blow up a cart near a flag: its flock scatters up and out, then settles back. Sprinklers water each flag's green. Drive near a bunker: wisps of sand blow off it.
-- [ ] Win or lose a match: the results card is cream, and a win rains confetti.
-- [ ] Pause (Esc): the pause card is in the Sunset style. The clubhouse's cards are cream stickers.
+- [ ] Ride select shows four cards. Pick Target Range with Bots: Family and tee off.
+- [ ] Gophers pop out of mounds near you and the bots; golden ones are gold. Bonk one: it flips and
+      spins down its hole, and you get `BONK! +1` (or `GOLDEN! +3`) and a boing.
+- [ ] Bots chase and bonk gophers too. Their balls and rams never hurt you; bumping still shoves.
+- [ ] The scoreboard shows your gophers and place, and up gophers show on the minimap.
+- [ ] At the end, the results rank everyone, your row is yellow, and a win rains confetti.
+- [ ] A normal Turrets match is unchanged.
 
-**Not seen on a real GPU.** Every capture was software GL in a container. The headless Rapier crash
-(below) still stops a match about a second after the first shots. To screenshot the results screen,
-import `MatchResultsScreen` through Vite in the page and give it a stand-in `Match`.
+**Tuning to judge in play:** gopher count, up time, golden odds, the pop rate, and the bots' bonk
+rate. On the mini course, three bots bonked 6 in 50 s. All of these are constants at the top of
+`sim/gophers.ts`.
 
-**Next, in order.**
-1. Play-test this branch and #105, then merge #105 and open this branch's PR.
-2. 3.5b is complete. Look at the new smoke and flash on a real GPU; if a cell reads worse than the painted one, drop it from `AUTHORED_CELLS` and the packer's `CELLS`.
-3. Slice D (loblolly pines) and Stage 7 still need a local Blender session. Stage 10 (docs) comes
-   after them.
+**Next.**
+1. Play-test, then open a PR for this branch.
+2. Stroke race (BACKLOG #20, UI-SPEC §5), the other no-combat mode, wants its own spec.
+3. Slice D (loblolly pines) and Stage 7 need a local Blender session; Stage 10 comes after them.
 
 ---
 
@@ -102,19 +100,13 @@ Rewritten 2026-11-23. Slice C of the Caswell look (pine straw and grass tufts, #
   `botAcceptance` (11.1 s), `world.course`'s road barrier (9.5 s) and `cartPaths` (8.1 s). The
   next cut is to share one course bake between files, or shorten `poolPressure`'s match while
   its premise (more than 40 shots, the pool saturated) holds.
-- **Open bug, not 3.5c's:** a headless Turrets match crashes within seconds in a cloud container. Rapier's `world.step` throws "recursive use of an object detected which would lead to unsafe aliasing in rust", then the renderer segfaults. It reproduces on a clean build of `main` (`a9076f9`), from `vite preview` or `vite dev`, and at `quality: "low"`. #98 had a headless match running, so it may be a regression since then. Until it is fixed, nobody can screenshot the arena headless.
-  - **Narrowed on 28 Nov.** The browser is Chrome for Testing 153.0.8010.12 (`/opt/pw-browsers/chromium-1243`, both the full binary and the headless shell).
-    - With the full binary the first error is `RuntimeError: memory access out of bounds` deep in Rapier's WASM, at about tick 300, a second after FORE! when the first shots go out. Every Rapier allocation after it fails (`setLinvel` from `BallPool.applyRollingResistance`).
-    - **The same match is clean without the game around it:**
-      - in Node (V8 12.4), 1,200 ticks with the same course, 7 bots, a 60 s clock and a 4 s countdown;
-      - in that Chrome, a bare page that builds the course and `Sim` and steps 2,400 ticks, both in a tight loop and yielding with a forced `gc()` every tick.
-    - **Ruled out:**
-      - the page's `sim` being replaced or disposed mid-match;
-      - UI or render code calling Rapier (none does);
-      - WASM memory growth semantics (the old buffer detaches as wasm-bindgen expects);
-      - V8 flags `--liftoff-only`, `--no-turbofan` and `--no-maglev` (each still crashes).
-    - Wrapping `sim.step` in the page (a pass-through closure) stops the crash, which points at the JIT or at timing rather than the sim's logic.
-    - Not known: whether a player's Chrome is affected. The user has played the arena without reporting it. Rewrite this file at the end of each session: it is a baton, not a log.
+- **Fixed (30 Nov): the headless match crash.** Two overlapping `RAPIER.init()` calls (the title's
+  prefetch and `Sim.create`) instantiated the WASM twice, and the world's first step trapped with
+  "memory access out of bounds". It hit whenever a match started before the prefetch finished, which
+  was every headless run. Every caller now shares one promise (`sim/physicsInit.ts`).
+  `npm run smoke:match` plays a 15 s match headless to the results screen and fails on any page error
+  (opt-in: about 100 to 190 s of wall time here). Rewrite this file at the end of each session: it is
+  a baton, not a log.
 
 **Also landed (2026-11-25): free drive and the shared title.** The GolfCartSimulator repo moved in as
 `drive/` (served at `/drive/`), and the title is now Clubhouse Sunset with Choose Your Ride (Turrets /

@@ -161,6 +161,36 @@ export class Match {
   }
 
   /** Strokes `team` has bled to the other side's flags. */
+  /**
+   * Target Range's score: `n` points to rig `index`, read back through `pointsFor` like kills, so
+   * the scoreboard and the MVP need nothing new.
+   */
+  scorePoints(index: number, n: number): void {
+    if (index >= 0 && index < MAX_PLAYERS) this.points[index] += n;
+  }
+
+  /**
+   * Target Range's winner, from points: the top scorer's rig, or `TEAM_DRAW` when two or more share
+   * the top. `TEAM_PENDING` while the match runs.
+   */
+  topScorer(): number {
+    if (!this.over) return TEAM_PENDING;
+    let best = TEAM_DRAW;
+    let most = -1;
+    let tied = false;
+    for (let i = 0; i < this.playerCount; i++) {
+      const p = this.points[i]!;
+      if (p > most) {
+        most = p;
+        best = i;
+        tied = false;
+      } else if (p === most) {
+        tied = true;
+      }
+    }
+    return tied ? TEAM_DRAW : best;
+  }
+
   bleedFor(team: number): number {
     return this.bleed[team] ?? 0;
   }

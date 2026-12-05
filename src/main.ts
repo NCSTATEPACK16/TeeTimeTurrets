@@ -12,7 +12,7 @@ import { kitFor } from "./sim/upgrades";
 import { slotColorsFor } from "./sim/loadout";
 import { coinGrantFromQuery, creditMatch, loadProfile, saveProfile } from "./app/profile";
 import type { Profile } from "./app/profile";
-import { createEarnings, matchEarnings } from "./sim/scoring";
+import { createEarnings, matchEarnings, rangeEarnings } from "./sim/scoring";
 import type { ResultsEarnings } from "./ui/screens/MatchResultsScreen";
 import type { ArenaSource } from "./render/scene";
 import { ClubhouseScreen } from "./ui/screens/ClubhouseScreen";
@@ -146,7 +146,10 @@ async function main(): Promise<void> {
   const governor = new FrameGovernor();
   let lastDrawMs = -1;
 
-  const startMatch = async (): Promise<void> => {
+  /** The last match's mode, so PLAY AGAIN after a level-up starts the same kind of match. */
+  let lastMode: "battle" | "range" = "battle";
+  const startMatch = async (mode: "battle" | "range" = lastMode): Promise<void> => {
+    lastMode = mode;
     // Every match tries 120 again.
     governor.reset();
     const path = await loadMatchPath();
@@ -181,6 +184,7 @@ async function main(): Promise<void> {
       matchDurationS: matchSecondsFromQuery(window.location.search),
       countdownS: MATCH_COUNTDOWN_S,
       difficulty: settings.difficulty,
+      mode,
     });
     screens.show("match");
   };
@@ -192,7 +196,7 @@ async function main(): Promise<void> {
       renderer,
       version: VERSION,
       actions: {
-        play: () => void startMatch(),
+        play: (mode) => void startMatch(mode),
         clubhouse: () => screens.show("clubhouse"),
         // Still undefined, so it renders visibly disabled rather than absent.
         multiplayer: undefined,
@@ -216,7 +220,10 @@ async function main(): Promise<void> {
       hudRoot,
       nameplateRoot,
       onMatchOver: () => {
-        const earned = matchEarnings(live.tally, live.match.winningTeam(), 0, createEarnings());
+        const earned =
+          live.mode === "range"
+            ? rangeEarnings(live.tally, live.match.pointsFor(0), live.match.topScorer(), 0, createEarnings())
+            : matchEarnings(live.tally, live.match.winningTeam(), 0, createEarnings());
         const levelBefore = profile.level;
         profile = creditMatch(profile, earned);
         saveProfile(pageStorage(), profile);
@@ -240,6 +247,7 @@ async function main(): Promise<void> {
     return new matchPath.MatchResultsScreen({
       root: screensRoot,
       match: live.match,
+      mode: live.mode,
       earnings: lastEarnings,
       // Keeps the finished match on screen under the scrim.
       drawBehind: behind ? () => behind.drawStill() : undefined,

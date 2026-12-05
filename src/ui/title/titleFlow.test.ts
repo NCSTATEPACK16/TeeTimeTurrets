@@ -14,8 +14,10 @@ describe("TitleFlow", () => {
     expect(f.start()?.kind).toBe("match");
   });
 
-  it("nudges through all three rides in both directions, wrapping", () => {
+  it("nudges through all four rides in both directions, wrapping", () => {
     const f = new TitleFlow();
+    f.nudge(1);
+    expect(f.ride).toBe("range");
     f.nudge(1);
     expect(f.ride).toBe("chill");
     f.nudge(1);
@@ -48,11 +50,12 @@ describe("TitleFlow", () => {
 });
 
 describe("rides", () => {
-  it("are Turrets (the arena) and the two free-drive rides", () => {
-    expect(RIDES.map((r) => [r.id, r.kind])).toEqual([
-      ["turrets", "match"],
-      ["chill", "drive"],
-      ["joyride", "drive"],
+  it("are Turrets (the arena), Target Range and the two free-drive rides", () => {
+    expect(RIDES.map((r) => [r.id, r.kind, r.mode])).toEqual([
+      ["turrets", "match", undefined],
+      ["range", "match", "range"],
+      ["chill", "drive", undefined],
+      ["joyride", "drive", undefined],
     ]);
   });
 

@@ -198,6 +198,17 @@ const SYNTHS: Record<Cue, Synth> = {
     burst(ctx, out, noise, t, 0.45, "lowpass", 500, 0.8);
     tone(ctx, out, "sine", 90, 35, t, 0.4, 0.5);
   },
+  // Target Range: a gopher bonked. A cartoon boing: a wooden knock, then a falling wobble.
+  bonk: (ctx, out, noise, t) => {
+    burst(ctx, out, noise, t, 0.03, "bandpass", 1200, 0.5);
+    tone(ctx, out, "triangle", 520, 180, t, 0.22, 0.45);
+    tone(ctx, out, "sine", 780, 260, t + 0.05, 0.2, 0.25);
+  },
+  // Target Range: a gopher popped out of its hole. A short rising squeak with a dirt puff.
+  gopherPop: (ctx, out, noise, t) => {
+    tone(ctx, out, "sine", 600, 1400, t, 0.09, 0.22);
+    burst(ctx, out, noise, t, 0.06, "lowpass", 700, 0.18);
+  },
   pickup: (ctx, out, _noise, t) => {
     tone(ctx, out, "sine", 880, 880, t, 0.06, 0.25);
     tone(ctx, out, "sine", 1175, 1175, t + 0.06, 0.06, 0.25);

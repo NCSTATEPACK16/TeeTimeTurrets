@@ -109,6 +109,11 @@ export interface CombatContext {
    * be a second way of answering a question the registry already answered.
    */
   onCartKilled: (cart: Cart, victim: number, killer: number) => void;
+  /**
+   * Target Range: nobody hurts anybody. A ball glances off a cart with no damage and no credit, and
+   * a ram shoves without hurting. Absent or false: the arena's rules.
+   */
+  harmless?: boolean;
 }
 
 /**
@@ -160,6 +165,7 @@ function ballHitsCart(ball: PooledBall, victim: { cart: Cart; index: number }, c
   // A shot hurts while it is in the air, once. A landed ball is ammo lying on the grass, and a
   // spent one already hit something -- the hull and the capsule are two contacts, not two hits.
   if (ball.state !== "flying" || ball.spent) return;
+  if (ctx.harmless === true) return;
   const cart = victim.cart;
   // A cart awaiting respawn is out of the world: it takes no damage, no stroke, and generates
   // no accuracy credit for whoever shot at it. `world.ts` freezes it for the same reason.
@@ -211,7 +217,7 @@ function cartsShunt(
 
   // A ram can kill, and it takes the same stroke penalty a shot does -- death has one path.
   // Teammates still bounce off each other; they just do not hurt each other.
-  if (!sameSide(first.index, second.index)) {
+  if (ctx.harmless !== true && !sameSide(first.index, second.index)) {
     const damage = Math.min(RAM_MAX_DAMAGE, Math.floor(closing / RAM_MPS_PER_DAMAGE));
     // Who drove into whom: each cart's own speed toward the other along the line between them.
     const lx = b.position.x - a.position.x;

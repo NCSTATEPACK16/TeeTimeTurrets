@@ -1,6 +1,7 @@
 import { teamOf } from "../sim/matchConfig";
 import { TEAM_DRAW, TEAM_PENDING } from "../sim/match";
 import type { Match } from "../sim/match";
+import { ordinal } from "./hudState";
 
 /**
  * The DOM-free half of the arena results scoreboard: a finished `Match` in, the strings and rows
@@ -116,3 +117,51 @@ export function nameOf(index: number): string {
 function killsText(points: number): string {
   return points === 1 ? "1 KILL" : `${points} KILLS`;
 }
+
+/** Target Range's results (spec 2026-11-30 §4): the player's place, and everyone by gophers. */
+export interface RangeScoreboardState {
+  readonly headline: string;
+  readonly outcome: "win" | "draw" | "lose";
+  /** `"YOU 5"` and `"TOP 7"`, either side of the headline. */
+  readonly youText: string;
+  readonly topText: string;
+  /** `"TOP BONKER  BOT 6 — 7 GOPHERS"`, or the player on a win. */
+  readonly bestText: string;
+  /** Every cart, most gophers first; ties keep rig order, so the player leads a tie it is in. */
+  readonly rows: readonly { readonly name: string; readonly place: string; readonly points: number; readonly you: boolean }[];
+}
+
+export function deriveRangeScoreboard(match: Match): RangeScoreboardState {
+  const order: number[] = [];
+  for (let i = 0; i < match.playerCount; i++) order.push(i);
+  order.sort((a, b) => match.pointsFor(b) - match.pointsFor(a) || a - b);
+  const mine = match.pointsFor(PLAYER);
+  let ahead = 0;
+  let tied = 0;
+  for (let i = 0; i < match.playerCount; i++) {
+    if (i === PLAYER) continue;
+    if (match.pointsFor(i) > mine) ahead++;
+    else if (match.pointsFor(i) === mine) tied++;
+  }
+  const place = ahead + 1;
+  const outcome = place === 1 && tied === 0 ? "win" : place === 1 ? "draw" : "lose";
+  const top = order[0] ?? PLAYER;
+  const placeOf = (i: number): number => {
+    let n = 1;
+    for (let j = 0; j < match.playerCount; j++) if (match.pointsFor(j) > match.pointsFor(i)) n++;
+    return n;
+  };
+  return {
+    headline: outcome === "win" ? "YOU WIN!" : outcome === "draw" ? "TIED FOR 1ST" : `${ordinal(place)} PLACE`,
+    outcome,
+    youText: `YOU ${mine}`,
+    topText: `TOP ${match.pointsFor(top)}`,
+    bestText: `TOP BONKER  ${nameOf(top)} — ${gophersText(match.pointsFor(top))}`,
+    rows: order.map((i) => ({ name: nameOf(i), place: ordinal(placeOf(i)), points: match.pointsFor(i), you: i === PLAYER })),
+  };
+}
+
+function gophersText(points: number): string {
+  return points === 1 ? "1 GOPHER" : `${points} GOPHERS`;
+}
+

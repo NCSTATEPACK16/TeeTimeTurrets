@@ -25,8 +25,8 @@ import { TitleFlow } from "../title/titleFlow";
  */
 
 export interface TitleActions {
-  /** Starts an arena match: the Turrets ride. */
-  readonly play: () => void;
+  /** Starts an arena match: the Turrets ride (`battle`) or Target Range (`range`). */
+  readonly play: (mode: "battle" | "range") => void;
   /** Opens free drive in a mode. Defaults to navigating to drive/ under the site's base. */
   readonly freeDrive?: (mode: "chill" | "joyride", paint: number) => void;
   readonly clubhouse?: () => void;
@@ -45,6 +45,24 @@ export interface TitleScreenOptions {
    */
   readonly difficulty?: { readonly get: () => Difficulty; readonly set: (d: Difficulty) => void };
 }
+
+/** Target Range's card: a gopher popping out of its mound, in the title's ink-and-cream style. */
+const GOPHER_CARD_SVG = `<svg class="mn-gopher" viewBox="0 0 60 64" aria-hidden="true">
+  <g class="mn-gopher-body">
+    <ellipse cx="30" cy="38" rx="15" ry="19" fill="#9a6233" stroke="#142018" stroke-width="3"/>
+    <ellipse cx="30" cy="42" rx="9" ry="12" fill="#f3dfb8"/>
+    <circle cx="19" cy="20" r="5" fill="#6e4220" stroke="#142018" stroke-width="2.5"/>
+    <circle cx="41" cy="20" r="5" fill="#6e4220" stroke="#142018" stroke-width="2.5"/>
+    <circle cx="30" cy="26" r="13" fill="#9a6233" stroke="#142018" stroke-width="3"/>
+    <ellipse cx="30" cy="31" rx="7" ry="5" fill="#f3dfb8"/>
+    <circle cx="25" cy="23" r="2.2" fill="#142018"/><circle cx="35" cy="23" r="2.2" fill="#142018"/>
+    <circle cx="30" cy="28.5" r="2" fill="#e88a8a"/>
+    <rect x="27.5" y="33" width="2.4" height="4" fill="#fff" stroke="#142018" stroke-width="1"/>
+    <rect x="30.1" y="33" width="2.4" height="4" fill="#fff" stroke="#142018" stroke-width="1"/>
+  </g>
+  <ellipse cx="30" cy="56" rx="27" ry="8" fill="#7a5532" stroke="#142018" stroke-width="3"/>
+  <ellipse cx="30" cy="55" rx="15" ry="4" fill="#24170c"/>
+</svg>`;
 
 const DIFFICULTY_CHOICES: readonly { readonly id: Difficulty; readonly name: string; readonly hint: string }[] = [
   { id: "family", name: "Family", hint: "Gentle bots and a sturdier cart" },
@@ -140,8 +158,8 @@ export class TitleScreen implements Screen {
       <section class="mn-screen" data-view="ride" aria-label="Choose your ride" hidden>
         <div class="mn-stage mn-cover">${RIDE_SCENE}</div>
         <div class="mn-stage mn-contain mn-ui">
-          <div class="mn-ride-head"><h2>Choose your ride</h2><p class="mn-sticker">Turrets is the arena; Chill and Joyride are free drive on Tee Time Links</p></div>
-          <div class="mn-cards" role="group" aria-label="Rides">${RIDES.map(card).join("")}</div>
+          <div class="mn-ride-head"><h2>Choose your ride</h2><p class="mn-sticker">Turrets and Target Range are the arena; Chill and Joyride are free drive on Tee Time Links</p></div>
+          <div class="mn-cards${RIDES.length > 3 ? " mn-cards--four" : ""}" role="group" aria-label="Rides">${RIDES.map(card).join("")}</div>
           <div class="mn-ride-actions">
             <div class="mn-paint mn-bots mn-sticker" role="radiogroup" aria-label="Bots" hidden>
               <span>Bots</span>
@@ -226,7 +244,8 @@ export class TitleScreen implements Screen {
   private renderRideOptions(): void {
     const box = this.container;
     if (!box) return;
-    const turrets = this.flow.ride === "turrets";
+    // Both arena rides have bots: Turrets and Target Range.
+    const turrets = RIDES.find((r) => r.id === this.flow.ride)?.kind === "match";
     const difficulty = this.options.difficulty;
     const bots = box.querySelector<HTMLElement>(".mn-bots");
     const paint = box.querySelector<HTMLElement>("[data-paint-group]");
@@ -260,7 +279,7 @@ export class TitleScreen implements Screen {
     if (!ride) return;
     const { actions } = this.options;
     if (ride.kind === "match") {
-      actions.play();
+      actions.play(ride.mode ?? "battle");
       return;
     }
     const mode = ride.id === "joyride" ? "joyride" : "chill";
@@ -336,6 +355,7 @@ function card(ride: Ride): string {
         <div class="mn-card-cart">
           ${cartSvg({ firing: turret, turret, driving: true, speedLines: false })}
           ${turret ? ballsHtml(TITLE_CONFIG.balls, swing, TITLE_CONFIG.contactAt) : ""}
+          ${ride.mode === "range" ? GOPHER_CARD_SVG : ""}
         </div>
       </div>
       <div class="mn-card-title"><span>${ride.name}</span><span class="mn-badge">${ride.badge}</span></div>

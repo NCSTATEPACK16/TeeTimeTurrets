@@ -121,6 +121,27 @@ export function matchEarnings(tally: MatchTally, winningTeam: number, cart: numb
   return out;
 }
 
+/** Score per gopher point in Target Range: a golden gopher (3 points) pays three times. */
+export const SCORE_PER_GOPHER_POINT = 40;
+
+/**
+ * One cart's earnings from Target Range (spec 2026-11-30 §4): `score = 40·points + 15·pickups +
+ * 250·won`, where `won` is an outright first place (`Match.topScorer() === cart`). Coins half,
+ * rounded down; XP all of it, as in a battle. `kills` carries the gopher points so the results'
+ * breakdown has something to show; assists and damage are 0.
+ */
+export function rangeEarnings(tally: MatchTally, points: number, topScorer: number, cart: number, out: Earnings): Earnings {
+  out.kills = points;
+  out.assists = 0;
+  out.damage = 0;
+  out.pickups = tally.pickups[cart] ?? 0;
+  out.won = topScorer === cart;
+  out.score = SCORE_PER_GOPHER_POINT * points + SCORE_PER_PICKUP * out.pickups + (out.won ? SCORE_FOR_WIN : 0);
+  out.coins = Math.floor(out.score / 2);
+  out.xp = out.score;
+  return out;
+}
+
 /** XP from `level` to `level + 1`. Levels start at 1. */
 export function xpToNext(level: number): number {
   return 500 + 250 * level;

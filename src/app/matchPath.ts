@@ -1,4 +1,4 @@
-import RAPIER from "@dimforge/rapier3d-compat";
+import { initPhysics } from "../sim/physicsInit";
 
 /**
  * Everything a match needs that the title screen does not: the sim and Rapier, the course world,
@@ -18,8 +18,9 @@ export { MatchScreen } from "../ui/screens/MatchScreen";
 export { MatchResultsScreen } from "../ui/screens/MatchResultsScreen";
 export { courseMapHoles } from "../ui/courseMapHoles";
 
-/** Starts Rapier's WASM compiling. `Sim.create` awaits the same promise, so calling this early only
- *  moves the cost; calling it twice costs nothing. */
+/** Starts Rapier's WASM compiling. `Sim.create` awaits the same promise (`sim/physicsInit.ts`), so
+ *  calling this early only moves the cost. That sharing is load-bearing: two overlapping
+ *  `RAPIER.init()` calls corrupt the world (see `initPhysics`). */
 export function warmPhysics(): Promise<void> {
-  return RAPIER.init();
+  return initPhysics();
 }

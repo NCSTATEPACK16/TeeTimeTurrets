@@ -10,6 +10,9 @@
  * for anything outside `src/sim/**`.
  */
 import RAPIER from "@dimforge/rapier3d-compat";
+import { initPhysics } from "./physicsInit";
+import { GopherField, placeBurrows } from "./gophers";
+import type { GopherBalls, GopherCarts, OnBonk, OnPop } from "./gophers";
 import { ClubType } from "../physics/Ballistics";
 import { neutralIntent } from "./intent";
 import type { PlayerIntent } from "./intent";
@@ -119,7 +122,14 @@ export interface SimOptions {
   readonly kit?: CartKit;
   /** How hard the bots play (`sim/difficulty.ts`). Defaults to `standard`, today's bots. */
   readonly difficulty?: Difficulty;
+  /**
+   * `battle` (the default) is the arena as it has always been. `range` is Target Range: no damage,
+   * no capture flags, and gophers to bonk for points (`sim/gophers.ts`).
+   */
+  readonly mode?: SimMode;
 }
+
+export type SimMode = "battle" | "range";
 
 /**
  * The match: carts on the arena ground, the balls they fire, and the clock and scoreboard that
@@ -225,6 +235,15 @@ export class Sim {
    * with no `captureSites`.
    */
   readonly captures: CaptureField;
+  /** `battle` or `range` (`SimOptions.mode`), fixed for the sim's life. */
+  readonly mode: SimMode;
+  /** Target Range's gophers; null in a battle, which never builds or steps them. */
+  readonly gophers: GopherField | null;
+  /** The field's views of the carts and the pool, made once so a tick allocates nothing. */
+  private readonly gopherCarts: GopherCarts;
+  private readonly gopherBalls: GopherBalls;
+  private readonly onBonk: OnBonk;
+  private readonly onGopherUp: OnPop;
   /** Seconds left on the match clock. Counts down every `step()` until it hits zero. */
   get matchTimeRemaining(): number {
     return this.match.remaining;
@@ -276,7 +295,17 @@ export class Sim {
   /** @internal See `Sim.carts`. Grown once and reused, per the no-allocation-in-the-tick rule. */
   readonly cartsScratch: Cart[] = [];
 
-  private constructor(ground: ArenaGround, matchDurationS: number, countdownS: number, tire: TireType) {
+  private constructor(
+    ground: ArenaGround,
+    matchDurationS: number,
+    countdownS: number,
+    tire: TireType,
+    mode: SimMode,
+  ) {
+    // The adapters below read the sim through this, not `this`, so they keep working however
+    // they are called.
+    const sim = this;
+    this.mode = mode;
     this.playfield = ground.playfield;
     this.southBoundary = ground.southBoundary;
     this.zone = ground.zone;
@@ -294,9 +323,56 @@ export class Sim {
     this.spawnRandom = mulberry32(hashChannel(this.seed, SPAWN_CHANNEL));
     this.mortarRandom = mulberry32(hashChannel(this.seed, MORTAR_CHANNEL));
     this.match = new Match({ playerCount: 1, durationS: matchDurationS, countdownS });
+    // Target Range fights over no flags: the field is built with no sites, so it never ticks one.
     this.captures = new CaptureField(
-      ground.captureSites.map((p) => ({ x: p.x, y: heightAt(p.x, p.z), z: p.z })),
+      mode === "range" ? [] : ground.captureSites.map((p) => ({ x: p.x, y: heightAt(p.x, p.z), z: p.z })),
     );
+    const zone = ground.zone;
+    this.gophers =
+      mode === "range"
+        ? new GopherField(
+            placeBurrows(
+              {
+                heightAt,
+                surfaceAt: (x, z) => ground.playfield.surfaces.surfaceAt(x, z),
+                inside: (x, z) => (zone === null ? true : zone.contains(x, z)),
+                bounds: zone === null ? ground.playfield.bounds : boundsOfPolygon(zone.polygon),
+                clubhouse: ground.clubhouse,
+              },
+              this.seed,
+            ),
+            this.seed,
+          )
+        : null;
+    this.gopherCarts = {
+      get count() {
+        return sim.rigs.length;
+      },
+      x: (i) => sim.rigs[i]!.cart.position.x,
+      z: (i) => sim.rigs[i]!.cart.position.z,
+    };
+    this.gopherBalls = {
+      get count() {
+        return sim.ballPool.all.length;
+      },
+      live: (i) => {
+        const b = sim.ballPool.all[i]!;
+        return b.state === "flying" && !b.spent;
+      },
+      x: (i) => sim.ballPool.all[i]!.position[0]!,
+      y: (i) => sim.ballPool.all[i]!.position[1]!,
+      z: (i) => sim.ballPool.all[i]!.position[2]!,
+      firedBy: (i) => sim.ballPool.all[i]!.firedBy,
+      spend: (i) => {
+        sim.ballPool.all[i]!.spent = true;
+      },
+    };
+    this.onBonk = (shooter, burrow, points, x, y, z) => {
+      if (shooter >= 0 && shooter < sim.rigs.length) sim.match.scorePoints(shooter, points);
+      if (shooter === 0) sim.stats.directHits += 1;
+      sim.events.push("gopher", sim.tickCount, shooter, burrow, points, x, y, z);
+    };
+    this.onGopherUp = (burrow, x, y, z) => sim.events.push("gopherUp", sim.tickCount, NO_RIG, burrow, 0, x, y, z);
     this.cart = new Cart({ maxHealth: ARENA_MAX_HEALTH, tire });
     this.currentCart = createCartTransform();
     this.previousCart = createCartTransform();
@@ -318,12 +394,13 @@ export class Sim {
   }
 
   static async create(ground: ArenaGround, options: SimOptions = {}): Promise<Sim> {
-    await RAPIER.init();
+    await initPhysics();
     const sim = new Sim(
       ground,
       options.matchDurationS ?? MATCH_DURATION_S,
       options.countdownS ?? 0,
       (options.kit ?? DEFAULT_KIT).tire,
+      options.mode ?? "battle",
     );
     sim.difficulty = options.difficulty ?? "standard";
     // The one place the player's purchases become stats (Stage 8).
@@ -342,6 +419,7 @@ export class Sim {
 
     sim.combatContext = {
       registry: sim.registry,
+      harmless: sim.mode === "range",
       onBallHit: (shooter, victim, damage, x, y, z) => creditHit(sim, shooter, victim, damage, x, y, z),
       onRamDamage: (rammer, victim, damage, x, y, z) => {
         sim.tally.damaged(rammer, victim, damage, sim.tickCount);
@@ -417,6 +495,10 @@ export class Sim {
     // Flags after contacts, so a cart killed this tick holds nothing. Live ticks only: the
     // countdown takes no flag, and the tick that ends the match bleeds nothing.
     if (!counting && !this.match.over) this.captures.tick(cartsOf(this), this.match, this.events, this.tickCount);
+    // Gophers pop and get bonked in live play only, after the pool has its positions for this tick.
+    if (this.gophers !== null && !counting && !this.match.over) {
+      this.gophers.step(FIXED_DT, this.gopherCarts, this.gopherBalls, this.onBonk, this.onGopherUp);
+    }
 
     // The tick that ends the match is still a whole tick -- carts move, balls fly, a hit lands and
     // a kill scores -- and only then does the world freeze. Every previous/current pair collapses
@@ -521,6 +603,7 @@ export class Sim {
     this.match.reset();
     this.tally.reset();
     this.captures.reset();
+    this.gophers?.reset();
     this.spawnRandom = mulberry32(hashChannel(this.seed, SPAWN_CHANNEL));
     this.mortarRandom = mulberry32(hashChannel(this.seed, MORTAR_CHANNEL));
     for (const barrage of this.barrages) barrage.clear();
@@ -554,3 +637,22 @@ export class Sim {
   }
 }
 
+/** The box round a polygon: where Target Range samples for burrows inside the zone. */
+function boundsOfPolygon(points: readonly { readonly x: number; readonly z: number }[]): {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+} {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const p of points) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minZ = Math.min(minZ, p.z);
+    maxZ = Math.max(maxZ, p.z);
+  }
+  return { minX, maxX, minZ, maxZ };
+}

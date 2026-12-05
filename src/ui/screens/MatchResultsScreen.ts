@@ -1,4 +1,5 @@
-import { deriveScoreboard } from "../matchScoreboard";
+import { deriveRangeScoreboard, deriveScoreboard } from "../matchScoreboard";
+import type { RangeScoreboardState } from "../matchScoreboard";
 import type { FlagRow, ScoreboardRow } from "../matchScoreboard";
 import { el, on } from "../dom";
 import type { Screen } from "../../app/ScreenManager";
@@ -51,6 +52,8 @@ export interface MatchResultsScreenOptions {
   /** Painted behind the card so the course is still visible through the scrim. */
   readonly drawBehind?: () => void;
   readonly earnings?: ResultsEarnings;
+  /** `range` shows Target Range's ranking by gophers; absent or `battle`, the team scoreboard. */
+  readonly mode?: "battle" | "range";
 }
 
 export class MatchResultsScreen implements Screen {
@@ -69,15 +72,22 @@ export class MatchResultsScreen implements Screen {
     // and MAIN MENU are buttons nobody can reach. D12.
     if (document.pointerLockElement !== null) document.exitPointerLock();
 
-    const state = deriveScoreboard(match);
-
     const buttons = el("div", { class: "arena-results__actions" });
     const playAgain = el("button", { class: "btn btn--primary", type: "button", text: "PLAY AGAIN" });
     this.teardown.push(on(playAgain, "click", actions.playAgain));
     const mainMenu = el("button", { class: "btn", type: "button", text: "MAIN MENU", attrs: { "data-pad-back": "" } });
     this.teardown.push(on(mainMenu, "click", actions.mainMenu));
     buttons.append(playAgain, mainMenu);
+    const earnings = this.options.earnings ? [buildEarnings(this.options.earnings)] : [];
 
+    if (this.options.mode === "range") {
+      const range = deriveRangeScoreboard(match);
+      this.container = buildRange(range, earnings, buttons);
+      root.append(this.container);
+      return;
+    }
+
+    const state = deriveScoreboard(match);
     const winner = match.winningTeam();
     const outcome = winner === 0 ? "win" : winner === TEAM_DRAW ? "draw" : "lose";
     this.container = el("div", { class: "screen screen--scrim arena-results sunset-results", attrs: { "data-outcome": outcome } }, [
@@ -94,7 +104,7 @@ export class MatchResultsScreen implements Screen {
           { class: "arena-results__rows" },
           [...state.rows.map(buildRow), ...state.flagRows.map(buildFlagRow)],
         ),
-        ...(this.options.earnings ? [buildEarnings(this.options.earnings)] : []),
+        ...earnings,
         buttons,
       ]),
     ]);
@@ -117,6 +127,34 @@ export class MatchResultsScreen implements Screen {
     this.container?.remove();
     this.container = null;
   }
+}
+
+/** Target Range's card: the place, the player against the top score, and everyone by gophers. */
+function buildRange(state: RangeScoreboardState, earnings: HTMLElement[], buttons: HTMLElement): HTMLElement {
+  return el("div", { class: "screen screen--scrim arena-results sunset-results", attrs: { "data-outcome": state.outcome } }, [
+    ...(state.outcome === "win" ? [buildConfetti()] : []),
+    el("div", { class: "panel arena-results__panel" }, [
+      el("h1", { class: "arena-results__title", text: state.headline }),
+      el("div", { class: "arena-results__score" }, [
+        el("span", { class: "arena-results__score-value", text: state.youText }),
+        el("span", { class: "arena-results__score-value", text: state.topText }),
+      ]),
+      el("p", { class: "arena-results__mvp", text: state.bestText }),
+      el(
+        "div",
+        { class: "arena-results__rows" },
+        state.rows.map((row) =>
+          el("div", { class: `arena-results__row${row.you ? " arena-results__row--you" : ""}` }, [
+            el("span", { class: "arena-results__row-name", text: `${row.place}  ${row.name}` }),
+            el("span", { class: "arena-results__row-stat", text: "" }),
+            el("span", { class: "arena-results__row-stat", text: `${row.points} ${row.points === 1 ? "GOPHER" : "GOPHERS"}` }),
+          ]),
+        ),
+      ),
+      ...earnings,
+      buttons,
+    ]),
+  ]);
 }
 
 /** `+SCORE`, `+COINS`, the level with its XP bar, and a line for a level-up or the driver unlock. */

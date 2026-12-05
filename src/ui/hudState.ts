@@ -34,7 +34,11 @@ export interface HudSource {
   readonly match: {
     teamStrokes(team: number): number;
     pointsFor(index: number): number;
+    /** The roster's size, for the player's place in Target Range. Absent: no place shown. */
+    readonly playerCount?: number;
   };
+  /** `range` is Target Range: the scoreboard counts gophers and the player's place. */
+  readonly mode?: "battle" | "range";
   /**
    * Capture flags A-C (`sim/flags.ts`, Stage 3.5c). Absent, or with no sites, on a ground without
    * them: the HUD then shows no flag row at all.
@@ -156,8 +160,14 @@ export function deriveHudState(source: HudSource, out: HudState): void {
   out.healthText = `${Math.max(0, Math.round(cart.health.hp))}`;
   out.ammoText = `${Math.max(0, Math.round(cart.ammo))}`;
   out.timerText = formatClock(source.matchTimeRemaining);
-  out.teamScoreText = `US ${source.match.teamStrokes(PLAYER_TEAM)} — THEM ${source.match.teamStrokes(ENEMY_TEAM)}`;
-  out.pointsText = `KILLS ${source.match.pointsFor(PLAYER)}`;
+  if (source.mode === "range") {
+    const mine = source.match.pointsFor(PLAYER);
+    out.teamScoreText = `GOPHERS ${mine}`;
+    out.pointsText = placeText(source.match, mine);
+  } else {
+    out.teamScoreText = `US ${source.match.teamStrokes(PLAYER_TEAM)} — THEM ${source.match.teamStrokes(ENEMY_TEAM)}`;
+    out.pointsText = `KILLS ${source.match.pointsFor(PLAYER)}`;
+  }
   out.zoneWarning = zoneWarningText(source);
   deriveFlags(source, out);
   out.mortarReady = !cart.dead && (cart.mortars ?? 0) > 0;
@@ -219,6 +229,25 @@ function statusText(source: HudSource): string {
   if (cart.dead) return `DESTROYED — RESPAWNING ${(Math.floor(cart.respawnTimer * 10) / 10).toFixed(1)}s`;
   if (!cart.canFire) return `RELOADING ${(Math.floor(cart.reloadRemaining * 10) / 10).toFixed(1)}s`;
   return cart.ammo > 0 ? "READY" : "NO AMMO — fire a blank to boost";
+}
+
+/**
+ * The player's place in Target Range: one more than the number of carts strictly ahead, so a tie
+ * shares the place (`1ST OF 8`). Empty without a roster size.
+ */
+function placeText(match: HudSource["match"], mine: number): string {
+  const count = match.playerCount ?? 0;
+  if (count <= 0) return "";
+  let ahead = 0;
+  for (let i = 0; i < count; i++) if (i !== PLAYER && match.pointsFor(i) > mine) ahead++;
+  return `${ordinal(ahead + 1)} OF ${count}`;
+}
+
+/** 1ST, 2ND, 3RD, 4TH ... 11TH, 12TH, 13TH, 21ST. */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? "TH" : n % 10 === 1 ? "ST" : n % 10 === 2 ? "ND" : n % 10 === 3 ? "RD" : "TH";
+  return `${n}${suffix}`;
 }
 
 function clamp01(v: number): number {

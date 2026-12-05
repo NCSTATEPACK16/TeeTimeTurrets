@@ -143,3 +143,17 @@ describe("the club selector", () => {
     expect(out.reload01).toBe(1);
   });
 });
+
+describe("Target Range's scoreboard", () => {
+  it("counts the player's gophers and their place, sharing a tie", () => {
+    const points = [5, 7, 5, 2];
+    const state = derive(
+      source({
+        mode: "range",
+        match: { teamStrokes: () => 0, pointsFor: (i: number) => points[i] ?? 0, playerCount: 4 },
+      }),
+    );
+    expect(state.teamScoreText).toBe("GOPHERS 5");
+    expect(state.pointsText).toBe("2ND OF 4");
+  });
+});

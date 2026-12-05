@@ -203,3 +203,9 @@
     zoom: 0.82;
   }
 }
+
+/* Target Range: the player's row stands out in the ranking. */
+.sunset-results .arena-results__row--you {
+  background: var(--rs-sun);
+  border-color: var(--rs-ink);
+}

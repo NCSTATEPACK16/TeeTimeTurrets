@@ -149,7 +149,8 @@ export class MiniMap {
         const layer = m.kind === "pickup" ? 0 : m.kind === "ally" || m.kind === "enemy" ? 1 : m.kind === "self" ? -1 : 2;
         if (layer !== pass) continue;
         const p = radarPoint(m.x - x, m.z - z, heading, pxPerM, radius, this.point);
-        if (p.pinned && m.kind === "pickup") continue;
+        // Far pickups and plain gophers are left off the rim; a golden one is worth the chase.
+        if (p.pinned && (m.kind === "pickup" || m.kind === "gopher")) continue;
         this.drawMarker(m, p);
       }
     }

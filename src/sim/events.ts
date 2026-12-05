@@ -61,7 +61,11 @@ export type SimEventKind =
   | "flagNeutral"
   | "flagBleed"
   | "mortarEarned"
-  | "mortarCalled";
+  | "mortarCalled"
+  /** Target Range: `actor` bonked the gopher at burrow `target` for `amount` points. */
+  | "gopher"
+  /** Target Range: the gopher at burrow `target` popped up. */
+  | "gopherUp";
 
 /** A rig index that is no rig: the killer of a drowned cart, the target of an event without one. */
 export const NO_RIG = NO_KILLER;

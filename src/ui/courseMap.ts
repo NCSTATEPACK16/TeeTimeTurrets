@@ -57,7 +57,7 @@ export interface MapHole {
 export interface MapMarker {
   readonly x: number;
   readonly z: number;
-  readonly kind: "self" | "ally" | "enemy" | "pickup" | "flag" | "mortar";
+  readonly kind: "self" | "ally" | "enemy" | "pickup" | "flag" | "mortar" | "gopher" | "goldGopher";
   /** Radians, for the heading wedge on `self`. Ignored for every other kind. */
   readonly heading: number;
   /** A `flag`'s letter and who holds it, as the player sees it. Ignored for every other kind. */
@@ -83,6 +83,8 @@ export const MARKER_FILL: Readonly<Record<MapMarker["kind"], string>> = {
   pickup: "#ffd34d",
   flag: "#f2f2ee",
   mortar: "#ff3b2a",
+  gopher: "#b8763c",
+  goldGopher: "#f6c343",
 };
 
 /** A flag's disc by who holds it; the same blue and orange as the ally and enemy dots. */
