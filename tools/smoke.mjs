@@ -66,6 +66,9 @@ async function waitForServer(url, timeoutMs) {
   throw new Error(`preview server did not start at ${url}`);
 }
 
+/** A page number for a detail string: page.evaluate turns NaN into null, and null.toFixed throws. */
+const fixed = (v, digits = 2) => (typeof v === "number" ? v.toFixed(digits) : String(v));
+
 const failures = [];
 function check(name, ok, detail = "") {
   const status = ok ? "PASS" : "FAIL";
@@ -181,6 +184,46 @@ async function hold(page, key, ms) {
   await page.keyboard.up(key);
 }
 
+/**
+ * Hold a key until `reached(arg)` is true in the page, then let it go; false if it never got there.
+ * For a hold whose purpose is an amount of sim motion: `GameLoop` steps at most 0.25 s of sim a
+ * frame, so a wall-clock hold buys fewer ticks the slower the renderer (a third as many at
+ * SwiftShader's 0.8 s a frame).
+ */
+async function holdUntil(key, reached, arg, timeoutMs = 20000) {
+  await page.keyboard.down(key);
+  const ok = await page
+    .waitForFunction(reached, { timeout: timeoutMs, polling: 16 }, arg)
+    .then(() => true)
+    .catch(() => false);
+  await page.keyboard.up(key);
+  return ok;
+}
+
+/**
+ * Resolves once `frames` more animation frames have run and `minMs` of wall time has passed. For
+ * render-side easing, which moves once a drawn frame and by at most 0.1 s of easing a frame
+ * (`MatchScreen`'s MAX_FRAME_SECONDS), so a wall-clock wait on a slow renderer spans a frame or two.
+ * On a slow renderer every frame draws; on a fast one `minMs` is the longer wait.
+ */
+function waitForFrames(frames, minMs) {
+  return page.evaluate(
+    (frames, minMs) =>
+      new Promise((resolve) => {
+        const start = performance.now();
+        let drawn = 0;
+        const next = () => {
+          drawn++;
+          if (drawn >= frames && performance.now() - start >= minMs) resolve();
+          else requestAnimationFrame(next);
+        };
+        requestAnimationFrame(next);
+      }),
+    frames,
+    minMs,
+  );
+}
+
 // --no-sandbox/--disable-setuid-sandbox/--disable-dev-shm-usage: see tools/sceneGate.mjs's launch
 // call for why these are needed on CI/build containers and why dropping the OS sandbox is fine
 // here (the only page ever loaded is this repo's own built output on localhost).
@@ -197,11 +240,19 @@ page.on("console", (m) => {
 });
 page.on("pageerror", (e) => consoleErrors.push(String(e)));
 
-console.log(`=== BOOT (${URL}) ===`);
+// A new profile has 0 coins since Stage 8 (app/profile.ts), and the clubhouse renders an option the
+// player cannot afford as a disabled button, which a click does nothing to. The CLUBHOUSE checks buy
+// a paint and a tyre (900 + 1100 coins today), so the page boots with `?coins=N`, the play-tester's
+// grant `main.ts` reads once on load.
+const COIN_GRANT = 5000;
+const bootUrl = new globalThis.URL(URL);
+bootUrl.searchParams.set("coins", String(COIN_GRANT));
+
+console.log(`=== BOOT (${bootUrl.href}) ===`);
 // "load", not "networkidle0": on a software-rendered GPU (SwiftShader, as in a cloud container)
 // the title backdrop keeps the main thread busy enough that Chrome never reports the network idle,
 // though nothing is in flight. The `__teetimeturrets` wait below is the real readiness check.
-await page.goto(URL, { waitUntil: "load" });
+await page.goto(bootUrl.href, { waitUntil: "load" });
 await page.waitForFunction(() => window.__teetimeturrets !== undefined, { timeout: 20000 });
 await new Promise((r) => setTimeout(r, 600));
 
@@ -462,16 +513,25 @@ const steered = await read();
 check("steering turns the chassis", Math.abs(steered.heading - driven.heading) > 0.1, `${(steered.heading - driven.heading).toFixed(2)} rad`);
 
 console.log("=== TURRET (E) ===");
-await hold(page, "KeyE", 500);
+// Held until the turret is TURRET_SWING rad off the chassis, not for a fixed time, because the
+// camera check below needs the two far apart to tell which one the camera follows. A 500 ms hold
+// gave 0.8 rad on a real GPU and 0.4 rad on SwiftShader. On SwiftShader the key-up lands a few
+// frames after the poll sees the threshold, and the turret stops near 2 rad: anything short of a
+// full turn keeps the two apart. Bounded by holdUntil's timeout, so a turret that does not turn
+// still fails here.
+const TURRET_SWING = 0.8;
+await holdUntil("KeyE", (target) => Math.abs(window.__teetimeturrets.sim.cart.turretOffset) >= target, TURRET_SWING);
 const aimed = await read();
 check("aiming swings the turret off the chassis", Math.abs(aimed.turretOffset) > 0.1, `offset ${aimed.turretOffset.toFixed(2)} rad`);
 check("aiming does not steer the cart", Math.abs(aimed.heading - steered.heading) < 0.05, `${(aimed.heading - steered.heading).toFixed(3)} rad`);
 
 console.log("=== TURRET CAMERA ===");
 // The chase camera sits behind the turret, not the chassis (render/chaseCamera.ts). Its unit test
-// covers the pose math; this is the rendered camera, read after it has had time to ease in. The
-// turret is ~0.8 rad off the chassis here, so the two answers are far apart.
-await new Promise((r) => setTimeout(r, 1500));
+// covers the pose math; this is the rendered camera, read after it has had time to ease in: at
+// least 1.5 s, and at least 6 frames, which leave 1% of the eye's lag on a renderer slow enough
+// that every frame eases the 0.1 s maximum. The turret is TURRET_SWING or more off the chassis
+// here, so the two answers are far apart.
+await waitForFrames(6, 1500);
 const framed = await read();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // Since Stage 4 (#51) the eye sits CHASE_SIDE (0.7 m) to the turret's right at CHASE_DISTANCE
@@ -484,19 +544,29 @@ const offChassis = Math.abs(wrap(lookYaw - framed.heading));
 check(
   "the camera looks along the turret, not the chassis",
   offTurret < 0.15 && offChassis > 0.4,
-  `${offTurret.toFixed(2)} rad off the turret, ${offChassis.toFixed(2)} rad off the chassis`,
+  `turret ${fixed(framed.turretOffset)} rad off the chassis; camera ${fixed(offTurret)} rad off the turret, ${fixed(offChassis)} rad off the chassis`,
 );
 
-console.log("=== CLUB SELECT (3, then 1) ===");
-// Select away and back, so the putter check cannot pass on a cart that simply spawned with it.
-await page.keyboard.press("Digit3");
-await new Promise((r) => setTimeout(r, 150));
-const driver = await read();
-check("3 selects the driver", driver.club === "driver" && driver.hudClub === "DRIVER", `${driver.club} / ${driver.hudClub}`);
+console.log("=== CLUB SELECT (2, then 1) ===");
+// A new profile is level 1, and the driver unlocks at level 2 (Stage 8: `kitFor` in
+// sim/upgrades.ts, `Cart.applyKit`), so 3 does nothing here and the clubs to select are the putter
+// the cart spawns with and the iron. Select away and back, so the putter check cannot pass on a
+// cart that simply spawned with it; each check asserts the club it moved from. Read after the sim
+// has stepped, not after a wall-clock pause. index.html ships `#hud-club` reading DRIVER, so only
+// drawHud can write IRON or PUTTER there.
+const beforeSelect = await read();
+await page.keyboard.press("Digit2");
+await waitForSimSeconds(0.05);
+const iron = await read();
+check(
+  "2 selects the iron, and the HUD follows",
+  beforeSelect.club !== "iron" && iron.club === "iron" && iron.hudClub === "IRON",
+  `${beforeSelect.club} -> ${iron.club} / ${iron.hudClub}`,
+);
 await page.keyboard.press("Digit1");
-await new Promise((r) => setTimeout(r, 150));
+await waitForSimSeconds(0.05);
 const putter = await read();
-check("1 selects the putter", putter.club === "putter", putter.club);
+check("1 selects the putter", iron.club !== "putter" && putter.club === "putter", `${iron.club} -> ${putter.club}`);
 check("HUD shows the equipped club", putter.hudClub === "PUTTER", putter.hudClub);
 
 console.log("=== FIRE (F) ===");
@@ -622,9 +692,8 @@ const resumed = await page.evaluate(async () => {
 check("RESUME closes the menu and the clock runs again", resumed.overlay === false && resumed.ticking === true);
 check("RESUME takes the pointer back", resumed.locked === true, `${resumed.locked}`);
 
-// Swing the turret off-axis and pick the driver for the screenshot: dead astern the barrel is
-// foreshortened to nothing, and the club-as-barrel is the whole point of the silhouette.
-await page.keyboard.press("Digit3");
+// Swing the turret off-axis for the screenshot: dead astern the barrel is foreshortened to nothing.
+// The cart keeps the iron from MOUSE FIRE; a new profile cannot select the driver (CLUB SELECT).
 await hold(page, "KeyE", 620);
 await new Promise((r) => setTimeout(r, 250));
 mkdirSync(dirname(SHOT), { recursive: true });
@@ -878,23 +947,42 @@ check("CONFIRM is inert until something changes", club.confirmDisabled === true)
 const painted = await page.evaluate(() => {
   const rows = [...document.querySelectorAll(".clubhouse__category")];
   const before = window.__teetimeturrets.screens.activeName;
-  rows[1].querySelectorAll(".swatch")[1].click(); // a different chassis paint
+  const swatch = rows[1].querySelectorAll(".swatch")[1]; // a different chassis paint, not yet owned
+  // Read before the click: a click on a disabled swatch does nothing, so a red here says why.
+  const swatchDisabled = swatch.disabled;
+  swatch.click();
   const confirm = document.querySelector(".clubhouse__actions .btn--primary");
-  return { before, confirmEnabled: !confirm.disabled, label: confirm.textContent };
+  return {
+    before,
+    swatchDisabled,
+    coins: window.__teetimeturrets.coins,
+    confirmEnabled: !confirm.disabled,
+    label: confirm.textContent,
+  };
 });
-check("selecting a swatch arms CONFIRM with a price", painted.confirmEnabled === true, painted.label);
+// CONFIRM is built reading "CONFIRM"; a price on it can only be `refresh` writing the pending cost.
+check(
+  "selecting a swatch arms CONFIRM with a price",
+  painted.confirmEnabled === true && /^CONFIRM — [1-9]\d*$/.test(painted.label),
+  `"${painted.label}", swatch ${painted.swatchDisabled ? "disabled" : "enabled"} at ${painted.coins} coins`,
+);
 check("a swatch click does not leave the clubhouse", painted.before === "clubhouse");
 
 // The Phase 3.5 gate, end to end through the real UI: "a purchased tire type measurably changes
 // cart handling, proving the cosmetic/stat split is real and not decorative". Paint is appearance
 // and must NOT reach the sim; the tire must.
 const tireBefore = await page.evaluate(() => window.__teetimeturrets.sim?.cart.tire ?? null);
-await page.evaluate(() => {
+const bought = await page.evaluate(() => {
   const rows = [...document.querySelectorAll(".clubhouse__category")];
   const tires = rows[2].querySelectorAll(".swatch");
   tires[tires.length - 1].click(); // TURF
-  document.querySelector(".clubhouse__actions .btn--primary").click();
+  const confirm = document.querySelector(".clubhouse__actions .btn--primary");
+  const label = confirm.textContent;
+  const coinsBefore = window.__teetimeturrets.coins;
+  confirm.click();
+  const coinsAfter = window.__teetimeturrets.coins;
   document.querySelector(".clubhouse__actions .btn").click(); // BACK -> title
+  return { label, coinsBefore, coinsAfter };
 });
 await page.waitForFunction(() => window.__teetimeturrets.screen === "title", { timeout: 10000 });
 await playArena();
@@ -906,7 +994,7 @@ const tireAfter = await page.evaluate(() => ({ tire: window.__teetimeturrets.sim
 check(
   "a tire bought in the clubhouse is the tire the sim runs",
   tireAfter.tire === "turf" && tireAfter.tire !== tireBefore,
-  `${tireBefore} -> ${tireAfter.tire}`,
+  `${tireBefore} -> ${tireAfter.tire}; "${bought.label}" took ${bought.coinsBefore} -> ${bought.coinsAfter} coins`,
 );
 
 check("no console errors during the session", consoleErrors.length === 0, consoleErrors.slice(0, 3).join(" | "));
