@@ -23,10 +23,13 @@ import type { ClubType } from "../physics/Ballistics";
 import { NO_KILLER } from "./matchConfig";
 
 /**
- * - `shot`: a ball left a muzzle. `actor` fired it; `club` is what it was fired with.
+ * - `shot`: a ball left a muzzle. `actor` fired it; `club` is what it was fired with; `amount` is 1
+ *   for a flushed shot (the gauge let go inside its window, `FLUSH_BONUS_DAMAGE`) and 0 otherwise.
  * - `dry`: a trigger pull that put nothing in the air, either an empty magazine or a full pool.
  *   `actor` pulled it.
- * - `hit`: a fired ball hurt a cart. `actor` fired it, `target` was hit, `amount` is the damage.
+ * - `hit`: a fired ball hurt a cart. `actor` fired it, `target` was hit, `amount` is the damage;
+ *   `club` is the club it was fired with, null for a Mulligan Mortar round, and `splash` is true
+ *   when the cart was caught by where it came down (a divot, a mortar) rather than struck.
  * - `ram`: a collision hurt a cart. `actor` is the other cart, `target` was hurt, `amount` is the
  *   damage.
  * - `kill`: a cart reached 0 HP. This **is** the stroke charged to `target`'s team. `actor` is the
@@ -77,8 +80,10 @@ export interface SimEvent {
   actor: number;
   target: number;
   amount: number;
-  /** The club a `shot` was fired with; null for every other kind. */
+  /** The club a `shot` or `hit` was fired with; null for a mortar round and every other kind. */
   club: ClubType | null;
+  /** A `hit` from a splash -- a divot or a mortar's landing -- rather than the ball itself. */
+  splash: boolean;
   /** Where it happened, in world metres. */
   x: number;
   y: number;
@@ -100,6 +105,7 @@ export class SimEventLog {
       target: NO_RIG,
       amount: 0,
       club: null as ClubType | null,
+      splash: false,
       x: 0,
       y: 0,
       z: 0,
@@ -126,6 +132,7 @@ export class SimEventLog {
     y: number,
     z: number,
     club: ClubType | null = null,
+    splash = false,
   ): void {
     const e = this.slots[this.written % this.capacity]!;
     e.kind = kind;
@@ -134,6 +141,7 @@ export class SimEventLog {
     e.target = target;
     e.amount = amount;
     e.club = club;
+    e.splash = splash;
     e.x = x;
     e.y = y;
     e.z = z;

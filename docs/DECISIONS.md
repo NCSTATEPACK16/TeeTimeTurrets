@@ -910,3 +910,33 @@ pop-up gophers, and a fourth ride card. The calls made in building it:
 - **`battle` stays an exact identity.** The range builds its gopher field only in `range`, on its own
   channel (`GOPHER_CHANNEL` 7), so the golden is untouched.
 
+
+## The Range Cannon, and markers that count health (user, 15 Dec 2026)
+
+The user chose the Range Cannon from the two shooting rigs (`docs/superpowers/specs/2026-12-14-shooting-rigs-design.md`
+§12 has the build), asked for the points a hit shows to be the health it knocks off, and asked for
+cannon and cart refinement, with clubhouse specs and attachments, to be noted for later
+(`BACKLOG.md` #16i). The calls made in building it:
+
+- **A hit marker shows health, not score:** `PUTT! -1`, `DART! -2`, `BOMB! -3`, `DIVOT! -1`,
+  `MORTAR! -N`, `RAM! -N`, and `FLUSH! +1` at the muzzle for the bonus. A cart's bar is what a hit
+  changes, so it is what the marker counts. A minus, because a plus beside the scoreboard reads as
+  points. An ASCII hyphen, because the display face may not draw U+2212. A kill keeps
+  `ENEMY DOWN +100`: that one is what the scoreboard gains.
+- **Aim is a landing distance; power is picked from it.** The cannon looks up the speed that lands
+  the shot at the ring (`sim/cannon.ts`), so the held charge no longer sets the distance. Holding
+  fills a gauge for a FLUSH. The range table's flat-ground simplification is deliberate: the aim
+  arc reads the real ground and is what the ring is drawn from.
+- **Distance keys are R (farther) and V (closer).** The spec's R/F could not stand: F already
+  fires. Mouse Y under pointer lock, the wheel and the right stick's Y set distance too.
+- **Flight predictions fly Rapier's substeps.** Rapier 0.20 integrates each world step in
+  `numSolverIterations` (4) substeps of gravity and motion, with drag once per step. Measured
+  against the installed build: one step per tick, as the aim arc used to fly, falls faster than
+  the real ball and lands 0.5% short (0.52 m at 100 m). `SOLVER_SUBSTEPS` is set on the world from
+  one constant, and `flightTick` is the one integration the table, the arc and the mortar use.
+- **The cannon is its own graph on the cart's ring**, the way the rider is, so cannon attachments
+  can come later without a cart re-export. The cart lost its club turret (`art/cart_v4_kit.py`).
+- **Bots stream the putter from 25 m, not 35.** The old putter was a flat pistol good for 40 m.
+  The worm burner rolls below `ROLL_LIVE_MPS` 27–38 m out depending on the ground, and off the tee
+  it is down to 4 m/s by 30 m, so a bot firing from farther wasted its ammo.
+- **The golden fingerprint was re-recorded** for all of the above: the match is meant to change.

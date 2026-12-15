@@ -14,7 +14,7 @@ export type ActiveInput = "keyboard" | "pad";
  * chosen. Each tick both are sampled and folded into one intent:
  * - axes: whichever is further from 0, so a pad left at rest never cancels a key;
  * - buttons: either;
- * - aim: the sum, since a mouse and a stick are both deltas;
+ * - aim, turn and distance both: the sum, since a mouse and a stick are both deltas;
  * - a club choice: the keyboard's if both made one this tick.
  *
  * `active` is whichever source last did anything, starting at the keyboard. It is what
@@ -67,6 +67,7 @@ export class MatchInput implements InputSource {
     out.cancelCharge = k.cancelCharge || p.cancelCharge;
     out.callMortar = k.callMortar || p.callMortar;
     out.aimDelta = k.aimDelta + p.aimDelta * this.assistScale;
+    out.aimRangeDelta = k.aimRangeDelta + p.aimRangeDelta;
     out.selectClub = k.selectClub ?? p.selectClub;
     return out;
   }

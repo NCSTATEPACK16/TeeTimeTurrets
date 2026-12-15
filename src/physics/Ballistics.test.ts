@@ -3,7 +3,6 @@ import {
   CLUB_STATS,
   ClubType,
   applyAimSpread,
-  chargeFraction,
   computeDragForce,
   computeLaunchVelocity,
 } from "./Ballistics";
@@ -16,24 +15,6 @@ import {
  */
 
 const EPSILON = 1e-9;
-
-describe("chargeFraction", () => {
-  it("reaches exactly 1 at the club's charge time", () => {
-    expect(chargeFraction(CLUB_STATS[ClubType.Driver].chargeSeconds, ClubType.Driver)).toBe(1);
-  });
-
-  it("clamps rather than overshooting when the button is held past full charge", () => {
-    expect(chargeFraction(99, ClubType.Putter)).toBe(1);
-  });
-
-  it("clamps a negative hold to zero", () => {
-    expect(chargeFraction(-1, ClubType.Iron)).toBe(0);
-  });
-
-  it("scales per club, so the same hold charges a putter more than a driver", () => {
-    expect(chargeFraction(0.5, ClubType.Putter)).toBeGreaterThan(chargeFraction(0.5, ClubType.Driver));
-  });
-});
 
 describe("computeLaunchVelocity", () => {
   it("aims down world +X at yaw 0", () => {

@@ -46,12 +46,9 @@ function run(sim: Sim, script: ScriptedStep[]): void {
   }
 }
 
-/** Selects the putter and holds the trigger to full charge, without releasing. */
-function chargePutter(sim: Sim): void {
-  run(sim, [
-    { ticks: 2, intent: { selectClub: ClubType.Putter } },
-    { ticks: seconds(1), intent: { fire: true } },
-  ]);
+/** Selects the putter, which fires the tick the trigger goes down. */
+function selectPutter(sim: Sim): void {
+  run(sim, [{ ticks: 2, intent: { selectClub: ClubType.Putter } }]);
 }
 
 describe("hull hitbox", () => {
@@ -60,13 +57,17 @@ describe("hull hitbox", () => {
     for (let i = 0; i < seconds(1); i++) sim.step(neutralIntent());
 
     const bot = sim.bots[0]!;
-    chargePutter(sim);
-    // Placed at the release, so the bot has no time to drive out of the line of fire first.
+    selectPutter(sim);
+    // Placed the tick before the putt, so the bot has no time to drive out of the line of fire.
     standAhead(sim, bot, 4);
     const before = bot.health.hp;
     const ammo = sim.cart.ammo;
 
-    run(sim, [{ ticks: seconds(0.5), intent: {} }]);
+    // A tap: one putt.
+    run(sim, [
+      { ticks: 1, intent: { fire: true } },
+      { ticks: seconds(0.5), intent: {} },
+    ]);
 
     expect(sim.cart.ammo, "the player's shot never left the muzzle").toBe(ammo - 1);
     expect(bot.health.hp).toBeLessThan(before);

@@ -1,3 +1,5 @@
+import { CLUB_STATS, ROLL_LIVE_MPS } from "../physics/Ballistics";
+import type { ClubType } from "../physics/Ballistics";
 import { applyDamage } from "./health";
 import { teamOf } from "./matchConfig";
 import type { Cart } from "./entities/Cart";
@@ -40,6 +42,11 @@ const RAMMER_MARGIN_MPS = 1;
 export const SHUNT_MIN_SPEED = 3;
 /** Fraction of the closing speed each cart carries away from a shunt as `shuntVelocity`. */
 export const SHUNT_VELOCITY_TRANSFER = 0.5;
+/**
+ * m/s of shove, along the ball's line, that a knockback club (the driver's stinger) gives the cart
+ * it hurts, on top of taking its speed down to the club's `knockback` share. Decays like a shunt.
+ */
+export const KNOCKBACK_SHOVE_MPS = 3;
 
 /** What a collider handle turns out to belong to: a fired ball, or a cart. */
 export type Actor = { kind: "ball"; ball: PooledBall } | { kind: "cart"; cart: Cart; index: number };
@@ -88,8 +95,18 @@ export interface CombatContext {
    * `docs/TEST-AND-SPEC-PITFALLS.md` §4: `Stats` is the **player's**, and crediting it from a
    * module that could not tell whose ball it was meant a bot's hit inflated the player's
    * accuracy. `world.ts` now decides, and it decides by asking whether `shooter` is rig 0.
+   *
+   * `club` is what the ball was fired with, null for a mortar round: the hit marker's word.
    */
-  onBallHit: (shooter: number, victim: number, damage: number, x: number, y: number, z: number) => void;
+  onBallHit: (
+    shooter: number,
+    victim: number,
+    damage: number,
+    x: number,
+    y: number,
+    z: number,
+    club: ClubType | null,
+  ) => void;
   /**
    * A ram hurt a cart. `rammer` is the other cart, `victim` the one that took `damage`, and
    * `x`/`y`/`z` is where the victim was. Reported for feedback only; the damage is already applied.
@@ -165,6 +182,9 @@ function ballHitsCart(ball: PooledBall, victim: { cart: Cart; index: number }, c
   // A shot hurts while it is in the air, once. A landed ball is ammo lying on the grass, and a
   // spent one already hit something -- the hull and the capsule are two contacts, not two hits.
   if (ball.state !== "flying" || ball.spent) return;
+  // Once it has come down, only a rolling club's ball is still a shot, and only while it has pace
+  // (`LandingRule`). A pitch that bit or a stinger running out is done.
+  if (ball.touchedDown && !rollingLive(ball)) return;
   if (ctx.harmless === true) return;
   const cart = victim.cart;
   // A cart awaiting respawn is out of the world: it takes no damage, no stroke, and generates
@@ -187,8 +207,33 @@ function ballHitsCart(ball: PooledBall, victim: { cart: Cart; index: number }, c
     ctx.onShieldHit?.(ball.firedBy, victim.index, true, at.x, at.y, at.z);
     return;
   }
-  ctx.onBallHit(ball.firedBy, victim.index, ball.damage, at.x, at.y, at.z);
-  if (applyDamage(cart.health, ball.damage)) ctx.onCartKilled(cart, victim.index, ball.firedBy);
+  ctx.onBallHit(ball.firedBy, victim.index, ball.damage, at.x, at.y, at.z, ball.club);
+  if (applyDamage(cart.health, ball.damage)) {
+    ctx.onCartKilled(cart, victim.index, ball.firedBy);
+    return;
+  }
+  if (ball.club !== null) knockBack(cart, ball, CLUB_STATS[ball.club].knockback);
+}
+
+/** Whether a ball that has touched down is still a shot: its club rolls, and it has pace. */
+function rollingLive(ball: PooledBall): boolean {
+  if (ball.club === null || CLUB_STATS[ball.club].landing !== "roll") return false;
+  const v = ball.velocity;
+  return Math.hypot(v[0]!, v[1]!, v[2]!) > ROLL_LIVE_MPS;
+}
+
+/**
+ * A stinger knocks the cart it hurts off its line: its speed down to `keep` of what it was, and a
+ * shove along the ball's flight. `keep` of 1 is no knockback.
+ */
+function knockBack(cart: Cart, ball: PooledBall, keep: number): void {
+  if (keep >= 1) return;
+  cart.speed *= keep;
+  const v = ball.velocity;
+  const along = Math.hypot(v[0]!, v[2]!);
+  if (along < 1e-6) return;
+  cart.shuntVelocity.x += (v[0]! / along) * KNOCKBACK_SHOVE_MPS;
+  cart.shuntVelocity.z += (v[2]! / along) * KNOCKBACK_SHOVE_MPS;
 }
 
 /**

@@ -1,8 +1,9 @@
 """Shooting rigs: the two candidate turrets for the shooting redesign, as primitive graphs.
 
-Spec: docs/superpowers/specs/2026-12-14-shooting-rigs-design.md. Both rigs replace the turret
-subtree that today hangs off `turret_pivot` (the club-as-barrel). Neither is wired into the game:
-the user picks one, then it becomes part of the cart graph.
+Spec: docs/superpowers/specs/2026-12-14-shooting-rigs-design.md. Both rigs were built to replace
+the club-as-barrel turret that hung off `turret_pivot`. The user picked the **Range Cannon** on
+2026-12-15: `export_game` writes it to `src/entities/graphs/cannon.json`, and `cart_v4_kit.py` took
+the old turret off the cart. The Swing-O-Matic stays here, exported to `art/exports/`, unused.
 
 - **Swing-O-Matic** (`sw_*`): a one-armed swing robot, after the mechanical swing testers golf labs
   use, standing beside an auto-tee. It hits a teed ball off the roof with a real swing: the club
@@ -17,6 +18,7 @@ Run headless (bpy 5.2 as a module, or `blender -b`), from an empty file:
     exec(open(REPO + '/art/shooting_rigs_kit.py').read(), globals())
     build_all()
     export_all(REPO + '/art/exports')
+    export_game(REPO)
     bpy.ops.wm.save_as_mainfile(filepath=REPO + '/art/shooting-rigs.blend')
 
 Every position and rotation below is in **Three space** (Y up, +Z forward along the aim, +X the
@@ -328,6 +330,12 @@ def export_all(out_dir):
     os.makedirs(out_dir, exist_ok=True)
     export('sw_ring', os.path.join(out_dir, 'turret_swing.json'), graph_name='turret_swing')
     export('cn_ring', os.path.join(out_dir, 'turret_cannon.json'), graph_name='turret_cannon')
+
+
+def export_game(repo):
+    """The chosen rig, the Range Cannon, as the game loads it: `src/entities/graphs/cannon.json`,
+    hung under the cart's `turret_pivot` by `GolfClub.ts` (see `cart_v4_kit.py`)."""
+    export('cn_ring', repo + '/src/entities/graphs/cannon.json', graph_name='cannon')
 
 
 def show_club(rig, club):

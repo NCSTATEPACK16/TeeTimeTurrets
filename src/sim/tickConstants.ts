@@ -11,6 +11,16 @@ import type { Vec3 } from "./course";
 /** Seconds per fixed tick. The sim advances by exactly this and nothing else. */
 export const FIXED_DT = 1 / 60;
 
+/**
+ * Substeps Rapier takes inside each world step: `physicsWorld.ts` sets the world's
+ * `numSolverIterations` from this, and 4 is also Rapier 0.20's default. Every substep adds gravity
+ * and moves the body; air drag comes off once, at the end of the step. Anything that predicts a
+ * ball's flight in plain arithmetic has to do the same (`cannon.ts`'s `flightTick`). With one step
+ * per tick the predicted ball falls faster than the real one and lands 0.5% short (measured against
+ * the installed build, December 2026).
+ */
+export const SOLVER_SUBSTEPS = 4;
+
 /** Floats per transform in the render snapshot buffers: x, y, z, qx, qy, qz, qw. */
 export const TRANSFORM_STRIDE = 7;
 

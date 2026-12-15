@@ -18,8 +18,9 @@ import type { BannerDom } from "../banner";
 import { BannerFeed, createBannerView } from "../bannerFeed";
 import type { BannerSource } from "../bannerFeed";
 import { HitMarkers } from "../hitMarkers";
+import type { MarkerKind } from "../hitMarkers";
 import { KillFeed, drawKillFeed } from "../killFeed";
-import { DamageIndicators, damageScreenAngle, lowHpIntensity, markerLabel } from "../hitFeedback";
+import { DamageIndicators, FLUSH_LABEL, damageScreenAngle, hitLabel, killLabel, lowHpIntensity } from "../hitFeedback";
 import { gameAudio } from "../../audio/audioEngine";
 import { cueFor, heartbeatInterval } from "../../audio/audioDirector";
 import { PauseState } from "../pauseState";
@@ -313,6 +314,8 @@ export class MatchScreen implements Screen {
       aimArcCount: 0,
       playerDead: sim.cart.dead,
       botDead: sim.bots.map((b) => b.dead),
+      botReload01: sim.bots.map(() => 1),
+      botLoaded: sim.bots.map(() => false),
       speed01: 0,
       pickupCharged: sim.pickups.map(() => true),
       // The sim's own array, read in place: a frame never copies it, and the render only reads it.
@@ -361,14 +364,20 @@ export class MatchScreen implements Screen {
       interpolateCart(sim.previousBotCarts[i]!, sim.currentBotCarts[i]!, alpha, view.botCarts[i]!);
     }
     view.charge01 = sim.cart.charge;
+    view.flushReady = sim.cart.flushReady;
     view.club = sim.cart.equippedClub;
-    // Derived rather than stored, so the swing cannot drift from the reload it is animating. A club
-    // swap deliberately does not clear the reload, so read the club here too rather than caching it.
+    // Derived rather than stored, so the cannon's kick cannot drift from the reload it is animating.
+    // A club swap deliberately does not clear the reload, so read the club here too, not a cache.
     view.reload01 = reloadFraction(sim.cart.reloadRemaining, sim.cart.equippedClub);
     view.turretLoaded = sim.cart.ammo > 0;
     view.playerDead = sim.cart.dead;
     view.speed01 = sim.cart.speed / CART_TUNING.topSpeed;
-    for (let i = 0; i < view.botDead.length; i++) view.botDead[i] = sim.bots[i]!.dead;
+    for (let i = 0; i < view.botDead.length; i++) {
+      const bot = sim.bots[i]!;
+      view.botDead[i] = bot.dead;
+      view.botReload01![i] = reloadFraction(bot.reloadRemaining, bot.equippedClub);
+      view.botLoaded![i] = bot.ammo > 0;
+    }
     const charged = view.pickupCharged!;
     for (let i = 0; i < charged.length; i++) charged[i] = sim.pickupCharged(i);
     const shields = view.shields!;
@@ -379,11 +388,9 @@ export class MatchScreen implements Screen {
     // Capped, so a frame after the tab was hidden does not snap the camera across the course.
     view.frameSeconds = Math.min((now - this.lastDrawMs) / 1000, MAX_FRAME_SECONDS);
     this.lastDrawMs = now;
-    // The arc for the shot being charged, or a full-power one while the trigger is up, so the
-    // player can aim before committing. Nothing while dead: there is no turret to aim.
-    view.aimArcCount = sim.cart.dead
-      ? 0
-      : sim.previewTrajectory(sim.cart.charge > 0 ? sim.cart.charge : 1, sim.cart.turretYaw, view.aimArc);
+    // The arc of the shot the cannon would fire now, out to the landing ring the player has set, so
+    // the player aims where the ball comes down. Nothing while dead: there is no turret to aim.
+    view.aimArcCount = sim.cart.dead ? 0 : sim.previewTrajectory(sim.cart.aimPower, sim.cart.turretYaw, view.aimArc);
     interpolateTransforms(
       sim.previousPoolTransforms,
       sim.currentPoolTransforms,
@@ -536,11 +543,13 @@ export class MatchScreen implements Screen {
       if (e.target === 0 && (e.kind === "hit" || e.kind === "ram")) this.hitstop(HITSTOP_HURT_TICKS, FLASH_HURT);
       this.playEffect(e.kind, e.x, e.y, e.z);
       this.addTrauma(sim, e.kind, e.actor, e.target, e.club, e.x, e.z);
-      // Markers are the player's feedback: the player's own hits, rams and kills, nobody else's.
+      // Markers are the player's feedback: the player's own hits, rams, kills and flushed shots,
+      // nobody else's. A hit's number is the health it knocked off.
       if (e.actor === 0) {
         if (e.kind === "gopher") this.spawnHitMarker(e.amount > 1 ? "kill" : "hit", gopherLabel(e.amount), e.x, e.y, e.z);
-        if (e.kind === "hit" || e.kind === "ram") this.spawnHitMarker("hit", markerLabel("hit", e.amount), e.x, e.y, e.z);
-        else if (e.kind === "kill") this.spawnHitMarker("kill", markerLabel("kill", 0), e.x, e.y, e.z);
+        if (e.kind === "hit" || e.kind === "ram") this.spawnHitMarker("hit", hitLabel(e.kind, e.amount, e.club, e.splash), e.x, e.y, e.z);
+        else if (e.kind === "kill") this.spawnHitMarker("kill", killLabel(), e.x, e.y, e.z);
+        else if (e.kind === "shot" && e.amount > 0) this.spawnHitMarker("flush", FLUSH_LABEL, e.x, e.y, e.z);
       }
       // The player was hurt: flash the side it came from, pointing at the cart that did it.
       if (e.target === 0 && (e.kind === "hit" || e.kind === "ram") && e.actor > 0) {
@@ -770,9 +779,9 @@ export class MatchScreen implements Screen {
           this.input?.active === "pad"
             ? [
                 row("LEFT STICK", "Drive"),
-                row("RIGHT STICK", "Aim the turret"),
-                row("R2", "Hold to charge, release to fire"),
-                row("B", "Cancel a charge"),
+                row("RIGHT STICK", "Turn the cannon · up and down sets how far"),
+                row("R2", "Fire · hold the putter to stream · hold the iron or driver to fill the gauge, let go when full: FLUSH!"),
+                row("B", "Back off a shot"),
                 row("D-PAD ← ↑ →", "Putter · iron · driver"),
                 row("L1  R1", "Previous · next club"),
                 row("L2", "Brake"),
@@ -783,9 +792,10 @@ export class MatchScreen implements Screen {
               ]
             : [
                 row("W A S D", "Drive"),
-                row("CLICK", "Take the mouse, then aim the turret with it"),
-                row("LEFT CLICK", "Hold to charge, release to fire"),
-                row("RIGHT CLICK", "Cancel a charge"),
+                row("CLICK", "Take the mouse: side to side turns the cannon, up and down sets how far"),
+                row("WHEEL  R  V", "Landing ring farther · closer"),
+                row("LEFT CLICK", "Fire · hold the putter to stream · hold the iron or driver to fill the gauge, let go when full: FLUSH!"),
+                row("RIGHT CLICK", "Back off a shot"),
                 row("1  2  3", "Putter · iron · driver"),
                 row("SHIFT", "Brake"),
                 row("M", "Course map"),
@@ -838,7 +848,7 @@ export class MatchScreen implements Screen {
     else if (kind === "splash") fx.splash(x, this.options.sim.heightAt(x, z), z);
   }
 
-  private spawnHitMarker(kind: "hit" | "kill", label: string, x: number, y: number, z: number): void {
+  private spawnHitMarker(kind: MarkerKind, label: string, x: number, y: number, z: number): void {
     if (!this.hitMarkers || !this.render) return;
     // Lift the marker to about turret height so it reads over the cart rather than at its wheels.
     if (this.render.projectToScreen(x, y + HIT_MARKER_LIFT, z, this.hitScreenScratch)) {
@@ -1052,7 +1062,7 @@ function lerp(a: number, b: number, t: number): number {
 
 /**
  * `Cart.reloadRemaining` counts down in seconds; the renderer wants 0-at-the-shot rising to 1.
- * A club with no reload left is 1, which the swing reads as "at address".
+ * A club with no reload left is 1, which the cannon reads as at rest.
  */
 function reloadFraction(remainingSeconds: number, club: ClubType): number {
   const total = CLUB_STATS[club].reloadSeconds;

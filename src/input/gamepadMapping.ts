@@ -16,8 +16,8 @@ import type { PlayerIntent } from "../sim/intent";
  *   L2 brake                 R2 fire (hold to charge)
  *   L1 previous club         R1 next club
  *   D-pad left/up/right: putter / iron / driver
- *   B (bottom) cancel charge   X (top) Mulligan Mortar
- *   Left stick: Y throttle, X steer      Right stick: X turret yaw rate
+ *   B (bottom) back off        X (top) Mulligan Mortar
+ *   Left stick: Y throttle, X steer      Right stick: X turret yaw rate, Y landing distance
  *   Select: map (as M)       Start: pause (as Esc)      Y (left): horn (as H)
  * ```
  *
@@ -62,6 +62,8 @@ export const STICK_DEADZONE = 0.18;
 export const AIM_PEAK_RAD_S = 1.6;
 /** The right stick's response curve: rate = peak * deflection^this, so fine aim is easy. */
 export const AIM_EXPONENT = 2;
+/** Peak landing-distance rate from the right stick, m/s: the keyboard's R/V rate. Same curve. */
+export const RANGE_PEAK_M_S = 30;
 /** The sim's fixed step. `aimDelta` is radians per tick. */
 const TICK_S = 1 / 60;
 
@@ -122,6 +124,9 @@ export function intentFromPad(pad: PadFrame, club: ClubType, out: PlayerIntent =
   const right = deadzoneStick(pad.axes[2] ?? 0, pad.axes[3] ?? 0, rightScratch);
   const x = right.x;
   out.aimDelta = x === 0 ? 0 : Math.sign(x) * Math.abs(x) ** AIM_EXPONENT * AIM_PEAK_RAD_S * TICK_S;
+  // Pushed up (negative, as the left stick's throttle) sends the landing ring farther.
+  const y = right.y;
+  out.aimRangeDelta = y === 0 ? 0 : -Math.sign(y) * Math.abs(y) ** AIM_EXPONENT * RANGE_PEAK_M_S * TICK_S;
 
   out.selectClub = null;
   if (pressed(pad, PAD.dleft)) out.selectClub = ClubType.Putter;

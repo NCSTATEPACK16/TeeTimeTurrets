@@ -15,14 +15,34 @@ export enum ClubType {
   Driver = "driver",
 }
 
+/**
+ * What a club's ball does once it comes down, which is also how long it stays a shot:
+ * - `roll`: skips and rolls, and still hurts while it rolls faster than `ROLL_LIVE_MPS` (the
+ *   putter's worm burner);
+ * - `bite`: checks up where it lands, keeping `BITE_KEEP` of its pace, and is done (the iron);
+ * - `dead`: runs out under the turf's own drag, harmlessly (the driver).
+ *
+ * "Done" is literal: `combat.ts` lets a ball that has touched down hurt nobody unless its club
+ * rolls. The ring is where the shot is decided, not wherever it happens to trickle.
+ */
+export type LandingRule = "roll" | "bite" | "dead";
+
 export interface ClubStats {
-  /** Launch angle above horizontal, degrees. */
+  /**
+   * Launch angle above horizontal, degrees; negative is struck down into the turf (the putter's
+   * worm burner). It is also the Range Cannon's barrel pitch (`GolfClub.ts`), so the barrel the
+   * player sees is the angle the ball leaves at.
+   */
   loftDeg: number;
-  /** Speed (m/s) at 0% charge. */
+  /** Launch speed (m/s) for the shortest shot the club can be aimed at. */
   minSpeed: number;
-  /** Speed (m/s) at 100% charge. */
+  /** Launch speed (m/s) for the longest. Equal to `minSpeed` for a club with one shot: the putter. */
   maxSpeed: number;
-  /** Seconds of holding the swing button to reach 100% charge. */
+  /**
+   * Seconds of holding the trigger to fill the cannon's pressure gauge. Letting go within
+   * `FLUSH_WINDOW_S` of full is a flushed shot (`FLUSH_BONUS_DAMAGE`). A tap still fires: power
+   * comes from the aimed distance, never from the gauge.
+   */
   chargeSeconds: number;
   /** Seconds before this club can fire again after a shot. */
   reloadSeconds: number;
@@ -31,56 +51,116 @@ export interface ClubStats {
   /** Health points one ball from this club takes off the cart it hits. */
   damage: number;
   /**
-   * Multiplier on gravity for this club's ball in flight. Below 1 is what makes the putter a
-   * pistol: a real-gravity ball at pistol speed drops ~7 m over 40 m, well under any cart.
+   * Multiplier on gravity for this club's ball in flight. The driver's 0.6 is the stinger: a low,
+   * boring line that stays under a cart's height for its last stretch.
    */
   gravityScale: number;
-  /** m/s the shot kicks the cart backwards at full charge; scales with launch speed below that. */
+  /** m/s the shot kicks the cart backwards at full speed; scales with launch speed below that. */
   recoil: number;
+  /** What the ball does when it comes down. See `LandingRule`. */
+  landing: LandingRule;
+  /**
+   * Divot radius, m: where this ball first comes down, every enemy cart whose centre is this close
+   * takes `splashDamage` (`shots.ts`'s `applySplash`). 0 for none.
+   */
+  splashM: number;
+  splashDamage: number;
+  /**
+   * The fraction of its speed a cart keeps when one of these balls hurts it; 1 is no knockback.
+   * The driver's 0.4 knocks a cart off its line (`combat.ts`).
+   */
+  knockback: number;
+  /** Hold the trigger for a stream: a shot on the press, and another every reload while held. */
+  stream: boolean;
+  /**
+   * The nearest and farthest landing the cannon will aim this club at, m from the muzzle, for a
+   * club with a range of speeds. The range table (`sim/cannon.ts`) clamps them to what the speeds
+   * actually reach. Unused, and 0, for the putter, which has one shot.
+   */
+  minRangeM: number;
+  maxRangeM: number;
 }
 
+/** Seconds after the gauge fills in which letting go flushes the shot. */
+export const FLUSH_WINDOW_S = 0.25;
+/** What a flushed shot adds to its ball's damage. */
+export const FLUSH_BONUS_DAMAGE = 1;
+/** A rolling ball (`landing: "roll"`) hurts only while faster than this, m/s. */
+export const ROLL_LIVE_MPS = 5;
+/** The share of its pace a biting ball keeps when it lands. */
+export const BITE_KEEP = 0.15;
+
 /**
- * Fast/short/quick vs. slow/long/powerful, per design direction: putter trades power for
- * accuracy and reload speed, driver is the opposite extreme, iron is the midpoint.
- * Starting values for playtesting, not measured constants -- tune by feel.
+ * The Range Cannon's three shots (docs/superpowers/specs/2026-12-14-shooting-rigs-design.md §4,
+ * the user's pick on 2026-12-15). Each club has a job, and the numbers are where the prototype
+ * left them -- starting values for play-testing, not measured constants:
+ * - putter, the **worm burner**: struck down at the turf, it skips and rolls, and holding the
+ *   trigger streams it out of a three-tube gatling. Short, fast, 1 a ball.
+ * - iron, the **pitch**: lobbed out of a mortar bell, it bites where it lands and kicks up a divot
+ *   that clips anyone close. 2, and 1 for the divot.
+ * - driver, the **stinger**: a long, low line out of the Big Dog barrel. 3, and it knocks the cart
+ *   it hits off its line.
  *
- * The putter is the arena's close-range pistol (the user's call, 2026-09-24): near-instant
- * charge, fast, flat and tight, with a kick small enough to fire on the move. It reaches 40 m in
- * about a second still at cart height -- `putterPistol.test.ts` holds it to that.
+ * Against 8 health that is 8 putts, 4 pitches or 3 stingers (spec §10, question 3).
+ *
+ * The aim is a landing distance, not a charge: `sim/cannon.ts` turns the distance into a launch
+ * speed between `minSpeed` and `maxSpeed`. Holding the trigger fills a gauge whose only use is the
+ * flush.
  */
 export const CLUB_STATS: Record<ClubType, ClubStats> = {
   [ClubType.Putter]: {
-    loftDeg: 1,
-    minSpeed: 30,
-    maxSpeed: 38,
-    chargeSeconds: 0.08,
-    reloadSeconds: 0.25,
+    loftDeg: -4,
+    minSpeed: 26,
+    maxSpeed: 26,
+    chargeSeconds: 0.3,
+    reloadSeconds: 0.35,
     spreadDeg: 0.4,
     damage: 1,
-    gravityScale: 0.4,
+    gravityScale: 1,
     recoil: 0.6,
+    landing: "roll",
+    splashM: 0,
+    splashDamage: 0,
+    knockback: 1,
+    stream: true,
+    minRangeM: 0,
+    maxRangeM: 0,
   },
   [ClubType.Iron]: {
-    loftDeg: 22,
-    minSpeed: 8,
-    maxSpeed: 24,
-    chargeSeconds: 0.7,
-    reloadSeconds: 1.1,
+    loftDeg: 30,
+    minSpeed: 9,
+    maxSpeed: 30,
+    chargeSeconds: 0.3,
+    reloadSeconds: 1.0,
     spreadDeg: 3,
-    damage: 1,
-    gravityScale: 1,
+    damage: 2,
+    gravityScale: 1.4,
     recoil: 3.6,
+    landing: "bite",
+    splashM: 3.5,
+    splashDamage: 1,
+    knockback: 1,
+    stream: false,
+    minRangeM: 10,
+    maxRangeM: 56,
   },
   [ClubType.Driver]: {
-    loftDeg: 13,
-    minSpeed: 14,
-    maxSpeed: 40,
-    chargeSeconds: 1.4,
-    reloadSeconds: 2.2,
+    loftDeg: 7,
+    minSpeed: 22,
+    maxSpeed: 54,
+    chargeSeconds: 0.3,
+    reloadSeconds: 1.8,
     spreadDeg: 5,
-    damage: 2,
-    gravityScale: 1,
+    damage: 3,
+    gravityScale: 0.6,
     recoil: 6,
+    landing: "dead",
+    splashM: 0,
+    splashDamage: 0,
+    knockback: 0.4,
+    stream: false,
+    minRangeM: 30,
+    maxRangeM: 100,
   },
 };
 
@@ -94,27 +174,18 @@ export const CLUB_STATS: Record<ClubType, ClubStats> = {
  */
 
 /**
- * charge = clamp01(holdDurationSeconds / stats.chargeSeconds). Speed lerps min->max linearly
- * with charge; this is the "feel" curve from the Phase 0 spike, kept flat rather than eased
- * because a driver holding to full charge for 1.4s already reads as deliberate.
- */
-export function chargeFraction(holdDurationSeconds: number, club: ClubType): number {
-  const stats = CLUB_STATS[club];
-  return clamp01(holdDurationSeconds / stats.chargeSeconds);
-}
-
-/**
  * yawRadians: 0 aims down world +X (matches src/sim/terrain.ts / src/sim/world.ts convention).
- * Returns a launch velocity vector, before any aim-spread is applied.
+ * `power01` picks the speed between the club's `minSpeed` and `maxSpeed`; `sim/cannon.ts` is what
+ * turns an aimed distance into it. Returns a launch velocity vector, before any aim-spread.
  */
-export function computeLaunchVelocity(club: ClubType, charge01: number, yawRadians: number): Vec3 {
-  return computeLaunchVelocityInto(club, charge01, yawRadians, { x: 0, y: 0, z: 0 });
+export function computeLaunchVelocity(club: ClubType, power01: number, yawRadians: number): Vec3 {
+  return computeLaunchVelocityInto(club, power01, yawRadians, { x: 0, y: 0, z: 0 });
 }
 
 /** `computeLaunchVelocity`, written into `out`, for the fixed tick and the per-frame aim arc. */
-export function computeLaunchVelocityInto(club: ClubType, charge01: number, yawRadians: number, out: Vec3): Vec3 {
+export function computeLaunchVelocityInto(club: ClubType, power01: number, yawRadians: number, out: Vec3): Vec3 {
   const stats = CLUB_STATS[club];
-  const speed = lerp(stats.minSpeed, stats.maxSpeed, clamp01(charge01));
+  const speed = launchSpeed(club, power01);
   const loft = degToRad(stats.loftDeg);
   const horizontal = Math.cos(loft) * speed;
   const vertical = Math.sin(loft) * speed;
@@ -122,6 +193,12 @@ export function computeLaunchVelocityInto(club: ClubType, charge01: number, yawR
   out.y = vertical;
   out.z = Math.sin(yawRadians) * horizontal;
   return out;
+}
+
+/** The launch speed, m/s, for `power01` of the club's span. */
+export function launchSpeed(club: ClubType, power01: number): number {
+  const stats = CLUB_STATS[club];
+  return lerp(stats.minSpeed, stats.maxSpeed, clamp01(power01));
 }
 
 /**

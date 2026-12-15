@@ -72,6 +72,11 @@ now has a repository and agents may commit. Two rules replace the prohibition:
   the teleport. (Control: with no teleport, the queued target *is* applied, so the queue itself
   works.) This is why `Sim.checkCartWater` repositions a cart with `setTranslation` alone and
   does not need to re-issue the queued translation.
+- **Rapier 0.20 integrates each world step in `numSolverIterations` (4) substeps** -- gravity and
+  motion per substep, linear damping once at the end of the step -- verified against the installed
+  build. Anything that predicts a ball's flight in arithmetic must fly `flightTick`
+  (`src/sim/cannon.ts`), which does the same; one step per tick lands 0.5% short of the real ball.
+  `physicsWorld.ts` sets the count from `SOLVER_SUBSTEPS` so the two cannot drift.
 - **Load Rapier through `initPhysics()` (`src/sim/physicsInit.ts`), never `RAPIER.init()`.** The
   compat build's loader does not share an in-flight load: two overlapping `init()` calls instantiate
   the WASM twice, and a world built between them traps with "memory access out of bounds" on its

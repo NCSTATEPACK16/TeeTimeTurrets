@@ -12,6 +12,16 @@ import { intentFromKeys } from "./mapping";
 
 /** Radians of turret yaw per pixel of pointer movement while pointer-locked. */
 const POINTER_SENSITIVITY = 0.0025;
+/**
+ * Metres of landing distance per pixel of pointer movement up or down while pointer-locked: 100 px
+ * moves the ring 10 m. Pushing the mouse away sends the ring farther.
+ */
+const POINTER_RANGE_SENSITIVITY = 0.1;
+/** Metres of landing distance per pixel of wheel: a 100 px notch moves the ring 2.5 m. */
+const WHEEL_RANGE_PER_PX = 0.025;
+/** The wheel's line and page modes, in pixels, so every browser's notch is about the same size. */
+const WHEEL_LINE_PX = 16;
+const WHEEL_PAGE_PX = 400;
 
 /** Keys the game consumes, so the browser's own bindings (scroll, quick-find) stay out of the way. */
 const SWALLOWED = new Set([
@@ -32,6 +42,8 @@ const SWALLOWED = new Set([
   "Digit3",
   "KeyF",
   "KeyG",
+  "KeyR",
+  "KeyV",
 ]);
 
 export class KeyboardMouseSource implements InputSource {
@@ -39,6 +51,7 @@ export class KeyboardMouseSource implements InputSource {
   private readonly pressedThisTick = new Set<string>();
   private readonly intent: PlayerIntent = neutralIntent();
   private pointerAimDelta = 0;
+  private pointerRangeDelta = 0;
   private readonly canvas: HTMLElement;
   /** The player's mouse sensitivity setting, a multiplier on `POINTER_SENSITIVITY`. */
   sensitivity = 1;
@@ -59,6 +72,16 @@ export class KeyboardMouseSource implements InputSource {
   private readonly onMouseMove = (event: MouseEvent): void => {
     if (document.pointerLockElement !== this.canvas) return;
     this.pointerAimDelta += event.movementX * POINTER_SENSITIVITY * this.sensitivity;
+    // Screen Y grows downward, so a push away from the player is negative: farther.
+    this.pointerRangeDelta -= event.movementY * POINTER_RANGE_SENSITIVITY * this.sensitivity;
+  };
+
+  // The wheel moves the landing ring too, locked or not: it is the gentlest way to set a distance.
+  private readonly onWheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    const px =
+      event.deltaMode === 1 ? event.deltaY * WHEEL_LINE_PX : event.deltaMode === 2 ? event.deltaY * WHEEL_PAGE_PX : event.deltaY;
+    this.pointerRangeDelta -= px * WHEEL_RANGE_PER_PX;
   };
 
   // Mouse buttons join the key sets as `Mouse<button>`, so `intentFromKeys` binds them from the
@@ -90,6 +113,7 @@ export class KeyboardMouseSource implements InputSource {
     this.keysDown.clear();
     this.pressedThisTick.clear();
     this.pointerAimDelta = 0;
+    this.pointerRangeDelta = 0;
   };
 
   constructor(canvas: HTMLElement) {
@@ -102,6 +126,7 @@ export class KeyboardMouseSource implements InputSource {
     window.addEventListener("mouseup", this.onMouseUp);
     canvas.addEventListener("contextmenu", this.onContextMenu);
     canvas.addEventListener("click", this.onCanvasClick);
+    canvas.addEventListener("wheel", this.onWheel, { passive: false });
   }
 
   /**
@@ -109,11 +134,11 @@ export class KeyboardMouseSource implements InputSource {
    * the input in use. `MatchInput` reads it to tell which input the player last touched.
    */
   get active(): boolean {
-    return this.keysDown.size > 0 || this.pointerAimDelta !== 0;
+    return this.keysDown.size > 0 || this.pointerAimDelta !== 0 || this.pointerRangeDelta !== 0;
   }
 
   sample(): PlayerIntent {
-    return intentFromKeys(this.keysDown, this.pressedThisTick, this.pointerAimDelta, this.intent);
+    return intentFromKeys(this.keysDown, this.pressedThisTick, this.pointerAimDelta, this.intent, this.pointerRangeDelta);
   }
 
   /** Asks for the pointer lock again, from a user gesture such as the pause menu's RESUME. */
@@ -124,6 +149,7 @@ export class KeyboardMouseSource implements InputSource {
   endTick(): void {
     this.pressedThisTick.clear();
     this.pointerAimDelta = 0;
+    this.pointerRangeDelta = 0;
   }
 
   dispose(): void {
@@ -135,6 +161,7 @@ export class KeyboardMouseSource implements InputSource {
     window.removeEventListener("mouseup", this.onMouseUp);
     this.canvas.removeEventListener("contextmenu", this.onContextMenu);
     this.canvas.removeEventListener("click", this.onCanvasClick);
+    this.canvas.removeEventListener("wheel", this.onWheel);
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
   }
 }

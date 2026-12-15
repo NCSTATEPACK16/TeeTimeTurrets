@@ -5,8 +5,10 @@
  * Split out of `world.ts` in Stage 9 (docs/superpowers/specs/2026-11-28-stage-9-refactor-design.md
  * §4): functions over the `Sim`, called by its fixed step in the order they always ran.
  */
-import { CLUB_STATS, computeLaunchVelocityInto } from "../physics/Ballistics";
+import { CLUB_STATS, FLUSH_BONUS_DAMAGE, computeLaunchVelocityInto } from "../physics/Ballistics";
+import type { ClubType } from "../physics/Ballistics";
 import { computeMuzzle } from "./entities/Cart";
+import { flightTick } from "./cannon";
 import { BALL_RADIUS } from "./entities/ballShape";
 import { sameSide } from "./combat";
 import { applyDamage } from "./health";
@@ -22,14 +24,8 @@ import {
 import type { Vec3 } from "./course";
 import { NO_TARGET } from "./bot";
 import { NO_RIG } from "./events";
-import {
-  FIXED_DT,
-  PREVIEW_MAX_POINTS,
-  PREVIEW_MAX_TICKS,
-  PREVIEW_SAMPLE_STRIDE,
-} from "./tickConstants";
+import { PREVIEW_MAX_POINTS, PREVIEW_MAX_TICKS, PREVIEW_SAMPLE_STRIDE } from "./tickConstants";
 import type { Sim } from "./world";
-import { GRAVITY } from "./physicsWorld";
 import type { CartRig } from "./rigs";
 import { killCart } from "./respawn";
 
@@ -40,13 +36,6 @@ export function writePreviewPoint(out: Vec3[], i: number, x: number, y: number, 
   p.z = z;
 }
 
-/**
- * Air drag on a fired ball, mirrored by `previewTrajectory` so the aim arc matches the flight.
- * Must equal `BallPool`'s own linear damping; `previewTrajectory.test.ts` holds the two together
- * by landing a real shot where the preview said it would.
- */
-export const LINEAR_DAMPING = 0.05;
-
 /** Handed to Rapier; read, never kept. */
 export const IDENTITY_ROTATION = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 
@@ -54,9 +43,9 @@ export const ZERO_VECTOR = Object.freeze({ x: 0, y: 0, z: 0 });
 
 /**
  * A mortar call: where it lands, then a barrage slot with its six impact points drawn now.
- * The player's lands where the full-charge arc of the equipped club does, along the turret,
- * capped at `MORTAR_MAX_RANGE_M` and pulled inside the zone. Refused, keeping the mortar, only
- * when every slot is in use.
+ * The player's lands where the aim arc of the equipped club ends -- the landing ring -- capped at
+ * `MORTAR_MAX_RANGE_M` and pulled inside the zone. Refused, keeping the mortar, only when every
+ * slot is in use.
  */
 export function callMortar(sim: Sim, rig: CartRig): void {
   const cart = rig.cart;
@@ -77,7 +66,7 @@ export function mortarTarget(sim: Sim, rig: CartRig, out: { x: number; z: number
   let dz: number;
   if (rig.random === null) {
     // The player aims with the arc: `previewTrajectory` reads rig 0's cart.
-    const n = previewTrajectory(sim, 1, cart.turretYaw, sim.mortarArc);
+    const n = previewTrajectory(sim, cart.aimPower, cart.turretYaw, sim.mortarArc);
     const land = sim.mortarArc[Math.max(0, n - 1)]!;
     dx = land.x - from.x;
     dz = land.z - from.z;
@@ -130,30 +119,38 @@ export function stepBarrages(sim: Sim): void {
 }
 
 /**
- * One point to every enemy within `MORTAR_SPLASH_M` of each mortar ball that touched down sim
- * step, credited to the caller. The only splash in the game, so it repeats the guards a direct
- * hit has in `combat.ts`: a dead, protected or same-side cart is untouched, a shield plate takes
- * it whole, and the cart the ball already hit is spared.
+ * Splash from every ball that touched down this step: a mortar round's `MORTAR_SPLASH_DAMAGE` to
+ * every enemy within `MORTAR_SPLASH_M`, and a club's divot (`ClubStats.splashM`, the iron's) the
+ * same way at the club's own radius and damage. Credited to whoever fired it. It repeats the guards
+ * a direct hit has in `combat.ts`: a dead, protected or same-side cart is untouched, a shield plate
+ * takes it whole, and the cart the ball already hit is spared.
+ *
+ * Target Range's carts are never hurt, by a splash any more than by a ball.
  */
 export function applySplash(sim: Sim): void {
   const pool = sim.ballPool;
   const balls = pool.all;
+  const harmless = sim.mode === "range";
   for (let t = 0; t < pool.touchdownCount; t++) {
     const ball = balls[pool.touchdowns[t]!]!;
+    const stats = ball.club === null ? null : CLUB_STATS[ball.club];
+    const radius = stats === null ? MORTAR_SPLASH_M : stats.splashM;
+    const damage = stats === null ? MORTAR_SPLASH_DAMAGE : stats.splashDamage;
+    if (harmless || radius <= 0 || damage <= 0) continue;
     const bx = ball.position[0]!;
     const by = ball.position[1]!;
     const bz = ball.position[2]!;
     for (let i = 0; i < sim.rigs.length; i++) {
       const cart = sim.rigs[i]!.cart;
       if (i === ball.struck || cart.dead || cart.protectedFor > 0 || sameSide(ball.firedBy, i)) continue;
-      if (Math.hypot(cart.position.x - bx, cart.position.z - bz) > MORTAR_SPLASH_M) continue;
+      if (Math.hypot(cart.position.x - bx, cart.position.z - bz) > radius) continue;
       if (cart.absorbHit()) {
         sim.events.push("plateBroken", sim.tickCount, ball.firedBy, i, cart.shield, bx, by, bz);
         continue;
       }
-      sim.tally.damaged(ball.firedBy, i, MORTAR_SPLASH_DAMAGE, sim.tickCount);
-      sim.events.push("hit", sim.tickCount, ball.firedBy, i, MORTAR_SPLASH_DAMAGE, bx, by, bz);
-      if (applyDamage(cart.health, MORTAR_SPLASH_DAMAGE)) killCart(sim, cart, i, ball.firedBy);
+      sim.tally.damaged(ball.firedBy, i, damage, sim.tickCount);
+      sim.events.push("hit", sim.tickCount, ball.firedBy, i, damage, bx, by, bz, ball.club, true);
+      if (applyDamage(cart.health, damage)) killCart(sim, cart, i, ball.firedBy);
     }
   }
 }
@@ -163,10 +160,19 @@ export function applySplash(sim: Sim): void {
  * -- it is the accuracy the results screen reports -- so only rig 0's hits may write it. The event
  * is everyone's: whoever reads the log decides whose hits it shows.
  */
-export function creditHit(sim: Sim, shooter: number, victim: number, damage: number, x: number, y: number, z: number): void {
+export function creditHit(
+  sim: Sim,
+  shooter: number,
+  victim: number,
+  damage: number,
+  x: number,
+  y: number,
+  z: number,
+  club: ClubType | null = null,
+): void {
   if (shooter === 0) sim.stats.directHits += 1;
   sim.tally.damaged(shooter, victim, damage, sim.tickCount);
-  sim.events.push("hit", sim.tickCount, shooter, victim, damage, x, y, z);
+  sim.events.push("hit", sim.tickCount, shooter, victim, damage, x, y, z, club);
 }
 
 /**
@@ -205,15 +211,16 @@ export function resolveShot(sim: Sim, rig: CartRig): void {
   pooled.body.setRotation(IDENTITY_ROTATION, true);
   pooled.body.setAngvel(ZERO_VECTOR, true);
   pooled.body.setLinvel(
-    computeLaunchVelocityInto(cart.shot.club, cart.shot.charge01, cart.shot.yaw, sim.launchScratch),
+    computeLaunchVelocityInto(cart.shot.club, cart.shot.power01, cart.shot.yaw, sim.launchScratch),
     true,
   );
   // Set on every shot: the pool recycles bodies, so a putter ball may last have been a driver's.
   const stats = CLUB_STATS[cart.shot.club];
   pooled.body.setGravityScale(stats.gravityScale, true);
-  pooled.damage = stats.damage;
+  pooled.damage = stats.damage + (cart.shot.flush ? FLUSH_BONUS_DAMAGE : 0);
+  pooled.club = cart.shot.club;
   const m = sim.muzzleScratch;
-  sim.events.push("shot", sim.tickCount, rig.index, NO_RIG, 0, m.x, m.y, m.z, cart.shot.club);
+  sim.events.push("shot", sim.tickCount, rig.index, NO_RIG, cart.shot.flush ? 1 : 0, m.x, m.y, m.z, cart.shot.club);
 }
 
 /** A trigger pull that put nothing in the air, at the cart's own muzzle. */
@@ -229,51 +236,48 @@ export function pushDry(sim: Sim, rig: CartRig): void {
  * and returns how many it wrote.
  *
  * **It touches no Rapier state and advances nothing** -- `Sim` is byte-identical before and after.
- * It mirrors the ball's own flight integration (the club's scaled gravity plus `LINEAR_DAMPING` at `FIXED_DT`)
- * rather than reading the live world, so it is a pure function of its inputs. It predicts the
+ * It flies the shot with `flightTick`, Rapier's own integration of the ball (`cannon.ts`), rather
+ * than reading the live world, so it is a pure function of its inputs. It predicts the
  * carry, not the roll: the arc ends where the ball lands, because that is what a player aims with.
  *
  * The equipped club is read from the cart, not passed: its loft sets both the muzzle and the
- * launch elevation. `out` is a caller-held buffer of at least `PREVIEW_MAX_POINTS` reused `Vec3`s.
+ * launch elevation. `power01` is the shot's place in the club's speed span -- the cart's
+ * `aimPower` for the shot it would fire now. `out` is a caller-held buffer of at least
+ * `PREVIEW_MAX_POINTS` reused `Vec3`s.
  */
-export function previewTrajectory(sim: Sim, charge01: number, yaw: number, out: Vec3[]): number {
-  computeMuzzle(sim.cart, sim.previewScratch);
-  let px = sim.previewScratch.x;
-  let py = sim.previewScratch.y;
-  let pz = sim.previewScratch.z;
-
-  const v = computeLaunchVelocityInto(sim.cart.equippedClub, charge01, yaw, sim.launchScratch);
-  let vx = v.x;
-  let vy = v.y;
-  let vz = v.z;
-
-  const gravity = GRAVITY * CLUB_STATS[sim.cart.equippedClub].gravityScale;
-  const damp = 1 / (1 + LINEAR_DAMPING * FIXED_DT);
+export function previewTrajectory(sim: Sim, power01: number, yaw: number, out: Vec3[]): number {
+  // Both scratches are the preview's to move: the muzzle becomes the ball, the launch its velocity.
+  const p = sim.previewScratch;
+  computeMuzzle(sim.cart, p);
+  const v = computeLaunchVelocityInto(sim.cart.equippedClub, power01, yaw, sim.launchScratch);
+  const gravityScale = CLUB_STATS[sim.cart.equippedClub].gravityScale;
   const bounds = sim.playfield.bounds;
   const capacity = Math.min(out.length, PREVIEW_MAX_POINTS);
 
   let n = 0;
-  writePreviewPoint(out, n++, px, py, pz); // the muzzle itself
+  writePreviewPoint(out, n++, p.x, p.y, p.z); // the muzzle itself
 
+  let above = p.y - (sim.playfield.heightAt(p.x, p.z) + BALL_RADIUS);
   for (let tick = 1; tick <= PREVIEW_MAX_TICKS && n < capacity; tick++) {
-    // Gravity then damping then integrate, the order Rapier applies to the real ball.
-    vy -= gravity * FIXED_DT;
-    vx *= damp;
-    vy *= damp;
-    vz *= damp;
-    px += vx * FIXED_DT;
-    py += vy * FIXED_DT;
-    pz += vz * FIXED_DT;
+    const x0 = p.x;
+    const z0 = p.z;
+    flightTick(p, v, gravityScale);
 
-    const ground = sim.playfield.heightAt(px, pz) + BALL_RADIUS;
-    const landed = py <= ground;
-    const outside = px < bounds.minX || px > bounds.maxX || pz < bounds.minZ || pz > bounds.maxZ;
-
-    if (landed || outside || tick % PREVIEW_SAMPLE_STRIDE === 0) {
-      if (landed) py = ground; // the last point rests on the surface, not just under it
-      writePreviewPoint(out, n++, px, py, pz);
+    const nowAbove = p.y - (sim.playfield.heightAt(p.x, p.z) + BALL_RADIUS);
+    if (nowAbove <= 0) {
+      // Back up to where the ball crossed the ground inside the tick, so the ring is where the shot
+      // lands rather than up to a tick past it (0.8 m for a stinger). The real ball is stopped
+      // there too: it is the one body with CCD. The point rests on the surface.
+      const t = above > 0 ? above / (above - nowAbove) : 0;
+      const x = x0 + (p.x - x0) * t;
+      const z = z0 + (p.z - z0) * t;
+      writePreviewPoint(out, n++, x, sim.playfield.heightAt(x, z) + BALL_RADIUS, z);
+      break;
     }
-    if (landed || outside) break;
+    above = nowAbove;
+    const outside = p.x < bounds.minX || p.x > bounds.maxX || p.z < bounds.minZ || p.z > bounds.maxZ;
+    if (outside || tick % PREVIEW_SAMPLE_STRIDE === 0) writePreviewPoint(out, n++, p.x, p.y, p.z);
+    if (outside) break;
   }
   return n;
 }

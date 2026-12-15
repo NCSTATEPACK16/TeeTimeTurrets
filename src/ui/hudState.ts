@@ -14,7 +14,10 @@ export interface HudSource {
   readonly matchTimeRemaining: number;
   readonly cart: {
     readonly equippedClub: ClubType;
+    /** The cannon's gauge, 0..1. */
     readonly charge: number;
+    /** Letting go now would flush the shot (`Cart.flushReady`). Absent: never. */
+    readonly flushReady?: boolean;
     readonly canFire: boolean;
     readonly reloadRemaining: number;
     readonly ammo: number;
@@ -89,7 +92,10 @@ export interface HudState {
    * swap mid-reload keeps the old club's timer and an upgrade scales it, so the table would lie.
    */
   reloadPeak: number;
+  /** The cannon's gauge, 0..1, on the power meter. */
   charge01: number;
+  /** The gauge is full and letting go now flushes the shot: the meter lights up. */
+  flushReady: boolean;
   status: string;
   healthFraction: number;
   healthText: string;
@@ -120,6 +126,7 @@ export function createHudStateScratch(): HudState {
     reload01: 0,
     reloadPeak: 0,
     charge01: 0,
+    flushReady: false,
     status: "",
     healthFraction: 0,
     healthText: "",
@@ -155,6 +162,7 @@ export function deriveHudState(source: HudSource, out: HudState): void {
   if (reload === 0 || reload > out.reloadPeak * out.reload01 + 1e-6) out.reloadPeak = reload;
   out.reload01 = out.reloadPeak > 0 ? clamp01(reload / out.reloadPeak) : 0;
   out.charge01 = clamp01(cart.charge);
+  out.flushReady = cart.flushReady === true;
   out.status = statusText(source);
   out.healthFraction = cart.health.max > 0 ? clamp01(cart.health.hp / cart.health.max) : 0;
   out.healthText = `${Math.max(0, Math.round(cart.health.hp))}`;

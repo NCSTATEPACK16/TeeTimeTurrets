@@ -74,9 +74,8 @@ function check(name, ok, detail = "") {
 }
 
 /**
- * True once the player's cart shows a charge, false after 3 s without one. A trigger is held until
- * this, not for a wall-clock time: on a slow renderer a hold that starts and ends between two
- * ticks' input samples is a press the game never saw.
+ * True once the player's cart shows a charge, false after 3 s without one. Only the iron and the
+ * driver have a gauge to fill: a held putter streams and its charge stays at 0.
  */
 function chargeBuilt() {
   return page
@@ -86,32 +85,87 @@ function chargeBuilt() {
 }
 
 /**
+ * True once the game has seen the held trigger, false after 3 s without a sign of it. A gauge club
+ * shows a charge; the putter fires on the press, and `Cart.fire` starts the reload whether or not
+ * the pool had a ball to give, so a reload that started is the putter's sign. Pressed only from a
+ * ready trigger (`reloaded`), so a reload still running from the last shot cannot pass for one.
+ *
+ * A trigger is held until this, not for a wall-clock time: on a slow renderer a hold that starts
+ * and ends between two ticks' input samples is a press the game never saw.
+ */
+function triggerSeen() {
+  return page
+    .waitForFunction(
+      () => {
+        const { cart } = window.__teetimeturrets.sim;
+        return cart.charge > 0 || cart.reloadRemaining > 0;
+      },
+      { timeout: 3000, polling: 16 },
+    )
+    .then(() => true)
+    .catch(() => false);
+}
+
+/** Resolves once the player's cart has reloaded: a gauge fills, and a putter fires, only then. */
+function reloaded() {
+  return page.waitForFunction(() => window.__teetimeturrets.sim.cart.reloadRemaining <= 0, { timeout: 10000, polling: 16 });
+}
+
+/**
  * Presses and releases a trigger until a shot leaves, at most `tries` times, and says what happened.
  *
- * Retried because of a game behaviour, not a harness one: with eight carts on the putter the
- * 32-ball pool is often entirely in flight, and `Sim.resolveShot` then refunds the round and fires
- * nothing (measured headlessly: exhausted on over half of all ticks from 2.3 s in). A refusal
- * shows as a charge that built and a shot count that did not move, and is reported in the detail
- * rather than read as the input path failing.
+ * Retried because of a game behaviour, not a harness one: with eight carts firing, the ball pool
+ * is often entirely in flight, and `Sim.resolveShot` then refunds the round and fires nothing
+ * (measured headlessly: exhausted on over half of all ticks from 2.3 s in). A refusal shows as a
+ * trigger the game saw and a shot count that did not move, and is reported in the detail rather
+ * than read as the input path failing.
  */
 async function fireUntilAShotLeaves(press, release, tries = 10) {
   let refused = 0;
-  let charged = false;
+  let seen = false;
   for (let i = 0; i < tries; i++) {
+    await reloaded();
     const before = (await read()).shotsFired;
     await press();
-    charged = await chargeBuilt();
+    seen = await triggerSeen();
     await release();
+    // Read in the same poll that sees the shot leave. `ballY` is the player's highest ball in flight
+    // (the player's own: bots fire from the first second, so any ball says nothing about the
+    // player's shot). `launchY` is where the ball left, off the player's latest `shot` event, which
+    // carries the muzzle point `resolveShot` put the ball at: by the time a poll on a slow renderer
+    // sees the shot, the putter's worm burner can already be on the grass. `ballPool` is
+    // TS-private, not hidden.
     const left = await page
-      .waitForFunction((n) => window.__teetimeturrets.sim.stats.shotsFired !== n, { timeout: 2000, polling: 16 }, before)
-      .then(() => true)
-      .catch(() => false);
-    if (left) return { fired: true, charged, refused };
-    if (!charged) return { fired: false, charged, refused };
+      .waitForFunction(
+        (n) => {
+          const { sim } = window.__teetimeturrets;
+          if (sim.stats.shotsFired === n) return false;
+          let ballY = null;
+          for (const b of sim.ballPool.all) {
+            if (b.state !== "flying" || b.firedBy !== 0) continue;
+            const y = b.body.translation().y;
+            if (ballY === null || y > ballY) ballY = y;
+          }
+          let launchY = null;
+          for (let s = sim.events.total - 1; s >= sim.events.oldest; s--) {
+            const e = sim.events.at(s);
+            if (e.kind === "shot" && e.actor === 0) {
+              launchY = e.y;
+              break;
+            }
+          }
+          return { ballY, launchY };
+        },
+        { timeout: 2000, polling: 16 },
+        before,
+      )
+      .then((handle) => handle.jsonValue())
+      .catch(() => null);
+    if (left) return { fired: true, seen, refused, ...left };
+    if (!seen) return { fired: false, seen, refused, ballY: null, launchY: null };
     refused++;
-    await waitForSimSeconds(0.3);
   }
-  return { fired: false, charged, refused };
+  return { fired: false, seen, refused, ballY: null, launchY: null };
 }
 
 /** Resolves once the sim has stepped `seconds` more of match time: wall time says nothing here. */
@@ -300,17 +354,6 @@ const read = () =>
       shotsFired: sim.stats.shotsFired,
       health: sim.cart.health.hp,
       dead: sim.cart.dead,
-      // The highest of the player's own balls in the air: bots fire from the first second, so any
-      // ball in flight says nothing about the player's shot. `ballPool` is TS-private, not hidden.
-      topPlayerBallY: (() => {
-        let best = null;
-        for (const b of sim.ballPool.all) {
-          if (b.state !== "flying" || b.firedBy !== 0) continue;
-          const y = b.body.translation().y;
-          if (best === null || y > best) best = y;
-        }
-        return best;
-      })(),
       bots: sim.bots.length,
       nameplates: plates.length,
       shownPlateTransform: shown?.style.transform ?? null,
@@ -468,13 +511,13 @@ const shot = await read();
 check(
   "F fires a ball",
   fShot.fired,
-  `charge ${fShot.charged ? "built" : "never built"}, ${fShot.refused} refused by a full pool`,
+  `trigger ${fShot.seen ? "seen" : "never seen"}, ${fShot.refused} refused by a full pool`,
 );
-check("the player's own ball is in flight", shot.topPlayerBallY !== null, `y=${shot.topPlayerBallY}`);
+check("the player's own ball is in flight", fShot.ballY !== null, `y=${fShot.ballY}`);
 check(
   "the ball leaves from above the ground under the cart",
-  shot.topPlayerBallY !== null && shot.topPlayerBallY > cartBeforeShot.y,
-  `ball y=${shot.topPlayerBallY?.toFixed(2)} vs cart y=${cartBeforeShot.y.toFixed(2)}`,
+  fShot.launchY !== null && fShot.launchY > cartBeforeShot.y,
+  `left at y=${fShot.launchY?.toFixed(2)} vs cart y=${cartBeforeShot.y.toFixed(2)}`,
 );
 
 console.log("=== COMBAT HUD ===");
@@ -485,12 +528,18 @@ console.log("=== MOUSE FIRE (pointer lock) ===");
 // The left button is the main trigger, and it only counts while the canvas holds the pointer lock
 // (input/KeyboardMouseSource.ts), so the click that takes the lock must not also fire. Counted in
 // shots rather than ammo: the cart is sitting next to the ball it just fired, and picks it up.
+// On the iron from here: its gauge shows a trigger the game saw even when a full pool refuses the
+// shot, and the putter has no gauge to show it with.
+await page.keyboard.press("Digit2");
+await new Promise((r) => setTimeout(r, 150));
 const beforeLock = await read();
+check("2 selects the iron", beforeLock.club === "iron", beforeLock.club);
 check("the pointer starts unlocked", beforeLock.pointerLocked === false, `${beforeLock.pointerLocked}`);
 // Held across real sim time before it is let go, as a person's click is: a click whose down and up
 // both land between two ticks cannot fire whatever the guard does, so it would prove nothing. The
 // charge is read mid-hold as well as the shots after it, since a full pool can refuse the shot.
-await waitForSimSeconds(0.5); // the putter's reload after the F shot
+// From a ready trigger: a gauge does not fill while reloading, so a click seen then would read 0.
+await reloaded();
 await page.mouse.move(640, 400);
 await page.mouse.down({ button: "left" });
 await waitForSimSeconds(0.3);
@@ -515,14 +564,14 @@ const leftShot = await fireUntilAShotLeaves(
 check(
   "the left button fires",
   leftShot.fired,
-  `charge ${leftShot.charged ? "built" : "never built"}, ${leftShot.refused} refused by a full pool`,
+  `trigger ${leftShot.seen ? "seen" : "never seen"}, ${leftShot.refused} refused by a full pool`,
 );
 
 // Right-click while charging cancels the shot. Asserted on the charge while the left button is still
-// held -- a held putter otherwise sits at full charge. Not on "the release then fires nothing": that
+// held -- a held iron otherwise keeps its gauge full. Not on "the release then fires nothing": that
 // check was written, and stayed green with the cancel disabled, because the full pool refused the
 // shot the release did make.
-await waitForSimSeconds(0.5);
+await reloaded();
 await page.mouse.down({ button: "left" });
 const cancelCharged = await chargeBuilt();
 await page.mouse.down({ button: "right" });

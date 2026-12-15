@@ -1,10 +1,10 @@
 import { BOT_HANDICAP } from "./difficulty";
 import type { BotHandicap } from "./difficulty";
-import { applyAimSpread } from "../physics/Ballistics";
+import { CLUB_STATS, applyAimSpread } from "../physics/Ballistics";
 import type { PlayerIntent } from "./intent";
 import type { Cart } from "./entities/Cart";
 import { teamOf } from "./matchConfig";
-import { solveShot } from "./aimSolver";
+import { TURRET_GEOMETRY, muzzleReach } from "./cannon";
 import { createNavRoute } from "./navGraph";
 import type { NavRoute } from "./navGraph";
 
@@ -36,11 +36,11 @@ export const BOT_ENGAGE_RANGE = 40;
 /**
  * Metres. Inside this the bot stops closing and holds station.
  *
- * Bots fire the **putter**, which is a flat, fast pistol (`CLUB_STATS`): its ball is still at
- * cart height 40 m out (`putterPistol.test.ts`), so the standoff is a fighting distance, not the
- * one range a lobbed shot happens to come down at. It was 7 m when the putter was a 9 m/s lob.
- * Far enough that a bot is not parked on its target's bonnet, close enough that the 0.4 deg spread
- * still lands on a 1.8 m hull.
+ * Bots fire the **putter**, the Range Cannon's worm burner (`CLUB_STATS`): struck down at the turf,
+ * it is at cart height all the way to its first skip about 14 m out and stays a shot while it rolls
+ * fast (`putterWormBurner.test.ts`). The standoff puts the target just past that skip, where the
+ * ball is low and still quick. Far enough that a bot is not parked on its target's bonnet, close
+ * enough that the 0.4 deg spread still lands on a 1.8 m hull.
  */
 export const BOT_STANDOFF = 15;
 /**
@@ -50,10 +50,12 @@ export const BOT_STANDOFF = 15;
 const BOT_EDGE_HOLD_M = 8;
 /**
  * Metres. The bot pulls the trigger only inside this. Aiming still begins at `BOT_ENGAGE_RANGE`,
- * so the turret is lined up before the target is in range. Short of the 40 m the pistol is held
- * to, so every trigger pull is a shot that can connect.
+ * so the turret is lined up before the target is in range. Short of where a worm burner rolling on
+ * the course slows below `ROLL_LIVE_MPS` (27 to 38 m, by direction, measured on the fixed hole), so
+ * every trigger pull is a shot that can still connect (`putterWormBurner.test.ts`). Off the tee a
+ * putt is down to 4 m/s by 30 m, so a bot firing from there wasted it.
  */
-export const BOT_FIRE_RANGE = 35;
+export const BOT_FIRE_RANGE = 25;
 /**
  * Metres. A bot that is not its side's flag runner leaves a target this far away, or a dead one,
  * for the nearest capture flag its side does not own (Stage 3.5c): one that would otherwise cross
@@ -79,8 +81,16 @@ export const BOT_STUCK_S = 2;
 export const BOT_UNSTICK_S = 1;
 /** Metres a driving bot has to cover for it to count as getting somewhere. */
 const BOT_PROGRESS_M = 1;
-/** The lowest charge a bot lets go at: `Cart` only fires a release with some charge on it. */
-const MIN_RELEASE_CHARGE = 0.01;
+/**
+ * Metres per second a bot can wind its landing ring in or out (`Cart.aimRange`). Bounded for the
+ * same reason the turret's slew is: a bot's aim is not instant.
+ */
+export const BOT_RANGE_RATE = 30;
+/**
+ * How full a bot lets the gauge get before it lets go with the iron or the driver. Half: it fires
+ * promptly and never flushes, which is the player's edge to take.
+ */
+const BOT_GAUGE_RELEASE = 0.5;
 
 /**
  * The little a bot remembers between ticks, owned by its rig in `world.ts`. The intent function
@@ -266,6 +276,7 @@ export function computeBotIntent(
   out.steer = 0;
   out.brake = false;
   out.aimDelta = 0;
+  out.aimRangeDelta = 0;
   out.fire = false;
   out.cancelCharge = false;
   out.selectClub = null;
@@ -350,18 +361,29 @@ export function computeBotIntent(
   const maxSlew = aimRate * dt;
   out.aimDelta = Math.min(maxSlew, Math.max(-maxSlew, aimError));
 
+  // Range: wind the landing ring onto the target, measured from the muzzle as the cart's own
+  // `aimRange` is, at a bounded rate. A club with one shot (the putter) ignores it.
+  const club = bot.equippedClub;
+  const wanted = distance - TURRET_GEOMETRY.pivotForward - muzzleReach(club);
+  const maxWind = BOT_RANGE_RATE * dt;
+  out.aimRangeDelta = Math.min(maxWind, Math.max(-maxWind, wanted - bot.aimRange));
+
   // Fire only within the putter's actual reach, on top of being aimed and having ammo -- see
   // `BOT_FIRE_RANGE` for why a bot that shot the moment it had a bearing would just waste its
-  // magazine. It lets go at the charge `solveShot` gives for this range.
+  // magazine. The putter streams while the trigger is held; the iron and driver fill the gauge part
+  // way and fire as it is let go.
   const wantsToFire =
     distance <= BOT_FIRE_RANGE && Math.abs(aimError) < BOT_FIRE_TOLERANCE && bot.ammo > 0 && target.hidden !== true;
-  const release = Math.max(MIN_RELEASE_CHARGE, solveShot(bot.equippedClub, distance));
-  out.fire = wantsToFire && bot.charge < release;
+  const stream = CLUB_STATS[club].stream;
+  out.fire = wantsToFire && (stream || bot.charge < BOT_GAUGE_RELEASE);
 
-  // On the release tick, offset the turret inside the club's own accuracy cone, widened or
-  // tightened by skill. The player's shots are deliberately unaffected.
-  if (wantsToFire && !out.fire) {
-    out.aimDelta += applyAimSpread(0, bot.equippedClub, random) * spreadScale;
+  // On the tick the shot leaves, offset the turret inside the club's own accuracy cone, widened or
+  // tightened by skill. The player's shots are deliberately unaffected. A stream fires on any tick
+  // the trigger is held and the reload runs out in (`Cart.step` counts the reload down first); the
+  // gauge fires on the release.
+  const firesNow = stream ? out.fire && bot.reloadRemaining <= dt + 1e-9 : wantsToFire && !out.fire && bot.charge > 0;
+  if (firesNow) {
+    out.aimDelta += applyAimSpread(0, club, random) * spreadScale;
   }
 }
 

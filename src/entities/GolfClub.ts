@@ -2,140 +2,88 @@ import * as THREE from "three";
 import { CLUB_STATS, ClubType } from "../physics/Ballistics";
 import { CART_COLLIDER } from "../sim/entities/Cart";
 import { CART_GRAPH } from "./cartGraph";
+import { BARREL_KITS, CANNON_GRAPH, CANNON_NODES } from "./cannonGraph";
 import { DRIVER_GRAPH } from "./driverGraph";
 import { buildGraph, drawBySlot } from "./primitiveGraph";
 import type { BuiltGraph, SlotColors, SlotDraw } from "./primitiveGraph";
-import { BALL_RADIUS } from "./BallSwarm";
 
 /**
- * The hero cart: chassis, canopy, a rider at the wheel, and a turret bolted to the roof whose
- * barrel *is* a golf club -- a shaft with the club head as the muzzle. Built to concept images 01
- * (form language), 03 (chase cam) and 04 (recoil launch).
+ * The hero cart: chassis, canopy, a rider at the wheel, and the Range Cannon on the roof -- a red
+ * pneumatic ball gun with a barrel kit per club (docs/superpowers/specs/2026-12-14-shooting-rigs-design.md
+ * §3.2). Built to concept images 01 (form language), 03 (chase cam), 04 (recoil launch) and 14.
  *
  * The geometry is not written here. It is authored in Blender and exported as parameter graphs
- * (`graphs/cart.json` and `graphs/driver.json`, `ASSET_PIPELINE.md` section 4), and this class
- * does what it always did: pose them. No mesh data crosses the line, so `AGENTS.md`'s
- * procedural-primitives rule is intact.
+ * (`graphs/cart.json`, `graphs/cannon.json` and `graphs/driver.json`, `ASSET_PIPELINE.md` section
+ * 4), and this class does what it always did: pose them. No mesh data crosses the line, so
+ * `AGENTS.md`'s procedural-primitives rule is intact.
  *
  * Render-facing only: it owns no Rapier body and no authoritative state. Every frame it is handed
  * a snapshot from `sim/entities/Cart.ts` and poses itself to match.
  *
- * The barrel's elevation is the equipped club's own `loftDeg`, and the muzzle sits at
- * `TURRET_GEOMETRY.barrelLength` along it. Both come from the sim so the club head the player
- * sees is exactly where `computeMuzzle` says the ball leaves from -- there is one set of numbers,
- * not a visual copy that can drift out of step with the ballistics. `cartGraph.test.ts` asserts
- * the exported graph still agrees with them.
+ * The cannon pitches to the equipped club's own `loftDeg`, and each kit's muzzle is where
+ * `sim/cannon.ts`'s `MUZZLE` says. Both come from the sim, so the barrel the player sees is exactly
+ * where `computeMuzzle` says the ball leaves from -- one set of numbers, not a visual copy that can
+ * drift out of step with the ballistics. `cannonGraph.test.ts` and `GolfClub.test.ts` hold them.
  */
 
-/** Node names the pose code addresses. The graph is generated, so a rename in Blender has to
+/** Node names the pose code addresses. The graphs are generated, so a rename in Blender has to
  *  surface as a loud failure here rather than a cart that silently stops aiming. */
 const TURRET_PIVOT = "turret_pivot";
-const BARREL_PITCH = "barrel_pitch";
-const SWING_ARM = "swing_arm";
-const HOUSING_PITCH = "housing_pitch";
-const HEAD_SLOT = "head_slot";
 
-const HEAD_NODES: Readonly<Record<ClubType, string>> = {
-  [ClubType.Putter]: "head_putter",
-  [ClubType.Iron]: "head_iron",
-  [ClubType.Driver]: "head_driver",
+const KIT_NODES: Readonly<Record<ClubType, string>> = {
+  [ClubType.Putter]: BARREL_KITS.putter,
+  [ClubType.Iron]: BARREL_KITS.iron,
+  [ClubType.Driver]: BARREL_KITS.driver,
 };
 
 /**
- * The swing, in seconds and radians rather than in fractions of a reload.
+ * The cannon's motion, in seconds, metres and radians. Render-only: none of it moves a shot.
  *
- * Seconds because a swing is a swing: the putter reloads in 0.4 s and the driver in 2.2 s, so a
- * fixed *fraction* of the reload would make the driver's swing five times the slower of the two,
- * which reads as the heavy club being wielded by someone underwater. Charging is what takes
- * longer with a driver; swinging is not.
+ * Everything is derived each frame from the two numbers the sim already publishes, the gauge and
+ * how far through the reload the cart is, so there is nothing for a render frame to get out of
+ * step with.
  */
-export const SWING = {
-  /**
-   * Backswing travel at full charge, 100 degrees, which is what `swing-sequence-01.jpg` draws.
-   * Not the ~200 of a real golf swing, because address here is a raised gun barrel rather than a
-   * club head at a ball on the ground: 200 from this start buries the club behind and below the
-   * cart, where the chase camera is.
-   */
-  backswingRadians: 1.75,
-  /**
-   * How far past impact the club carries through before it settles back to address.
-   *
-   * Capped by the cart, not by taste, and the cap is tighter than it looks. The binding club is
-   * the **putter**, not the driver: it addresses at 3 degrees of loft rather than 13, so for the
-   * same rotation of `swing_arm` its head is 10 degrees further below horizontal and it reaches
-   * the roof first. At the shipped pivot the shaft touches the canopy's front edge at 0.71 rad;
-   * 0.65 leaves 4.7 cm of daylight at the closest point of the whole swing, on every club.
-   *
-   * Paired with the 0.25 tilt authored on `swing_yoke` in Blender and with
-   * `TURRET_GEOMETRY.pivotHeight`/`pivotForward` -- change any one and re-run the clearance test
-   * in `GolfClub.test.ts`, which is what measured this.
-   */
-  followThroughRadians: 0.65,
-  /**
-   * How much of the swing the housing takes up on its trunnion, as a fraction of the club's own
-   * angle. `swing-sequence-01.jpg` tips the whole housing back into the backswing rather than
-   * swinging a club inside a housing that stays put, and that is what makes the mechanism legible
-   * at a glance.
-   *
-   * Cosmetic by construction: `housing_pitch` is a *sibling* of `barrel_pitch` in the graph, so
-   * no value here can move the muzzle. `GolfClub.test.ts` holds that.
-   */
-  housingShare: 0.35,
-  /** Top of the backswing down to impact. Short on purpose: see `swingAngle`. */
-  downswingSeconds: 0.09,
-  followThroughSeconds: 0.22,
-  /** Even an uncharged tap swings this much, so a shot is never a club that does not move. */
-  minBackswing: 0.25,
+export const CANNON_MOTION = {
+  /** How far the body kicks back along the barrel on a shot, m. */
+  recoilM: 0.13,
+  /** Seconds the kick takes to reach full travel: a snap. */
+  kickSeconds: 0.05,
+  /** Seconds the body then takes to run home. */
+  returnSeconds: 0.3,
+  /** The needle's angle on an empty gauge and on a full one, which sits in the green. */
+  needleEmptyRad: (-130 * Math.PI) / 180,
+  needleFullRad: (45 * Math.PI) / 180,
+  /** Where the needle rests between shots, as a gauge reading: a little pressure in the line. */
+  needleIdle: 0.25,
+  /** Held past the flush window, the needle runs on into the red. */
+  needleOver: 1.2,
+  /** The gatling turns one tube to the top per shot. */
+  gatlingTurnRad: (2 * Math.PI) / 3,
+  /** Seconds that turn takes. */
+  feedSeconds: 0.18,
 } as const;
 
 /**
- * The swing angle for one frame, in radians about `swing_arm`'s local X.
- *
- * Pure, and separated from the class so the frame that matters can be asserted directly:
- * **at impact this returns exactly 0**, which is what puts the club head back on the barrel axis
- * where `computeMuzzle` says the ball originates.
- *
- * Negative winds the club up and back over the turret; positive carries it down and through.
- *
- * One artifact is deliberate and worth knowing. The sim fires on the *release* edge, so the ball
- * leaves at `reload01 = 0` -- the top of the backswing -- and the downswing plays over the ball's
- * first ~0.09 s of flight. At roughly five frames, and with the ball 3 m out by the time the club
- * reaches impact, it reads as "just struck" from the 6.5 m chase camera. Making it literally true
- * would mean delaying `Cart.fire` by `downswingSeconds`, which buys accuracy with input latency
- * on every shot; the controls were asked to stay as they are. `downswingSeconds` is the one knob
- * a play session should turn if this reads wrong.
+ * How far back the body is, 0..1 of `recoilM`, `seconds` after a shot: a snap back, then an
+ * easing run home. Infinity is at rest.
  */
-export function swingAngle(
-  charge01: number,
-  reload01: number,
-  reloadSeconds: number,
-  chargeAtRelease01: number,
-): number {
-  if (charge01 > 0) return -SWING.backswingRadians * backswingScale(charge01);
-  if (reload01 >= 1) return 0;
-
-  const top = -SWING.backswingRadians * backswingScale(chargeAtRelease01);
-  const impact = Math.min(SWING.downswingSeconds / reloadSeconds, 0.5);
-  const settled = Math.min((SWING.downswingSeconds + SWING.followThroughSeconds) / reloadSeconds, 1);
-
-  if (reload01 < impact) {
-    // Accelerating into the ball rather than easing into it: `1 - t^2` is fast at the start of
-    // the window and slowest as it arrives, which is the wrong way round for a swing, so the
-    // curve is squared on the remaining travel instead.
-    const t = reload01 / impact;
-    return top * (1 - t) * (1 - t);
-  }
-  if (reload01 < settled) {
-    // Out past impact, over the top of the follow-through and back to address in one arc.
-    const t = (reload01 - impact) / Math.max(settled - impact, 1e-6);
-    return SWING.followThroughRadians * Math.sin(t * Math.PI);
-  }
-  return 0;
+export function recoilTravel(seconds: number): number {
+  if (!(seconds >= 0) || seconds >= CANNON_MOTION.kickSeconds + CANNON_MOTION.returnSeconds) return 0;
+  if (seconds < CANNON_MOTION.kickSeconds) return seconds / CANNON_MOTION.kickSeconds;
+  const t = (seconds - CANNON_MOTION.kickSeconds) / CANNON_MOTION.returnSeconds;
+  return (1 - t) * (1 - t);
 }
 
-function backswingScale(charge01: number): number {
-  const c = clamp01(charge01);
-  return SWING.minBackswing + (1 - SWING.minBackswing) * c;
+/**
+ * The gauge needle's angle for one frame. Filling, it reads the gauge; held past the flush window
+ * it runs on into the red; with nothing held it settles back to idle over the reload, as the line
+ * repressurises.
+ */
+export function needleAngle(gauge01: number, reload01: number, flushReady: boolean): number {
+  let reading: number;
+  if (gauge01 > 0) reading = gauge01 >= 1 && !flushReady ? CANNON_MOTION.needleOver : gauge01;
+  else reading = CANNON_MOTION.needleIdle * clamp01(reload01);
+  return CANNON_MOTION.needleEmptyRad + (CANNON_MOTION.needleFullRad - CANNON_MOTION.needleEmptyRad) * reading;
 }
 
 /** The four wheels, each a tyre with its rim as a child. */
@@ -165,18 +113,23 @@ export function wheelSteer(alongM: number, turnRad: number, crawlM: number): num
 }
 
 /**
- * Every cart node something poses at runtime: the turret's yaw, the loft, the swing, the housing,
- * the heads that swap `visible`, the slot the loaded ball rides in, and the wheels. `drawBySlot`
- * merges everything else into these, so a node missing from here would be drawn frozen at rest.
+ * Every cart node something poses at runtime: the turret's yaw and the wheels. `drawBySlot` merges
+ * everything else into these, so a node missing from here would be drawn frozen at rest.
  */
-const POSED_NODES: readonly string[] = [
-  TURRET_PIVOT,
-  BARREL_PITCH,
-  SWING_ARM,
-  HOUSING_PITCH,
-  HEAD_SLOT,
-  ...Object.values(HEAD_NODES),
-  ...WHEEL_NODES,
+const POSED_NODES: readonly string[] = [TURRET_PIVOT, ...WHEEL_NODES];
+
+/**
+ * Every cannon node something poses: the pitch, the recoil, the needle, the hopper whose balls come
+ * and go, and the barrel kits that swap `visible`. The drum ears are left out, merged into the
+ * pitch frame they ride on: spinning them would cost four draws a cart for a detail the chase camera
+ * barely sees, on a game that has to run on a phone.
+ */
+const CANNON_POSED: readonly string[] = [
+  CANNON_NODES.pitch,
+  CANNON_NODES.recoil,
+  CANNON_NODES.needle,
+  CANNON_NODES.hopper,
+  ...Object.values(KIT_NODES),
 ];
 
 export interface GolfClubOptions {
@@ -186,6 +139,8 @@ export interface GolfClubOptions {
 
 export class GolfClub extends THREE.Group {
   private readonly graph: BuiltGraph;
+  /** The Range Cannon, hung under `turret_pivot`. Its own graph: see `cannonGraph.ts`. */
+  private readonly cannon: BuiltGraph;
   private readonly rider: BuiltGraph | null;
   /**
    * What is actually drawn: one mesh per material slot per posed part, from geometry every cart
@@ -194,31 +149,22 @@ export class GolfClub extends THREE.Group {
    */
   private readonly draws: SlotDraw[] = [];
   private readonly turretPivot: THREE.Object3D;
-  /** Pitches the barrel to the equipped club's loft. Separate from the yaw pivot above it. */
-  private readonly barrelPitch: THREE.Object3D;
-  /**
-   * Swings the club through the shot. Sits *below* `barrelPitch`, and below the tilted
-   * `swing_yoke` that gives the swing its plane, so a swing angle of zero is a no-op on where the
-   * muzzle points. That ordering is the whole reason the animation is safe to add.
-   */
-  private readonly swingArm: THREE.Object3D;
-  /**
-   * The turret housing, tipping back on its trunnion as the club goes up. A *sibling* of
-   * `barrelPitch`, not an ancestor of it, which is what makes it safe: it is drawn by the swing
-   * and cannot be read by it.
-   */
-  private readonly housingPitch: THREE.Object3D;
-  private readonly heads: Readonly<Record<ClubType, THREE.Object3D>>;
-  private readonly loadedBall: THREE.Mesh;
-  private readonly ballGeometry: THREE.SphereGeometry;
-  private readonly ballMaterial: THREE.MeshStandardMaterial;
+  /** Pitches the cannon to the equipped club's loft. */
+  private readonly pitch: THREE.Object3D;
+  /** Slides the body, hopper, gauge and barrel kit back along the barrel on a shot. */
+  private readonly recoil: THREE.Object3D;
+  private readonly needle: THREE.Object3D;
+  private readonly kits: Readonly<Record<ClubType, THREE.Object3D>>;
+  /** The balls heaped in the hopper: shown while the cart has ammo. */
+  private readonly hopperBalls: THREE.Object3D;
   private equippedClub: ClubType;
   /**
-   * How hard the last shot was hit. The sim clears `charge` the instant it fires, so the
-   * downswing has nothing left to tell it how far back the club had been taken -- that is
-   * animation state, and it lives here rather than being added to `Cart` for the renderer's sake.
+   * Shots seen go off, counted from the reload restarting. The gatling's turn accumulates one tube
+   * per shot, and that is animation state: it lives here rather than in `Cart` for the renderer's
+   * sake.
    */
-  private chargeAtRelease = 0;
+  private feeds = 0;
+  private lastReload01 = 1;
   /**
    * The wheels as drawn: one tyre and one rim `InstancedMesh`, four instances each, on the slots'
    * own materials so a tyre or rim cosmetic still repaints them. The wheel nodes' own merged
@@ -241,40 +187,43 @@ export class GolfClub extends THREE.Group {
 
     this.graph = buildGraph(CART_GRAPH, slotColors);
     this.add(this.graph.root);
+    this.turretPivot = this.requireNode(this.graph, TURRET_PIVOT);
+    // Merged before the cannon is hung on the turret: the merge takes every mesh under the graph's
+    // root, and run after, it folds a second, frozen copy of the cannon into the turret's draws.
+    this.draws.push(drawBySlot(CART_GRAPH, this.graph, POSED_NODES));
+
+    // The cannon sits on the yaw ring at the ring's own origin, so it turns with the turret. The
+    // same paint goes in: the loadout's `turret_housing` and `turret_barrel` are the cannon's now.
+    this.cannon = buildGraph(CANNON_GRAPH, slotColors);
+    this.turretPivot.add(this.cannon.root);
+    this.draws.push(drawBySlot(CANNON_GRAPH, this.cannon, CANNON_POSED));
 
     // The rider is his own graph with his own four material slots, so a chassis repaint cannot
-    // reach his trousers and `cartGraph.test.ts`'s exact-nine-slots assertion still holds.
+    // reach his trousers and `cartGraph.test.ts`'s slot assertions still hold.
     this.rider = options.rider === false ? null : buildGraph(DRIVER_GRAPH);
     if (this.rider) this.add(this.rider.root);
-
-    this.draws.push(drawBySlot(CART_GRAPH, this.graph, POSED_NODES));
     // The rider is never posed, so the whole of him merges into his root, one draw per slot.
     if (this.rider) this.draws.push(drawBySlot(DRIVER_GRAPH, this.rider, []));
 
-    this.turretPivot = this.requireNode(TURRET_PIVOT);
-    this.barrelPitch = this.requireNode(BARREL_PITCH);
-    this.swingArm = this.requireNode(SWING_ARM);
-    this.housingPitch = this.requireNode(HOUSING_PITCH);
-    this.heads = {
-      [ClubType.Putter]: this.requireNode(HEAD_NODES[ClubType.Putter]),
-      [ClubType.Iron]: this.requireNode(HEAD_NODES[ClubType.Iron]),
-      [ClubType.Driver]: this.requireNode(HEAD_NODES[ClubType.Driver]),
+    this.pitch = this.requireNode(this.cannon, CANNON_NODES.pitch);
+    this.recoil = this.requireNode(this.cannon, CANNON_NODES.recoil);
+    this.needle = this.requireNode(this.cannon, CANNON_NODES.needle);
+    this.kits = {
+      [ClubType.Putter]: this.requireNode(this.cannon, KIT_NODES[ClubType.Putter]),
+      [ClubType.Iron]: this.requireNode(this.cannon, KIT_NODES[ClubType.Iron]),
+      [ClubType.Driver]: this.requireNode(this.cannon, KIT_NODES[ClubType.Driver]),
     };
+    const hopper = this.requireNode(this.cannon, CANNON_NODES.hopper);
+    const balls = hopper.children.find((c) => c.name === `merged:${CANNON_NODES.hopper}:ball`);
+    if (!balls) throw new Error(`cannon graph: the hopper "${CANNON_NODES.hopper}" has no balls to show`);
+    this.hopperBalls = balls;
+    this.hopperBalls.visible = false;
 
-    // All three heads ship in the graph and only the equipped one is drawn. Toggling `visible`
-    // rather than rebuilding geometry matters because `main.ts` assigns the club every frame:
-    // the old build-and-dispose path made a club swap a geometry churn.
+    // All three kits ship in the graph and only the equipped one is drawn. Toggling `visible`
+    // rather than rebuilding geometry matters because the renderer assigns the club every frame.
     this.showOnly(initialClub);
-
-    this.ballGeometry = new THREE.SphereGeometry(BALL_RADIUS, 16, 12);
-    this.ballMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
-    this.loadedBall = new THREE.Mesh(this.ballGeometry, this.ballMaterial);
-    this.loadedBall.position.set(0, 0.22, 0.04);
-    this.loadedBall.visible = false;
-    // Not part of the graph: the round riding the club head is transient state, not cart geometry.
-    this.requireNode(HEAD_SLOT).add(this.loadedBall);
-
     this.applyLoft(initialClub);
+    this.setCannon(0, 1);
     this.buildWheels();
   }
 
@@ -283,7 +232,7 @@ export class GolfClub extends THREE.Group {
    * every wheel's: the four are the same primitives in the same frame, only placed apart.
    */
   private buildWheels(): void {
-    const first = this.requireNode(WHEEL_NODES[0]);
+    const first = this.requireNode(this.graph, WHEEL_NODES[0]);
     const parent = first.parent!;
     for (const slot of ["tires", "rims"]) {
       const merged = first.children.find((c) => c.name === `merged:${WHEEL_NODES[0]}:${slot}`) as THREE.Mesh | undefined;
@@ -294,7 +243,7 @@ export class GolfClub extends THREE.Group {
       this.wheelDraws.push(draw);
     }
     for (const name of WHEEL_NODES) {
-      const wheel = this.requireNode(name);
+      const wheel = this.requireNode(this.graph, name);
       this.wheelRest.push({ position: wheel.position.clone(), quaternion: wheel.quaternion.clone() });
       // Its own merged tyre and rim are not drawn; the rig node itself stays, for tests that measure it.
       for (const child of wheel.children) if (child.name.startsWith("merged:")) child.visible = false;
@@ -324,7 +273,7 @@ export class GolfClub extends THREE.Group {
     for (const draw of this.wheelDraws) draw.instanceMatrix.needsUpdate = true;
   }
 
-  /** Swap the visible club head. Stats live in physics/Ballistics.ts; this only changes the look. */
+  /** Swap the barrel kit and pitch to its loft. Stats live in physics/Ballistics.ts; this is the look. */
   setClub(club: ClubType): void {
     if (club === this.equippedClub) return;
     this.equippedClub = club;
@@ -338,34 +287,37 @@ export class GolfClub extends THREE.Group {
   }
 
   /**
-   * Pose the swing from the two numbers the sim already publishes.
-   *
-   * `charge01` in [0,1] is the shot winding up; `reload01` in [0,1] is how far through the
-   * reload the cart is, so 0 is the frame the shot went off and 1 is ready to fire again.
-   * Together they cover the whole cycle -- backswing, downswing, follow-through, address --
-   * with no new state in `Cart` and nothing for a render frame to get out of step with.
+   * Pose the cannon from what the sim already publishes: `gauge01` is the pressure gauge filling,
+   * `reload01` in [0,1] is how far through the reload the cart is -- 0 is the frame the shot went
+   * off and 1 is ready again -- and `flushReady` says the flush window is open. The body kicks back
+   * and runs home, the gatling turns a fresh tube to the top, and the needle reads the gauge.
    */
-  setSwing(charge01: number, reload01: number): void {
-    if (charge01 > 0) this.chargeAtRelease = clamp01(charge01);
-    const reloadSeconds = CLUB_STATS[this.equippedClub].reloadSeconds;
-    const angle = swingAngle(charge01, reload01, reloadSeconds, this.chargeAtRelease);
-    this.swingArm.rotation.x = angle;
-    this.housingPitch.rotation.x = angle * SWING.housingShare;
+  setCannon(gauge01: number, reload01: number, flushReady = false): void {
+    // A reload that restarted since the last frame is a shot that went off.
+    if (reload01 < this.lastReload01 - 1e-6) this.feeds++;
+    this.lastReload01 = reload01;
+    const seconds = reload01 >= 1 ? Infinity : reload01 * CLUB_STATS[this.equippedClub].reloadSeconds;
+    this.recoil.position.z = -CANNON_MOTION.recoilM * recoilTravel(seconds);
+    const feed = Math.min(1, seconds / CANNON_MOTION.feedSeconds);
+    this.kits[ClubType.Putter].rotation.z = CANNON_MOTION.gatlingTurnRad * (this.feeds - 1 + easeInOut(feed));
+    this.needle.rotation.z = needleAngle(gauge01, reload01, flushReady);
   }
 
-  /** Shows the ball riding on the club head, ready to be fired. */
+  /** Shows the balls heaped in the hopper: the cart has ammo to fire. */
   setBallLoaded(loaded: boolean): void {
-    this.loadedBall.visible = loaded;
+    this.hopperBalls.visible = loaded;
   }
 
   /**
-   * Repaints one material slot. A slot's material is shared by every part using it, so this is a
-   * single colour write and not a tree walk -- which is what lets the clubhouse preview a paint
-   * live while the turntable spins. The rider's slots are deliberately not reachable: they share
-   * no names with the cart's eight.
+   * Repaints one material slot, on the cart and the cannon alike: the turret's two slots are the
+   * cannon's now. A slot's material is shared by every part using it, so this is a single colour
+   * write and not a tree walk -- which is what lets the clubhouse preview a paint live while the
+   * turntable spins. The rider's slots are deliberately not reachable: they share no names with
+   * the cart's.
    */
   setSlotColor(slot: string, color: number): void {
     this.graph.setSlotColor(slot, color);
+    this.cannon.setSlotColor(slot, color);
   }
 
   /**
@@ -379,7 +331,7 @@ export class GolfClub extends THREE.Group {
 
   /** Applies a whole cosmetic at once. Slots the graph does not declare are ignored. */
   setSlotColors(colors: SlotColors): void {
-    for (const [slot, color] of Object.entries(colors)) this.graph.setSlotColor(slot, color);
+    for (const [slot, color] of Object.entries(colors)) this.setSlotColor(slot, color);
   }
 
   /** Call once before this instance is discarded: frees geometries/materials, per AGENTS.md. */
@@ -391,17 +343,17 @@ export class GolfClub extends THREE.Group {
     }
     for (const draw of this.draws) draw.dispose();
     this.graph.dispose();
+    this.cannon.dispose();
     this.rider?.dispose();
-    this.ballGeometry.dispose();
-    this.ballMaterial.dispose();
   }
 
-  private requireNode(name: string): THREE.Object3D {
-    const node = this.graph.named.get(name);
+  private requireNode(graph: BuiltGraph, name: string): THREE.Object3D {
+    const node = graph.named.get(name);
     if (!node) {
       throw new Error(
-        `cart graph is missing the node "${name}" the renderer poses. Re-export from Blender with ` +
-          `that object present, or update GolfClub.ts if it was deliberately renamed.`,
+        `${graph === this.cannon ? "cannon" : "cart"} graph is missing the node "${name}" the renderer ` +
+          `poses. Re-export from Blender with that object present, or update GolfClub.ts if it was ` +
+          `deliberately renamed.`,
       );
     }
     return node;
@@ -409,16 +361,16 @@ export class GolfClub extends THREE.Group {
 
   private showOnly(club: ClubType): void {
     for (const type of [ClubType.Putter, ClubType.Iron, ClubType.Driver]) {
-      this.heads[type].visible = type === club;
+      this.kits[type].visible = type === club;
     }
   }
 
   /**
-   * Negative X-rotation lifts a +Z-facing barrel, so the putter lies nearly flat at 3 deg and the
-   * iron cocks up at 22 deg. The player can read the club from across the fairway.
+   * Negative X-rotation lifts a +Z-facing barrel: Putt-Putt dips 4 deg at the turf, the lob mortar
+   * cocks up 30 and Big Dog sits at 7. The player can read the club from across the fairway.
    */
   private applyLoft(club: ClubType): void {
-    this.barrelPitch.rotation.x = -((CLUB_STATS[club].loftDeg * Math.PI) / 180);
+    this.pitch.rotation.x = -((CLUB_STATS[club].loftDeg * Math.PI) / 180);
   }
 }
 
@@ -455,4 +407,8 @@ const ONE = new THREE.Vector3(1, 1, 1);
 
 function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
+}
+
+function easeInOut(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
 }

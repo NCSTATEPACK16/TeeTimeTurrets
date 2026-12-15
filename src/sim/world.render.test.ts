@@ -48,10 +48,9 @@ describe("pooled ball snapshots", () => {
   it("seeds the previous transform on the tick a slot activates, so a spawning ball has no stale prior position to lerp from", async () => {
     const sim = await Sim.create(ground, { botCount: 0 });
     const intent = neutralIntent();
+    // The cart starts with the putter, which fires on the tick the trigger goes down: this one.
     intent.fire = true;
     sim.step(intent);
-    intent.fire = false;
-    sim.step(intent); // fires on this tick's release edge, per Cart's charge-and-release model
 
     let activeIndex = -1;
     for (let i = 0; i < POOL_SIZE; i++) {

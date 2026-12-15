@@ -1,5 +1,5 @@
-/** What a marker marks: the player's ball connecting, or a cart the player killed. */
-export type MarkerKind = "hit" | "kill";
+/** What a marker marks: the player's ball connecting, a cart the player killed, or a flushed shot. */
+export type MarkerKind = "hit" | "kill" | "flush";
 
 /**
  * Hit markers (UI-SPEC H11, image 00): the little `+50` / `DIRECT HIT!` / `ENEMY DOWN` callouts
@@ -18,6 +18,7 @@ export type MarkerKind = "hit" | "kill";
 const VARIANT: Record<MarkerKind, string> = {
   hit: "hit-marker--hit",
   kill: "hit-marker--kill",
+  flush: "hit-marker--flush",
 };
 
 export class HitMarkers {
@@ -31,7 +32,7 @@ export class HitMarkers {
   }
 
   /** Spawns one marker at a screen pixel position. `screenX/Y` come from `projectToScreen`;
-   *  `label` is what the hit earned (`hitFeedback.markerLabel`). */
+   *  `label` is what the hit did (`hitFeedback.hitLabel`, `killLabel`). */
   spawn(kind: MarkerKind, label: string, screenX: number, screenY: number): void {
     const node = document.createElement("div");
     node.className = `hit-marker ${VARIANT[kind]}`;

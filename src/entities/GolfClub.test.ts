@@ -1,167 +1,108 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { GolfClub, SWING, WHEEL_STEER_LOCK, placeCart, swingAngle, wheelSteer } from "./GolfClub";
+import { CANNON_MOTION, GolfClub, WHEEL_STEER_LOCK, needleAngle, placeCart, recoilTravel, wheelSteer } from "./GolfClub";
+import { BARREL_KITS, CANNON_NODES, MUZZLE_NODES } from "./cannonGraph";
 import { CLUB_STATS, ClubType } from "../physics/Ballistics";
-import { Cart, CART_COLLIDER, TURRET_GEOMETRY, computeMuzzle } from "../sim/entities/Cart";
+import { Cart, CART_COLLIDER, computeMuzzle } from "../sim/entities/Cart";
 
 /**
- * The swing is a render-only animation over a rig the *simulation* owns the ends of:
- * `computeMuzzle` puts a shot at `barrelLength` along the lofted barrel from a pivot at
- * `pivotHeight`. So the one thing these tests exist for is the frame the ball leaves.
- *
- * `swing_yoke` and `swing_arm` sit BELOW `barrel_pitch` precisely so that a swing angle of zero
- * is a no-op on the muzzle. Anything that breaks that -- a rig re-parented above the loft node,
- * a follow-through that has not returned to address by the time the next shot fires -- makes the
- * ball leave from somewhere the player is not looking, and reads as a physics bug.
+ * The cannon's motion is a render-only animation over a rig the *simulation* owns the ends of:
+ * `computeMuzzle` puts a shot at the equipped barrel kit's muzzle (`sim/cannon.ts` `MUZZLE`),
+ * pitched to the club's loft on trunnions over the yaw ring. So the one thing these tests exist for
+ * is the frame the ball leaves: on it, the muzzle the player sees has to be where the sim says.
  */
 
-const BARREL_PITCH = "barrel_pitch";
-const HEAD_SLOT = "head_slot";
+const CLUBS = [ClubType.Putter, ClubType.Iron, ClubType.Driver] as const;
+const KIT: Readonly<Record<ClubType, string>> = {
+  [ClubType.Putter]: BARREL_KITS.putter,
+  [ClubType.Iron]: BARREL_KITS.iron,
+  [ClubType.Driver]: BARREL_KITS.driver,
+};
 
-/** Where the club head sits in the barrel's own frame. At address this must be (0, 0, length). */
-function headInBarrelFrame(cart: GolfClub): THREE.Vector3 {
-  cart.updateMatrixWorld(true);
-  const pitch = cart.getObjectByName(BARREL_PITCH);
-  const head = cart.getObjectByName(HEAD_SLOT);
-  if (!pitch || !head) throw new Error("cart graph is missing the turret nodes");
-  return pitch.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
-}
-
-describe("swingAngle", () => {
-  const reload = CLUB_STATS[ClubType.Driver].reloadSeconds;
-
-  it("is zero at address, so a cart standing still holds the club down the barrel", () => {
-    expect(swingAngle(0, 1, reload, 0)).toBe(0);
+describe("the cannon's motion", () => {
+  it("fires from a barrel at rest, kicks back, and is home before the fastest reload is up", () => {
+    // `recoilTravel(0)` is the frame the shot leaves: the muzzle has to be where the sim put it.
+    expect(recoilTravel(0)).toBe(0);
+    expect(recoilTravel(CANNON_MOTION.kickSeconds)).toBeCloseTo(1, 9);
+    expect(recoilTravel(CANNON_MOTION.kickSeconds + CANNON_MOTION.returnSeconds)).toBe(0);
+    expect(recoilTravel(Infinity)).toBe(0);
+    // A stream of putts never fires from a barrel still running home.
+    const fastest = Math.min(...CLUBS.map((club) => CLUB_STATS[club].reloadSeconds));
+    expect(CANNON_MOTION.kickSeconds + CANNON_MOTION.returnSeconds).toBeLessThanOrEqual(fastest + 1e-9);
   });
 
-  it("winds back further the longer the shot is charged", () => {
-    const quarter = swingAngle(0.25, 1, reload, 0.25);
-    const full = swingAngle(1, 1, reload, 1);
-    expect(quarter).toBeLessThan(0);
-    expect(full).toBeLessThan(quarter);
-    expect(Math.abs(full)).toBeCloseTo(SWING.backswingRadians, 2);
-  });
-
-  it("passes back through exactly zero at impact, whichever club is equipped", () => {
-    // The frame the ball leaves. `reload01` is 0 on the release edge and rises; impact is the
-    // end of the downswing, and there the club must be back on the barrel axis.
-    //
-    // Sampled from *inside* the downswing window, not at its boundary. At exactly `impact` the
-    // follow-through branch takes over and returns 0 of its own accord -- so a downswing that
-    // stopped short of the ball would have been reported as arriving on it.
-    for (const club of [ClubType.Putter, ClubType.Iron, ClubType.Driver]) {
-      const seconds = CLUB_STATS[club].reloadSeconds;
-      const impact = Math.min(SWING.downswingSeconds / seconds, 0.5);
-      expect(swingAngle(0, impact * (1 - 1e-9), seconds, 1), `${club} arriving`).toBeCloseTo(0, 6);
-      expect(swingAngle(0, impact, seconds, 1), `${club} at impact`).toBeCloseTo(0, 6);
-    }
-  });
-
-  it("takes the same wall-clock time to swing on every club, not the same fraction of reload", () => {
-    // An iron reloads in 1.1 s and a driver in 2.2 s. A fixed fraction would make the driver's
-    // swing twice as slow as the iron's, which is backwards: the swing is a swing and the reload
-    // is fetching another ball. The putter is left out on purpose: its 0.25 s pistol reload is
-    // shorter than a full swing, so its swing is compressed to fit (the `0.5` cap above).
-    const iron = CLUB_STATS[ClubType.Iron].reloadSeconds;
-    const driver = CLUB_STATS[ClubType.Driver].reloadSeconds;
-    const atOneTenthSecond = (s: number): number => swingAngle(0, 0.1 / s, s, 1);
-    expect(atOneTenthSecond(iron)).toBeCloseTo(atOneTenthSecond(driver), 2);
-  });
-
-  it("finishes the follow-through and returns to address before the reload ends", () => {
-    expect(swingAngle(0, 1, reload, 1)).toBe(0);
-    // Somewhere in the follow-through window the club is past impact on the far side.
-    const impact = SWING.downswingSeconds / reload;
-    const midFollow = impact + (SWING.followThroughSeconds / reload) * 0.5;
-    expect(swingAngle(0, midFollow, reload, 1)).toBeGreaterThan(0.5);
+  it("reads the gauge, sits in the green while a flush is on, and runs into the red past it", () => {
+    const idle = needleAngle(0, 1, false);
+    const half = needleAngle(0.5, 1, false);
+    const flush = needleAngle(1, 1, true);
+    const over = needleAngle(1, 1, false);
+    expect(idle).toBeLessThan(half);
+    expect(half).toBeLessThan(flush);
+    expect(flush).toBeCloseTo(CANNON_MOTION.needleFullRad, 9);
+    expect(over).toBeGreaterThan(flush);
   });
 });
 
-describe("GolfClub poses the exported rig", () => {
-  it("lays the club along the barrel's own lofted direction, with no lateral lean", () => {
-    // The assertion the swing rig had to be built around, and the one distance alone cannot
-    // make: a swing node bolted ABOVE the loft node still measures barrelLength from the pivot,
-    // but applies the loft inside a tilted frame -- so the barrel elevates sideways and the ball
-    // leaves at an angle to where the club points. Direction is what catches that.
-    //
-    // Measured from `barrel_pitch`, not from `pivotHeight`. Those are 0.26 m apart on the
-    // shipped model, which is a real disagreement with `computeMuzzle` -- the ball originates
-    // 0.26 m below the club head the player sees. It predates the swing and closing it means
-    // moving a sim constant and re-validating ballistics; see docs/HANDOFF.md.
-    for (const club of [ClubType.Putter, ClubType.Iron, ClubType.Driver]) {
-      const cart = new GolfClub(club);
-      cart.setAimYaw(0);
-      cart.setSwing(0, 1);
-      cart.updateMatrixWorld(true);
+describe("GolfClub poses the cannon", () => {
+  it.each(CLUBS)("pitches to the %s's loft and shows that club's barrel kit alone", (club) => {
+    const model = new GolfClub(club === ClubType.Driver ? ClubType.Putter : ClubType.Driver);
+    model.setClub(club);
+    const pitch = model.getObjectByName(CANNON_NODES.pitch)!;
+    expect(pitch.rotation.x).toBeCloseTo(-(CLUB_STATS[club].loftDeg * Math.PI) / 180, 9);
+    for (const other of CLUBS) expect(model.getObjectByName(KIT[other])!.visible, other).toBe(other === club);
+    model.dispose();
+  });
 
-      const pitch = cart.getObjectByName(BARREL_PITCH)!.getWorldPosition(new THREE.Vector3());
-      const head = cart.getObjectByName(HEAD_SLOT)!.getWorldPosition(new THREE.Vector3());
-      const along = head.sub(pitch);
-      const loft = (CLUB_STATS[club].loftDeg * Math.PI) / 180;
+  it("kicks the body back on a shot and has it home by the next", () => {
+    const model = new GolfClub(ClubType.Driver);
+    const recoil = model.getObjectByName(CANNON_NODES.recoil)!;
+    const reload = CLUB_STATS[ClubType.Driver].reloadSeconds;
+    model.setCannon(0, 0); // the shot goes off
+    expect(recoil.position.z).toBeCloseTo(0, 9);
+    model.setCannon(0, CANNON_MOTION.kickSeconds / reload);
+    expect(recoil.position.z).toBeCloseTo(-CANNON_MOTION.recoilM, 6);
+    model.setCannon(0, 1);
+    expect(recoil.position.z).toBeCloseTo(0, 9);
+    model.dispose();
+  });
 
-      expect(along.length(), `${club} reach`).toBeCloseTo(TURRET_GEOMETRY.barrelLength, 4);
-      expect(along.x, `${club} lateral`).toBeCloseTo(0, 5);
-      expect(along.z, `${club} forward`).toBeCloseTo(Math.cos(loft) * TURRET_GEOMETRY.barrelLength, 4);
-      expect(along.y, `${club} rise`).toBeCloseTo(Math.sin(loft) * TURRET_GEOMETRY.barrelLength, 4);
-      cart.dispose();
+  it("turns Putt-Putt's gatling one tube to the top per putt", () => {
+    const model = new GolfClub(ClubType.Putter);
+    const gatling = model.getObjectByName(BARREL_KITS.putter)!;
+    const settled = CANNON_MOTION.feedSeconds / CLUB_STATS[ClubType.Putter].reloadSeconds;
+    expect(gatling.rotation.z).toBeCloseTo(0, 9);
+    for (const shot of [1, 2]) {
+      model.setCannon(0, 0);
+      model.setCannon(0, settled);
+      expect(gatling.rotation.z, `putt ${shot}`).toBeCloseTo(shot * CANNON_MOTION.gatlingTurnRad, 6);
     }
+    model.dispose();
   });
 
-  it("leaves the muzzle exactly where computeMuzzle says it is, at address", () => {
-    const cart = new GolfClub(ClubType.Driver);
-    cart.setSwing(0, 1);
-    const local = headInBarrelFrame(cart);
-
-    expect(local.x).toBeCloseTo(0, 5);
-    expect(local.y).toBeCloseTo(0, 5);
-    expect(local.z).toBeCloseTo(TURRET_GEOMETRY.barrelLength, 5);
-    cart.dispose();
-  });
-
-  it("takes the club right off that axis mid-backswing", () => {
-    const cart = new GolfClub(ClubType.Driver);
-    cart.setSwing(1, 1);
-    const local = headInBarrelFrame(cart);
-
-    // Still barrelLength from the pivot -- a swing is a rotation -- but nowhere near the barrel.
-    expect(local.length()).toBeCloseTo(TURRET_GEOMETRY.barrelLength, 4);
-    expect(local.z).toBeLessThan(0);
-    expect(Math.abs(local.x)).toBeGreaterThan(0.2);
-    cart.dispose();
-  });
-
-  it("is back on the barrel axis at the impact frame after a full-charge shot", () => {
-    const cart = new GolfClub(ClubType.Driver);
-    cart.setSwing(1, 1); // charged to the top
-    cart.setSwing(0, 0); // released: the ball leaves on this frame
-    const impact = SWING.downswingSeconds / CLUB_STATS[ClubType.Driver].reloadSeconds;
-    cart.setSwing(0, impact);
-
-    const local = headInBarrelFrame(cart);
-    expect(local.z).toBeCloseTo(TURRET_GEOMETRY.barrelLength, 4);
-    cart.dispose();
+  it("heaps balls in the hopper only while the cart has ammo", () => {
+    const model = new GolfClub(ClubType.Iron);
+    const balls = model.getObjectByName(`merged:${CANNON_NODES.hopper}:ball`)!;
+    expect(balls.visible).toBe(false);
+    model.setBallLoaded(true);
+    expect(balls.visible).toBe(true);
+    model.dispose();
   });
 });
 
-describe("the ball leaves from the club head the player is looking at", () => {
+describe("the ball leaves from the muzzle the player is looking at", () => {
   /**
-   * The check that did not exist, and the reason a 0.26 m defect shipped with the cart in PR #9.
-   *
-   * `cartGraph.test.ts` asserted the yaw ring was at `pivotHeight` and that the head was
-   * `barrelLength` from `barrel_pitch`. Both were true. Nothing asserted they were the same
-   * origin, and they were 0.26 m apart -- so every shot originated a quarter of a metre below the
-   * club head on screen. Two green tests, one real bug.
-   *
-   * So this one compares the two ends directly and in world space: what `computeMuzzle` hands
-   * the ballistics, against where `placeCart` and the exported graph put `head_slot`. Nothing in
-   * between is asserted, on purpose. It is allowed to be any rig at all as long as those agree.
+   * The check that did not exist, and the reason a 0.26 m defect shipped with the cart in PR #9:
+   * two green tests on either end of the rig and nothing asserting they met. So this one compares
+   * the two ends directly and in world space: what `computeMuzzle` hands the ballistics, against
+   * where `placeCart` and the exported graphs put the equipped kit's muzzle on the frame a shot
+   * leaves. Nothing in between is asserted, on purpose.
    */
   function drawnMuzzle(cart: Cart, model: GolfClub): THREE.Vector3 {
     placeCart(model, cart.position, cart.heading, cart.turretYaw);
     model.setClub(cart.equippedClub);
-    model.setSwing(0, 1); // at address: the pose the sim's muzzle describes
+    model.setCannon(0, 0); // the frame the shot goes off
     model.updateMatrixWorld(true);
-    return model.getObjectByName(HEAD_SLOT)!.getWorldPosition(new THREE.Vector3());
+    return model.getObjectByName(MUZZLE_NODES[cart.equippedClub])!.getWorldPosition(new THREE.Vector3());
   }
 
   function simMuzzle(cart: Cart): THREE.Vector3 {
@@ -172,17 +113,11 @@ describe("the ball leaves from the club head the player is looking at", () => {
 
   /** A cart standing on flat ground at the origin: the capsule centre is one ground offset up. */
   function standingCart(club: ClubType, heading: number, turretOffset: number): Cart {
-    const cart = new Cart({
-      club,
-      heading,
-      turretOffset,
-      position: { x: 0, y: CART_COLLIDER.groundOffset, z: 0 },
-    });
-    return cart;
+    return new Cart({ club, heading, turretOffset, position: { x: 0, y: CART_COLLIDER.groundOffset, z: 0 } });
   }
 
-  it("puts the sim's muzzle within 1 cm of the drawn club head, for every club", () => {
-    for (const club of [ClubType.Putter, ClubType.Iron, ClubType.Driver]) {
+  it("puts the sim's muzzle within 1 cm of the drawn one, for every club", () => {
+    for (const club of CLUBS) {
       const cart = standingCart(club, 0, 0);
       const model = new GolfClub(club);
       expect(drawnMuzzle(cart, model).distanceTo(simMuzzle(cart)), `${club}`).toBeLessThan(0.01);
@@ -191,17 +126,16 @@ describe("the ball leaves from the club head the player is looking at", () => {
   });
 
   it("still agrees with the turret slewed and the chassis pointing somewhere else", () => {
-    // The case a forward pivot offset is added for: once the pivot is off the yaw axis, the
-    // muzzle depends on `heading` as well as `turretYaw`, and the two are no longer the same
-    // angle. A test at heading 0 and yaw 0 cannot tell those apart.
+    // The ring is forward of the cart's centre, so the muzzle depends on `heading` as well as
+    // `turretYaw`, and the two are no longer the same angle. Heading 0, yaw 0 cannot tell them apart.
     const cases = [
-      { heading: 0.9, turretOffset: -0.6 },
-      { heading: -2.1, turretOffset: 1.3 },
-      { heading: 2.6, turretOffset: 0 },
+      { heading: 0.9, turretOffset: -0.6, club: ClubType.Driver },
+      { heading: -2.1, turretOffset: 1.3, club: ClubType.Putter },
+      { heading: 2.6, turretOffset: 0, club: ClubType.Iron },
     ];
-    for (const { heading, turretOffset } of cases) {
-      const cart = standingCart(ClubType.Driver, heading, turretOffset);
-      const model = new GolfClub(ClubType.Driver);
+    for (const { heading, turretOffset, club } of cases) {
+      const cart = standingCart(club, heading, turretOffset);
+      const model = new GolfClub(club);
       const label = `heading ${heading} offset ${turretOffset}`;
       expect(drawnMuzzle(cart, model).distanceTo(simMuzzle(cart)), label).toBeLessThan(0.01);
       model.dispose();
@@ -221,122 +155,42 @@ describe("the ball leaves from the club head the player is looking at", () => {
   });
 });
 
-describe("the club never swings through the cart it is bolted to", () => {
-  /**
-   * The pivot sits 0.55 m above the canopy with a 1.75 m club on it, so most of the lower half
-   * of the swing circle is occupied by the cart. Whether a given backswing/follow-through/plane
-   * combination clears the roof and the rider is a geometry question, and a three-quarter
-   * screenshot cannot answer it -- the camera looks from the rider's own side, so a club that
-   * has swung a metre clear of him still lands on top of him in the picture.
-   *
-   * **Every club, not just the driver.** The putter addresses at 3 degrees of loft against the
-   * driver's 13, so at the same `swing_arm` angle its head is 10 degrees lower and it is the club
-   * that reaches the roof first. A driver-only version of this test passes at follow-through
-   * values that put the putter through the canopy.
-   */
-  const CLUBS = [ClubType.Putter, ClubType.Iron, ClubType.Driver];
-
-  /**
-   * Daylight demanded between the shaft and anything solid, at the tightest point of the swing.
-   *
-   * A margin rather than mere non-intersection, for two reasons. The samples below are 25 points
-   * on a line, so a shaft that clips a corner between two of them reads as clear; and the shaft
-   * has a radius of its own (0.055 at the butt) that a centreline says nothing about. 0.03 is
-   * comfortably under the 0.047 the shipped geometry actually achieves, so this fails on a real
-   * regression rather than on rounding.
-   */
-  const CLEARANCE_M = 0.03;
-
-  function clubSamples(cart: GolfClub): THREE.Vector3[] {
-    cart.updateMatrixWorld(true);
-    const pitch = cart.getObjectByName(BARREL_PITCH)!.getWorldPosition(new THREE.Vector3());
-    const head = cart.getObjectByName(HEAD_SLOT)!.getWorldPosition(new THREE.Vector3());
-    const out: THREE.Vector3[] = [];
-    for (let i = 0; i <= 24; i++) {
-      out.push(pitch.clone().lerp(head, i / 24));
-    }
-    return out;
-  }
-
-  function solidBoxes(cart: GolfClub): { name: string; box: THREE.Box3 }[] {
-    cart.updateMatrixWorld(true);
-    const boxes: { name: string; box: THREE.Box3 }[] = [];
-    for (const name of ["canopy", "driver_torso", "driver_head", "driver_cap"]) {
-      const node = cart.getObjectByName(name);
-      if (!node) continue;
+describe("the cannon sits on the roof, never in it", () => {
+  /** Bounds of the cannon as drawn, in world space. */
+  function cannonBox(model: GolfClub): THREE.Box3 {
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const drawnLayers = new THREE.Layers();
+    const walk = (node: THREE.Object3D): void => {
+      if (!node.visible) return;
       const mesh = node as THREE.Mesh;
-      mesh.geometry.computeBoundingBox();
-      boxes.push({ name, box: mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld) });
-    }
-    return boxes;
+      if (mesh.isMesh && node.layers.test(drawnLayers)) box.expandByObject(mesh, true);
+      for (const child of node.children) walk(child);
+    };
+    walk(model.getObjectByName("cn_ring")!);
+    return box;
   }
 
-  it.each(CLUBS)("keeps the %s out of the canopy and off the rider through the whole swing", (club) => {
-    const cart = new GolfClub(club);
-    const boxes = solidBoxes(cart);
-    expect(boxes.map((b) => b.name)).toContain("canopy");
-    expect(boxes.map((b) => b.name)).toContain("driver_head");
+  it.each(CLUBS)("keeps the %s kit above the canopy, recoiled or not, wherever it points", (club) => {
+    const model = new GolfClub(club);
+    model.setBallLoaded(true);
+    const canopy = model.getObjectByName("canopy") as THREE.Mesh;
+    model.updateMatrixWorld(true);
+    canopy.geometry.computeBoundingBox();
+    const roof = canopy.geometry.boundingBox!.clone().applyMatrix4(canopy.matrixWorld).max.y;
 
-    const hits: string[] = [];
-    const check = (label: string): void => {
-      for (const point of clubSamples(cart)) {
-        for (const { name, box } of boxes) {
-          const gap = box.distanceToPoint(point); // 0 while the point is inside
-          if (gap < CLEARANCE_M) {
-            hits.push(`${label}: shaft ${gap.toFixed(3)} m from ${name}`);
-          }
-        }
+    expect(cannonBox(model).isEmpty(), "no cannon drawn, so nothing to be low").toBe(false);
+    const low: string[] = [];
+    for (const yaw of [0, 1.2, Math.PI, -2]) {
+      model.setAimYaw(yaw);
+      for (const reload of [0, CANNON_MOTION.kickSeconds / CLUB_STATS[club].reloadSeconds, 1]) {
+        model.setCannon(0, reload);
+        const bottom = cannonBox(model).min.y;
+        if (bottom < roof - 0.005) low.push(`yaw ${yaw} reload ${reload.toFixed(2)}: ${(roof - bottom).toFixed(3)} m into the roof`);
       }
-    };
-
-    // The backswing, held at every charge the player can release at.
-    for (let c = 0; c <= 1.0001; c += 0.05) {
-      cart.setSwing(c, 1);
-      check(`charge ${c.toFixed(2)}`);
     }
-    // Then the whole released swing: downswing, impact, follow-through, back to address.
-    cart.setSwing(1, 1);
-    for (let r = 0; r <= 1.0001; r += 0.005) {
-      cart.setSwing(0, r);
-      check(`reload ${r.toFixed(3)}`);
-    }
-
-    expect(hits.slice(0, 5)).toEqual([]);
-    cart.dispose();
-  });
-});
-
-describe("the turret housing tips with the swing without carrying the muzzle", () => {
-  it("pitches the housing back into the backswing", () => {
-    const cart = new GolfClub(ClubType.Driver);
-    const housing = cart.getObjectByName("housing_pitch")!;
-
-    cart.setSwing(0, 1);
-    expect(housing.rotation.x, "at address").toBeCloseTo(0, 6);
-
-    cart.setSwing(1, 1);
-    // Same sign as the club and a fraction of its travel: the housing leans into the backswing,
-    // it does not swing with it.
-    expect(housing.rotation.x).toBeLessThan(0);
-    expect(Math.abs(housing.rotation.x)).toBeCloseTo(SWING.backswingRadians * SWING.housingShare, 4);
-    expect(Math.abs(housing.rotation.x)).toBeLessThan(SWING.backswingRadians);
-    cart.dispose();
-  });
-
-  it("leaves the muzzle exactly where it was, whatever the housing does", () => {
-    // The reason `housing_pitch` is allowed to exist. Pose the swing to the top, then move the
-    // housing by hand to something absurd: the club head must not notice.
-    const cart = new GolfClub(ClubType.Driver);
-    cart.setSwing(0, 1);
-    cart.updateMatrixWorld(true);
-    const before = cart.getObjectByName(HEAD_SLOT)!.getWorldPosition(new THREE.Vector3());
-
-    cart.getObjectByName("housing_pitch")!.rotation.set(1.2, 0.8, -0.4);
-    cart.updateMatrixWorld(true);
-    const after = cart.getObjectByName(HEAD_SLOT)!.getWorldPosition(new THREE.Vector3());
-
-    expect(after.distanceTo(before)).toBeCloseTo(0, 9);
-    cart.dispose();
+    expect(low).toEqual([]);
+    model.dispose();
   });
 });
 
@@ -424,14 +278,19 @@ describe("what a cart costs to draw", () => {
 
   /**
    * Eight carts were about 78 draw calls each, over 600 a frame for the carts alone. The target
-   * is about 150 for eight: one draw per material slot per posed part, not one per primitive.
-   * 21 since the wheels turn: one instanced tyre and one instanced rim draw for all four, the
-   * fewest that keep the tyre and rim cosmetics paintable (posed separately they cost 8).
+   * was about 150 for eight: one draw per material slot per posed part, not one per primitive, and
+   * the wheels as one instanced tyre and one instanced rim draw for all four. That came to 21 a
+   * cart with the old club turret.
+   *
+   * 34 with the Range Cannon (2026-12-15), whose barrel kit sets the count: the cart and rider are
+   * 14 and the cannon up to 20, its eleven colours over seven posed parts (ring, pitch, recoil,
+   * needle, hopper and the kit). About 270 for eight carts. Folding the cannon's fixed colours
+   * into fewer slots is the next saving (docs/BACKLOG.md).
    */
-  it("draws a riding cart, loaded, in at most 21 meshes", () => {
-    const cart = new GolfClub(ClubType.Driver);
+  it.each(CLUBS)("draws a riding cart with the %s kit, loaded, in at most 34 meshes", (club) => {
+    const cart = new GolfClub(club);
     cart.setBallLoaded(true);
-    expect(drawn(cart).length).toBeLessThanOrEqual(21);
+    expect(drawn(cart).length).toBeLessThanOrEqual(34);
     cart.dispose();
   });
 
@@ -442,7 +301,7 @@ describe("what a cart costs to draw", () => {
       const set = new Set<THREE.BufferGeometry>();
       cart.traverse((node) => {
         const mesh = node as THREE.Mesh;
-        if (mesh.isMesh && node.layers.test(drawnLayers) && node.parent?.name !== "head_slot") set.add(mesh.geometry);
+        if (mesh.isMesh && node.layers.test(drawnLayers)) set.add(mesh.geometry);
       });
       return set;
     };
@@ -461,18 +320,20 @@ describe("what a cart costs to draw", () => {
     "draws exactly the %s rig's geometry, whatever the pose",
     (club) => {
       const cart = new GolfClub(club);
+      // Loaded, so the hopper's balls are drawn as well as rigged.
+      cart.setBallLoaded(true);
       const poses: [number, number, number][] = [
         [0, 0, 1],
-        [0.9, 1, 1],
-        [-2.1, 0, 0.3],
+        [0.9, 1, 0.05],
+        [-2.1, 0.5, 0.3],
       ];
-      for (const [yaw, charge, reload] of poses) {
+      for (const [yaw, gauge, reload] of poses) {
         cart.setAimYaw(yaw);
-        cart.setSwing(charge, reload);
+        cart.setCannon(gauge, reload);
         cart.updateMatrixWorld(true);
         const rig = rigMeshes(cart);
         const shown = drawn(cart);
-        expect(vertices(shown), `pose ${yaw},${charge},${reload}`).toBe(vertices(rig));
+        expect(vertices(shown), `pose ${yaw},${gauge},${reload}`).toBe(vertices(rig));
         const a = worldBox(rig);
         const b = worldBox(shown);
         expect(b.min.distanceTo(a.min)).toBeLessThan(1e-5);
@@ -482,13 +343,16 @@ describe("what a cart costs to draw", () => {
     },
   );
 
-  it("repaints the drawn meshes when a slot is repainted", () => {
+  it("repaints the drawn meshes when a slot is repainted, the cannon's as well as the cart's", () => {
     const cart = new GolfClub(ClubType.Driver);
     cart.setSlotColor("chassis", 0xff0000);
-    const red = drawn(cart).filter(
-      (mesh) => (mesh.material as THREE.MeshStandardMaterial).color.getHex() === 0xff0000,
-    );
-    expect(red.length).toBeGreaterThan(0);
+    cart.setSlotColor("turret_housing", 0x00ff00);
+    const painted = (hex: number): string[] =>
+      drawn(cart)
+        .filter((mesh) => (mesh.material as THREE.MeshStandardMaterial).color.getHex() === hex)
+        .map((mesh) => mesh.name);
+    expect(painted(0xff0000).length).toBeGreaterThan(0);
+    expect(painted(0x00ff00).some((name) => name.startsWith(`merged:${CANNON_NODES.pitch}:`))).toBe(true);
     cart.dispose();
   });
 });

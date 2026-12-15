@@ -181,9 +181,19 @@ function pinBeside(sim: Sim, barrage: Barrage, index: number): () => void {
   if (at < 0) throw new Error("no impact point stands clear of the others on this seed");
   const spot = { x: barrage.impacts[at * 2]! + (MORTAR_SPLASH_M - 1), z: barrage.impacts[at * 2 + 1]! };
   const rig = s.rigs[index]!;
+  // The other bots are held where they stand. With no ammo a bot drives for the nearest ball, and
+  // the nearest is the barrage's: one that wanders in knocks a falling ball off its hull roof, and
+  // the ball comes down somewhere else.
+  const held = s.rigs
+    .filter((_, i) => i !== 0 && i !== index)
+    .map((r) => ({ rig: r, x: r.cart.position.x, z: r.cart.position.z, heading: r.cart.heading }));
   return () => {
     s.placeRig(rig, { x: spot.x, y: sim.heightAt(spot.x, spot.z), z: spot.z, heading: 0 });
     rig.cart.speed = 0;
+    for (const h of held) {
+      s.placeRig(h.rig, { x: h.x, y: sim.heightAt(h.x, h.z), z: h.z, heading: h.heading });
+      h.rig.cart.speed = 0;
+    }
     // Every bot, not just this one: a landed mortar ball is ammo, and a bot that picks one up would
     // shoot the pinned cart and muddle what the barrage did.
     for (const bot of sim.bots) bot.ammo = 0;
@@ -200,10 +210,19 @@ async function splashOn(index: number, setUp: (cart: Sim["cart"]) => void) {
   const victim = seams(sim).rigs[index]!.cart;
   setUp(victim);
   const from = sim.events.total;
+  // Whether a ball came down close enough to splash the pinned cart at all. Without it, the tests
+  // that the splash spares someone pass just as well when it lands nowhere near them.
+  let reached = false;
   for (let t = 0; t < MORTAR_TELEGRAPH_TICKS + 90; t++) {
     pin();
     sim.step();
+    const pool = seams(sim).ballPool;
+    for (let k = 0; k < pool.touchdownCount; k++) {
+      const p = pool.all[pool.touchdowns[k]!]!.position;
+      if (Math.hypot(p[0]! - victim.position.x, p[2]! - victim.position.z) <= MORTAR_SPLASH_M) reached = true;
+    }
   }
+  expect(reached, "no ball came down beside the pinned cart, so the test proves nothing").toBe(true);
   const events = [];
   for (let i = from; i < sim.events.total; i++) {
     const e = sim.events.at(i)!;

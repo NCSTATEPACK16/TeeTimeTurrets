@@ -26,7 +26,7 @@ import { ZONE_HARD_LIMIT_M } from "./arenaZone";
 import { NO_TARGET, createBotMind } from "./bot";
 import { BOT_HANDICAP } from "./difficulty";
 import { mulberry32 } from "./rng";
-import { FIXED_DT } from "./tickConstants";
+import { FIXED_DT, SOLVER_SUBSTEPS } from "./tickConstants";
 import type { Sim } from "./world";
 import type { CartRig } from "./rigs";
 import { botStreamSeed, botSkill } from "./rigs";
@@ -95,6 +95,9 @@ export const CART_SNAP_TO_GROUND = 0.6;
 export function buildPhysics(sim: Sim): void {
   sim.world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
   sim.world.timestep = FIXED_DT;
+  // Rapier's default, set here so the flight predictions that copy it (`SOLVER_SUBSTEPS`) cannot
+  // drift from the world they predict.
+  sim.world.integrationParameters.numSolverIterations = SOLVER_SUBSTEPS;
   buildGround(sim);
   addStaticColliders(sim.world, sim.staticShapes);
 

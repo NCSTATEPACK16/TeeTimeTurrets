@@ -109,8 +109,7 @@ reference repo's own confirmed invariant (`SIM_DT = 1/60`, stated directly in it
 ### 2b. Golf ball launch vectors
 
 Implemented in `src/physics/Ballistics.ts::computeLaunchVelocity`. Given a club's stats
-(`loftDeg`, `minSpeed`, `maxSpeed`), a charge fraction `c ∈ [0,1]` from hold duration, and
-aim yaw `θ`:
+(`loftDeg`, `minSpeed`, `maxSpeed`), a power fraction `c ∈ [0,1]` and aim yaw `θ`:
 
 ```
 speed = lerp(minSpeed, maxSpeed, c)
@@ -121,6 +120,13 @@ vx = cos(θ) * vHorizontal
 vy = vVertical
 vz = sin(θ) * vHorizontal
 ```
+
+Since the Range Cannon (15 Dec 2026) `c` is not how long the trigger was held. The player aims a
+landing distance, and `src/sim/cannon.ts` looks up the `c` that lands the shot there in a range
+table built at load: each club's flight integrated over flat ground from its muzzle with
+`flightTick`, which flies Rapier's own four substeps per step (`SOLVER_SUBSTEPS`). Holding the
+trigger fills a gauge, and letting go inside its window is a FLUSH, one more damage
+(`docs/superpowers/specs/2026-12-14-shooting-rigs-design.md` §12).
 
 This velocity is applied as an instantaneous impulse (`RigidBody.setLinvel`) rather than
 computed as a continuous swept-collider strike — the research doc's "hybrid swing" §3(a)

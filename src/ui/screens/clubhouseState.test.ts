@@ -3,6 +3,7 @@ import { ClubhouseState, clubStatCards } from "./clubhouseState";
 import { CHASSIS_PAINTS, TIRE_OPTIONS, TURRET_SKINS } from "../../sim/loadout";
 import { CLUB_STATS, ClubType } from "../../physics/Ballistics";
 import { newProfile } from "../../app/profile";
+import { clubRange } from "../../sim/cannon";
 
 /**
  * The clubhouse's decisions, with no DOM in sight -- the `hudState.ts` / `hud.ts` split again,
@@ -140,17 +141,17 @@ describe("club stat cards", () => {
   it("ranks power by the table's own maxSpeed rather than a retyped number", () => {
     const cards = clubStatCards();
     const power = (c: ClubType): number => cards.find((x) => x.club === c)!.bars[0]!.value;
-    // The putter is a fast pistol, so it out-speeds the lofted iron; the driver is still top.
-    expect(power(ClubType.Driver)).toBeGreaterThan(power(ClubType.Putter));
-    expect(power(ClubType.Putter)).toBeGreaterThan(power(ClubType.Iron));
+    expect(power(ClubType.Driver)).toBeGreaterThan(power(ClubType.Iron));
+    expect(power(ClubType.Iron)).toBeGreaterThan(power(ClubType.Putter));
     // The driver is the maximum, so its bar is full -- which pins the scale to CLUB_STATS.
     expect(power(ClubType.Driver)).toBe(1);
+    expect(cards[0]!.bars[0]!.detail).toBe(`${CLUB_STATS[ClubType.Putter].maxSpeed} m/s`);
   });
 
   it("shows a faster reload as a FULLER bar, not a longer wait", () => {
     const cards = clubStatCards();
     const reload = (c: ClubType): number => cards.find((x) => x.club === c)!.bars[2]!.value;
-    // The putter reloads in 0.25s and the driver in 2.2s; a bar the player reads as "better"
+    // The putter reloads in 0.35 s and the driver in 1.8 s; a bar the player reads as "better"
     // must be longer for the putter, or the card says the opposite of what it means.
     expect(CLUB_STATS[ClubType.Putter].reloadSeconds).toBeLessThan(
       CLUB_STATS[ClubType.Driver].reloadSeconds,
@@ -158,39 +159,20 @@ describe("club stat cards", () => {
     expect(reload(ClubType.Putter)).toBeGreaterThan(reload(ClubType.Driver));
   });
 
-  it("makes no numeric claim for range -- the model ranks, it does not predict", () => {
-    // A vacuum estimate ignores drag and roll-out, and roll is most of a putter's distance:
-    // the probe measures 7.5 m where this model says under 1 m. A bar can rank honestly; a
-    // printed number would be confidently wrong.
-    for (const card of clubStatCards()) {
-      expect(card.bars[1]!.detail).toBe("");
-    }
-    // The two that DO come straight off the table keep their real units.
-    expect(clubStatCards()[0]!.bars[0]!.detail).toBe("38 m/s");
-    expect(clubStatCards()[0]!.bars[2]!.detail).toBe("0.25 s");
-  });
-
-  it("derives range from the ballistics rather than from a range field", () => {
-    // There is no `range` in CLUB_STATS and there must not be one: sim/carry.ts is explicit that
-    // distance is emergent, not tabulated. The ordering below is a property of loft and speed.
+  it("reads range off the Range Cannon's own table, so the card and the shot agree", () => {
+    // There is no `range` in CLUB_STATS and there must not be one: the span is integrated from the
+    // ballistics (`sim/cannon.ts`), and `cannon.test.ts` flies it as real balls.
     expect("range" in CLUB_STATS[ClubType.Driver]).toBe(false);
     const cards = clubStatCards();
-    const range = (c: ClubType): number => cards.find((x) => x.club === c)!.bars[1]!.value;
-    expect(range(ClubType.Driver)).toBeGreaterThan(range(ClubType.Iron));
-    expect(range(ClubType.Iron)).toBeGreaterThan(range(ClubType.Putter));
-  });
-
-  it("moves the range bar when loft changes, proving it is computed and not hardcoded", () => {
-    const before = clubStatCards().find((c) => c.club === ClubType.Iron)!.bars[1]!.value;
-    const original = CLUB_STATS[ClubType.Iron].loftDeg;
-    try {
-      // 45 degrees is the vacuum-optimal launch angle, so this must raise the iron's range.
-      CLUB_STATS[ClubType.Iron].loftDeg = 45;
-      const after = clubStatCards().find((c) => c.club === ClubType.Iron)!.bars[1]!.value;
-      expect(after).toBeGreaterThan(before);
-    } finally {
-      CLUB_STATS[ClubType.Iron].loftDeg = original;
-    }
+    const bar = (c: ClubType) => cards.find((x) => x.club === c)!.bars[1]!;
+    expect(bar(ClubType.Driver).value).toBe(1);
+    expect(bar(ClubType.Iron).value).toBeCloseTo(clubRange(ClubType.Iron).max / clubRange(ClubType.Driver).max, 9);
+    expect(bar(ClubType.Driver).value).toBeGreaterThan(bar(ClubType.Iron).value);
+    expect(bar(ClubType.Iron).value).toBeGreaterThan(bar(ClubType.Putter).value);
+    const span = clubRange(ClubType.Iron);
+    expect(bar(ClubType.Iron).detail).toBe(`${Math.round(span.min)}-${Math.round(span.max)} m`);
+    // The putter is not aimed: it says where it skips, and that it rolls on from there.
+    expect(bar(ClubType.Putter).detail).toBe(`${Math.round(clubRange(ClubType.Putter).max)} m + roll`);
   });
 });
 

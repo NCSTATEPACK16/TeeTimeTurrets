@@ -420,7 +420,7 @@ export class Sim {
     sim.combatContext = {
       registry: sim.registry,
       harmless: sim.mode === "range",
-      onBallHit: (shooter, victim, damage, x, y, z) => creditHit(sim, shooter, victim, damage, x, y, z),
+      onBallHit: (shooter, victim, damage, x, y, z, club) => creditHit(sim, shooter, victim, damage, x, y, z, club),
       onRamDamage: (rammer, victim, damage, x, y, z) => {
         sim.tally.damaged(rammer, victim, damage, sim.tickCount);
         sim.events.push("ram", sim.tickCount, rammer, victim, damage, x, y, z);
@@ -533,11 +533,13 @@ export class Sim {
 
   /**
    * The player's intent with only the aim and the club kept: the countdown lets a player line up
-   * a shot but not drive, and a charge started before FORE! is cancelled rather than banked.
+   * a shot -- turn and distance -- but not drive, and a gauge filled before FORE! is cancelled
+   * rather than banked.
    */
   private holdIntent(intent: PlayerIntent): PlayerIntent {
     const held = this.countdownIntent;
     held.aimDelta = intent.aimDelta;
+    held.aimRangeDelta = intent.aimRangeDelta;
     held.selectClub = intent.selectClub;
     return held;
   }
@@ -582,8 +584,8 @@ export class Sim {
    * `previewTrajectory`, which touches no Rapier state. `out` is a caller-held buffer of at least
    * `PREVIEW_MAX_POINTS` reused `Vec3`s; returns how many points it wrote.
    */
-  previewTrajectory(charge01: number, yaw: number, out: Vec3[]): number {
-    return previewTrajectory(this, charge01, yaw, out);
+  previewTrajectory(power01: number, yaw: number, out: Vec3[]): number {
+    return previewTrajectory(this, power01, yaw, out);
   }
 
   /**

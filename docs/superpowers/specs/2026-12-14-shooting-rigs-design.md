@@ -1,9 +1,9 @@
 # Shooting rigs: a proper swing or a ball cannon, golf shots, and a handicap for aim
 
-**Status:** designed and prototyped 14–15 Dec 2026. **Not built into the game.** Two turret
-candidates exist as Blender-built primitive graphs, both playable in a prototype, and the user picks
-one. Everything a build needs is here: the rigs, the clubs, the controls per device, the aim help
-and what it measured.
+**Status:** designed and prototyped 14–15 Dec 2026. On 15 Dec the user chose the **Range Cannon**,
+and §9 steps 1 and 2 are built: the clubs and the range table in the sim, and the cannon on the cart.
+Steps 3 (the assist) and 4 (the touch layer, #34d) are not. §12 records where the build differs
+from the design below. The Swing-O-Matic stays in the kit and the prototype, unbuilt.
 
 | Piece | Where |
 |---|---|
@@ -282,6 +282,39 @@ Order, with one smoke check of 15 s or less each:
 
 New club types (wedge, hybrid), wind, player-set spin, gyro aim (optional, later), and real club
 names or logos (DECISIONS: fictional only).
+
+## 12. As built (15 Dec 2026)
+
+The Range Cannon, §9 steps 1 and 2. Where the build differs from the design above, the build is
+what the game does:
+
+- **Range.** The iron aims 10–56 m and the driver 31.6–100 m, measured from the muzzle over flat
+  ground; the driver reaches its 100 m cap at 47 of its 54 m/s. The putter is not aimed: it skips
+  about 14 m out and rolls on, still a shot (above 5 m/s) to 27–38 m depending on the ground.
+  `src/sim/cannon.ts` builds the table at load.
+- **Flight.** Rapier 0.20 moves a body in four substeps per step, with drag once per step. The range
+  table, the aim arc and the mortar's drop all fly that same integration (`flightTick`). With one
+  step per tick they had landed 0.5% short. A real ball on flat ground now comes down within 3 mm
+  of where it was aimed (`cannon.test.ts`). On the course it lands within 0.2 m of the ring, which
+  stops at the ground crossing rather than a tick past it (`previewTrajectory.test.ts`).
+- **Touchdown** is caught on the bounce as well as by proximity: a fast ball can bounce clear of
+  the ground check inside the step it lands in. The iron's bite and divot then happen where it
+  came down, not a bounce later.
+- **Controls.** Mouse Y under pointer lock sets the distance (0.1 m a pixel, up is farther), and so
+  do the wheel, **R** (farther) and **V** (closer) at 30 m/s, and the right stick's Y. F was
+  already a fire key, so V replaces it. A tap fires; the putter streams while held; the iron and
+  driver fill the gauge and fire on release. A press inside one tick still fires.
+- **Feedback.** Hit markers show the health a hit knocks off: `PUTT! -1`, `DART! -2`, `BOMB! -3`
+  (one more when flushed), `DIVOT! -1`, `MORTAR! -N` and `RAM! -N`, with an ASCII hyphen.
+  `FLUSH! +1` pops at the muzzle on a flushed shot. A kill still reads `ENEMY DOWN +100`, its
+  scoreboard worth. The other words in §8 are not built.
+- **Bots** wind their ring onto the target, stream the putter from 25 m in (`BOT_FIRE_RANGE`, where
+  every putt is still live), and let go of a gauge at half, so they never flush.
+- **The ring** follows the turret and the aimed distance. It does not yet hold its spot on the
+  ground while the cart moves (§5); that comes with the assist.
+- **The mortar** lands on the ring, so it comes down where the player aims.
+
+Refinement, and clubhouse specs and attachments for the cannon and the cart, are `BACKLOG.md` #16i.
 
 ### Sources
 

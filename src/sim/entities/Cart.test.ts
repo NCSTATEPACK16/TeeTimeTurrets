@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CLUB_STATS, ClubType } from "../../physics/Ballistics";
+import { CLUB_STATS, ClubType, FLUSH_WINDOW_S } from "../../physics/Ballistics";
+import { clubRange } from "../cannon";
 import { SURFACES, SurfaceId } from "../surfaces";
 import type { SurfaceTuning } from "../surfaces";
 import {
@@ -27,7 +28,7 @@ const FAIRWAY = SURFACES[SurfaceId.Fairway];
 const DT = 1 / 60;
 
 function idle(overrides: Partial<CartIntent> = {}): CartIntent {
-  return { throttle: 0, steer: 0, brake: false, aimDelta: 0, fire: false, cancelCharge: false, ...overrides };
+  return { throttle: 0, steer: 0, brake: false, aimDelta: 0, aimRangeDelta: 0, fire: false, cancelCharge: false, ...overrides };
 }
 
 /** Advance `seconds` of simulated time at the fixed rate, holding one intent throughout. */
@@ -54,14 +55,14 @@ describe("Cart reload gating", () => {
 
   it("blocks a second shot until the equipped club's reload elapses", () => {
     cart.selectClub(ClubType.Driver);
-    cart.fire(1);
+    cart.fire();
     expect(cart.canFire).toBe(false);
     expect(cart.reloadRemaining).toBeCloseTo(CLUB_STATS[ClubType.Driver].reloadSeconds, 9);
   });
 
   it("counts the reload down in step and allows firing once it elapses", () => {
     cart.selectClub(ClubType.Putter);
-    cart.fire(1);
+    cart.fire();
     run(cart, CLUB_STATS[ClubType.Putter].reloadSeconds - 0.1, idle());
     expect(cart.canFire).toBe(false);
     run(cart, 0.2, idle());
@@ -73,7 +74,7 @@ describe("Cart reload gating", () => {
     // Otherwise club-swap is a free reload cancel, and the fastest fire rate in the game is
     // "swap to putter, swap back" -- which makes every reloadSeconds value decorative.
     cart.selectClub(ClubType.Driver);
-    cart.fire(1);
+    cart.fire();
     const remaining = cart.reloadRemaining;
     cart.selectClub(ClubType.Putter);
     expect(cart.canFire).toBe(false);
@@ -82,19 +83,19 @@ describe("Cart reload gating", () => {
 
   it("charges the reload of the club that fired, not the club equipped afterwards", () => {
     cart.selectClub(ClubType.Driver);
-    cart.fire(1);
+    cart.fire();
     cart.selectClub(ClubType.Putter);
     run(cart, CLUB_STATS[ClubType.Putter].reloadSeconds + 0.05, idle());
     expect(cart.canFire).toBe(false);
   });
 
   it("refuses a fire() call while reloading and reports it", () => {
-    cart.fire(1);
-    expect(cart.fire(1)).toBe(false);
+    cart.fire();
+    expect(cart.fire()).toBe(false);
   });
 });
 
-describe("Cart swing charge", () => {
+describe("Cart trigger and gauge", () => {
   let cart: Cart;
   beforeEach(() => {
     cart = new Cart();
@@ -111,7 +112,7 @@ describe("Cart swing charge", () => {
     expect(cart.charge).toBe(1);
   });
 
-  it("emits one shot on release, carrying the charge and the turret yaw", () => {
+  it("emits one shot on release, carrying the aimed power and the turret yaw", () => {
     cart.turretOffset = 0.9;
     run(cart, CLUB_STATS[ClubType.Iron].chargeSeconds, idle({ fire: true }));
     expect(cart.shot.fired).toBe(false);
@@ -119,8 +120,35 @@ describe("Cart swing charge", () => {
     cart.step(idle({ fire: false }), DT, FAIRWAY);
     expect(cart.shot.fired).toBe(true);
     expect(cart.shot.club).toBe(ClubType.Iron);
-    expect(cart.shot.charge01).toBeCloseTo(1, 6);
+    expect(cart.shot.power01).toBeCloseTo(cart.aimPower, 9);
     expect(cart.shot.yaw).toBeCloseTo(0.9, 9);
+  });
+
+  it("flushes a shot let go inside the window after a full gauge, and not one held past it", () => {
+    run(cart, CLUB_STATS[ClubType.Iron].chargeSeconds + FLUSH_WINDOW_S / 2, idle({ fire: true }));
+    cart.step(idle(), DT, FAIRWAY);
+    expect(cart.shot.flush).toBe(true);
+
+    const late = new Cart({ club: ClubType.Iron });
+    run(late, CLUB_STATS[ClubType.Iron].chargeSeconds + FLUSH_WINDOW_S * 2, idle({ fire: true }));
+    late.step(idle(), DT, FAIRWAY);
+    expect(late.shot.fired).toBe(true);
+    expect(late.shot.flush).toBe(false);
+  });
+
+  it("fires a tap: power comes from the aimed distance, not from the gauge", () => {
+    cart.step(idle({ fire: true }), DT, FAIRWAY);
+    cart.step(idle(), DT, FAIRWAY);
+    expect(cart.shot.fired).toBe(true);
+    expect(cart.shot.flush).toBe(false);
+    expect(cart.shot.power01).toBeCloseTo(cart.aimPower, 9);
+  });
+
+  it("streams the putter: a shot on the press, and another each reload while held", () => {
+    const putter = new Cart({ club: ClubType.Putter });
+    const ammo = putter.ammo;
+    run(putter, CLUB_STATS[ClubType.Putter].reloadSeconds * 3 - DT / 2, idle({ fire: true }));
+    expect(putter.ammo).toBe(ammo - 3);
   });
 
   it("does not re-emit the shot on subsequent ticks once the caller consumes it", () => {
@@ -162,7 +190,7 @@ describe("Cart swing charge", () => {
   });
 
   it("does not accumulate charge while reloading", () => {
-    cart.fire(1);
+    cart.fire();
     run(cart, 0.3, idle({ fire: true }));
     expect(cart.charge).toBe(0);
   });
@@ -179,7 +207,7 @@ describe("Cart recoil as self-propulsion", () => {
     // so the kick is toward -X.
     cart.turretOffset = 0;
     cart.selectClub(ClubType.Driver);
-    cart.fire(1);
+    cart.fire();
     expect(cart.recoil.x).toBeLessThan(0);
     expect(Math.abs(cart.recoil.z)).toBeLessThan(1e-9);
   });
@@ -187,7 +215,7 @@ describe("Cart recoil as self-propulsion", () => {
   it("kicks along -Z when the turret aims down +Z", () => {
     cart.turretOffset = Math.PI / 2;
     cart.selectClub(ClubType.Driver);
-    cart.fire(1);
+    cart.fire();
     expect(cart.recoil.z).toBeLessThan(0);
     expect(Math.abs(cart.recoil.x)).toBeLessThan(1e-9);
   });
@@ -195,46 +223,54 @@ describe("Cart recoil as self-propulsion", () => {
   it("kicks harder with the driver than with the putter", () => {
     const driver = new Cart();
     driver.selectClub(ClubType.Driver);
-    driver.fire(1);
+    driver.fire();
 
     const putter = new Cart();
     putter.selectClub(ClubType.Putter);
-    putter.fire(1);
+    putter.fire();
 
     expect(Math.hypot(driver.recoil.x, driver.recoil.z)).toBeGreaterThan(
       Math.hypot(putter.recoil.x, putter.recoil.z) * 2,
     );
   });
 
-  it("kicks the club's own recoil at full charge", () => {
+  it("kicks no harder than the club's own recoil, even on its longest shot", () => {
+    // `recoil` is the kick at `maxSpeed`. The iron and driver are aimed inside what their top speed
+    // reaches (`ClubStats.maxRangeM`), so their longest aimable shot can sit under it: the driver's
+    // 100 m cap comes at about 47 of its 54 m/s.
     for (const club of [ClubType.Putter, ClubType.Iron, ClubType.Driver]) {
       const c = new Cart({ club });
-      c.fire(1);
-      expect(Math.hypot(c.recoil.x, c.recoil.z), club).toBeCloseTo(CLUB_STATS[club].recoil, 9);
+      c.aimRange = clubRange(club).max;
+      c.fire();
+      const kick = Math.hypot(c.recoil.x, c.recoil.z);
+      expect(kick, club).toBeLessThanOrEqual(CLUB_STATS[club].recoil + 1e-9);
+      expect(kick, club).toBeGreaterThan(0);
     }
   });
 
-  it("barely moves the cart with a full-charge putter shot, so the pistol can be fired on the move", () => {
+  it("barely moves the cart with a putter shot, so the stream can be fired on the move", () => {
     const c = new Cart({ club: ClubType.Putter });
-    c.fire(1);
+    c.fire();
     expect(Math.hypot(c.recoil.x, c.recoil.z)).toBeLessThanOrEqual(1);
   });
 
-  it("kicks harder at full charge than at no charge", () => {
+  it("kicks harder for a long shot than a short one", () => {
     const full = new Cart();
     full.selectClub(ClubType.Driver);
-    full.fire(1);
+    full.aimRange = clubRange(ClubType.Driver).max;
+    full.fire();
 
     const tap = new Cart();
     tap.selectClub(ClubType.Driver);
-    tap.fire(0);
+    tap.aimRange = clubRange(ClubType.Driver).min;
+    tap.fire();
 
     expect(Math.hypot(full.recoil.x, full.recoil.z)).toBeGreaterThan(Math.hypot(tap.recoil.x, tap.recoil.z));
   });
 
   it("decays toward zero rather than persisting as free speed", () => {
     cart.selectClub(ClubType.Driver);
-    cart.fire(1);
+    cart.fire();
     const initial = Math.abs(cart.recoil.x);
 
     run(cart, 0.5, idle());
@@ -248,7 +284,7 @@ describe("Cart recoil as self-propulsion", () => {
   it("moves the cart even with no throttle, which is the whole point of the mechanic", () => {
     cart.turretOffset = 0;
     cart.selectClub(ClubType.Driver);
-    cart.fire(1);
+    cart.fire();
     cart.step(idle(), DT, FAIRWAY);
     expect(cart.desiredTranslation.x).toBeLessThan(0);
   });
@@ -328,7 +364,7 @@ describe("computeMuzzle", () => {
     expect(out.x).toBeCloseTo(0, 6);
   });
 
-  it("raises the muzzle higher for a more lofted club, since the barrel is the club", () => {
+  it("raises the muzzle higher for a more lofted club, since the cannon pitches to its loft", () => {
     const flat = new Cart({ club: ClubType.Putter });
     computeMuzzle(flat, out);
     const putterY = out.y;
@@ -421,7 +457,7 @@ describe("Cart driving", () => {
   it("never writes a vertical component -- gravity and ground-follow belong to the controller", () => {
     const cart = new Cart();
     cart.selectClub(ClubType.Driver);
-    cart.fire(1);
+    cart.fire();
     run(cart, 1, idle({ throttle: 1, steer: 0.5 }));
     expect(cart.desiredTranslation.y).toBe(0);
   });
@@ -481,7 +517,7 @@ describe("Cart ammo", () => {
   });
 
   it("fire() decrements ammo by 1 and sets shot.hasBall on a real shot", () => {
-    cart.fire(1);
+    cart.fire();
     expect(cart.ammo).toBe(STARTING_AMMO - 1);
     expect(cart.shot.hasBall).toBe(true);
   });
@@ -490,16 +526,16 @@ describe("Cart ammo", () => {
     // A blank throws nothing, so there is nothing to push back against. It used to kick like a
     // real shot, which made an empty putter a free, silent way to skate the cart around.
     cart.ammo = 0;
-    cart.fire(1);
+    cart.fire();
     expect(cart.ammo).toBe(0);
     expect(cart.shot.hasBall).toBe(false);
     expect(Math.hypot(cart.recoil.x, cart.recoil.z)).toBe(0);
   });
 
   it("fire() while reloading does not touch ammo or hasBall", () => {
-    cart.fire(1);
+    cart.fire();
     const ammoAfterFirstShot = cart.ammo;
-    const fired = cart.fire(1);
+    const fired = cart.fire();
     expect(fired).toBe(false);
     expect(cart.ammo).toBe(ammoAfterFirstShot);
   });
@@ -509,7 +545,7 @@ describe("Cart rearm", () => {
   /** Everything the weapon carries between ticks, private state included. */
   function weapon(cart: Cart): Record<string, unknown> {
     const c = cart as unknown as Record<string, unknown>;
-    const keys = ["club", "ammo", "reload", "chargeHeld", "wasFiring", "cancelled", "shot"];
+    const keys = ["club", "ammo", "reload", "chargeHeld", "gaugeFullFor", "wasFiring", "cancelled", "aimRange", "shot"];
     return Object.fromEntries(keys.map((k) => [k, structuredClone(c[k])]));
   }
 
@@ -526,8 +562,8 @@ describe("Cart rearm", () => {
       run(cart, 1 / 60, idle());
       cart.addAmmo(40);
     },
-    // The trigger held down on a charge when the buzzer went.
-    charging: (cart) => run(cart, 0.25, idle({ fire: true })),
+    // The trigger held down on a full gauge when the buzzer went.
+    charging: (cart) => run(cart, 0.5, idle({ fire: true })),
     // The trigger held down after a cancel, which latches until it is let go.
     cancelled: (cart) => run(cart, 0.25, idle({ fire: true, cancelCharge: true })),
   };
