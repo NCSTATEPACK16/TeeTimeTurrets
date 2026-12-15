@@ -189,6 +189,12 @@ export function createShowroom(
       environment?.dispose();
       environment = null;
       scene.environment = null;
+      // A shadow map is GPU memory that `scene.clear()` leaves behind. The key light's is a render
+      // target and its depth texture: two textures leaked on every visit until this. All three are
+      // disposed, so a light given `castShadow` later cannot bring the leak back.
+      key.dispose();
+      fill.dispose();
+      rim.dispose();
       cart.dispose();
       podiumGeo.dispose();
       podiumMat.dispose();
