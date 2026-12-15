@@ -12,6 +12,8 @@ not hand-edit a `cart.json` or a `.glb`, because the next export silently revert
 | `stage7_kit.py` | The source for `clubhouse-exterior.blend`. Every part is written in Three coordinates. Running it from an empty file reproduces all three exports byte for byte. |
 | `environment.blend` | **Build output of `stage5_kit.py`.** Collections: trees (→ `trees.json`), dressing (→ `dressing.json`), horizon (→ `horizon.json`), course kit (→ `course_kit.json`); each export is a set. |
 | `stage5_kit.py` | The source for `environment.blend` (specs in `docs/art/specs/stage5/`). Running it from an empty file reproduces all four exports byte for byte. |
+| `shooting-rigs.blend` | **Build output of `shooting_rigs_kit.py`.** The two candidate turrets for the shooting redesign (`docs/superpowers/specs/2026-12-14-shooting-rigs-design.md`): Swing-O-Matic (`sw_ring` and below) and Range Cannon (`cn_ring` and below), with all three clubs and barrel kits → `art/exports/turret_swing.json`, `art/exports/turret_cannon.json`. Neither is in the game yet: the chosen one gets appended under the cart's `turret_pivot`. |
+| `shooting_rigs_kit.py` | The source for `shooting-rigs.blend`, written in Three coordinates on `ttt_authoring.py`. Its docstring holds the pose contract. Running it from an empty file reproduces both exports byte for byte. |
 | `kit_common.py` | `B()`, `R()`, `Graph`, `hexrgb()` and `triangles()`, shared by both kit scripts. Each kit `exec`s it, so the caller only needs `REPO` defined. |
 | `ttt_authoring.py` | The exporter (see below). |
 

@@ -1,0 +1,1652 @@
+{
+  "name": "turret_cannon",
+  "version": 1,
+  "units": "m",
+  "slots": {
+    "ball": {
+      "color": 16250866,
+      "roughness": 0.45,
+      "metalness": 0.0
+    },
+    "bucket": {
+      "color": 15903035,
+      "roughness": 0.6,
+      "metalness": 0.02
+    },
+    "club_crown": {
+      "color": 2042436,
+      "roughness": 0.35,
+      "metalness": 0.3
+    },
+    "frame": {
+      "color": 6188156,
+      "roughness": 0.6,
+      "metalness": 0.1
+    },
+    "gauge": {
+      "color": 16776693,
+      "roughness": 0.4,
+      "metalness": 0.0
+    },
+    "gauge_ink": {
+      "color": 1907997,
+      "roughness": 0.6,
+      "metalness": 0.0
+    },
+    "rig_brass": {
+      "color": 13936715,
+      "roughness": 0.35,
+      "metalness": 0.8
+    },
+    "rig_cream": {
+      "color": 15985624,
+      "roughness": 0.6,
+      "metalness": 0.05
+    },
+    "turf": {
+      "color": 6270532,
+      "roughness": 0.9,
+      "metalness": 0.0
+    },
+    "turret_barrel": {
+      "color": 13422032,
+      "roughness": 0.3,
+      "metalness": 0.7
+    },
+    "turret_housing": {
+      "color": 12859695,
+      "roughness": 0.58,
+      "metalness": 0.08
+    }
+  },
+  "root": {
+    "name": "cn_ring",
+    "kind": "cylinder",
+    "params": [
+      0.44,
+      0.48,
+      0.08,
+      28.0
+    ],
+    "position": [
+      0.0,
+      0.04,
+      -0.0
+    ],
+    "rotation": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "slot": "frame",
+    "children": [
+      {
+        "name": "cn_cheek_l",
+        "kind": "rbox",
+        "params": [
+          0.07,
+          0.42,
+          0.34,
+          0.025
+        ],
+        "position": [
+          0.33,
+          0.34,
+          -0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "cn_cheek_r",
+        "kind": "rbox",
+        "params": [
+          0.07,
+          0.42,
+          0.34,
+          0.025
+        ],
+        "position": [
+          -0.33,
+          0.34,
+          -0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "cn_pitch",
+        "kind": "sphere",
+        "params": [
+          0.06,
+          10.0,
+          8.0
+        ],
+        "position": [
+          0.0,
+          0.46,
+          -0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": [
+          {
+            "name": "cn_axle",
+            "kind": "cylinder",
+            "params": [
+              0.05,
+              0.05,
+              0.74,
+              12.0
+            ],
+            "position": [
+              0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              1.5708
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "frame",
+            "children": null
+          },
+          {
+            "name": "cn_drum_l",
+            "kind": "sphere",
+            "params": [
+              0.04,
+              8.0,
+              6.0
+            ],
+            "position": [
+              0.41,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "frame",
+            "children": [
+              {
+                "name": "cn_drum_l_cap",
+                "kind": "cylinder",
+                "params": [
+                  0.09,
+                  0.09,
+                  0.03,
+                  18.0
+                ],
+                "position": [
+                  0.095,
+                  0.0,
+                  -0.0
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "turret_housing",
+                "children": null
+              },
+              {
+                "name": "cn_drum_l_disc",
+                "kind": "cylinder",
+                "params": [
+                  0.19,
+                  0.19,
+                  0.12,
+                  24.0
+                ],
+                "position": [
+                  0.02,
+                  0.0,
+                  -0.0
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "rig_cream",
+                "children": null
+              },
+              {
+                "name": "cn_drum_l_hole0",
+                "kind": "cylinder",
+                "params": [
+                  0.028,
+                  0.028,
+                  0.02,
+                  10.0
+                ],
+                "position": [
+                  0.086,
+                  0.0884,
+                  0.0884
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "gauge_ink",
+                "children": null
+              },
+              {
+                "name": "cn_drum_l_hole1",
+                "kind": "cylinder",
+                "params": [
+                  0.028,
+                  0.028,
+                  0.02,
+                  10.0
+                ],
+                "position": [
+                  0.086,
+                  -0.0884,
+                  0.0884
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "gauge_ink",
+                "children": null
+              },
+              {
+                "name": "cn_drum_l_hole2",
+                "kind": "cylinder",
+                "params": [
+                  0.028,
+                  0.028,
+                  0.02,
+                  10.0
+                ],
+                "position": [
+                  0.086,
+                  -0.0884,
+                  -0.0884
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "gauge_ink",
+                "children": null
+              },
+              {
+                "name": "cn_drum_l_hole3",
+                "kind": "cylinder",
+                "params": [
+                  0.028,
+                  0.028,
+                  0.02,
+                  10.0
+                ],
+                "position": [
+                  0.086,
+                  0.0884,
+                  -0.0884
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "gauge_ink",
+                "children": null
+              }
+            ]
+          },
+          {
+            "name": "cn_drum_r",
+            "kind": "sphere",
+            "params": [
+              0.04,
+              8.0,
+              6.0
+            ],
+            "position": [
+              -0.41,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "frame",
+            "children": [
+              {
+                "name": "cn_drum_r_cap",
+                "kind": "cylinder",
+                "params": [
+                  0.09,
+                  0.09,
+                  0.03,
+                  18.0
+                ],
+                "position": [
+                  -0.095,
+                  0.0,
+                  -0.0
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "turret_housing",
+                "children": null
+              },
+              {
+                "name": "cn_drum_r_disc",
+                "kind": "cylinder",
+                "params": [
+                  0.19,
+                  0.19,
+                  0.12,
+                  24.0
+                ],
+                "position": [
+                  -0.02,
+                  0.0,
+                  -0.0
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "rig_cream",
+                "children": null
+              },
+              {
+                "name": "cn_drum_r_hole0",
+                "kind": "cylinder",
+                "params": [
+                  0.028,
+                  0.028,
+                  0.02,
+                  10.0
+                ],
+                "position": [
+                  -0.086,
+                  0.0884,
+                  0.0884
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "gauge_ink",
+                "children": null
+              },
+              {
+                "name": "cn_drum_r_hole1",
+                "kind": "cylinder",
+                "params": [
+                  0.028,
+                  0.028,
+                  0.02,
+                  10.0
+                ],
+                "position": [
+                  -0.086,
+                  -0.0884,
+                  0.0884
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "gauge_ink",
+                "children": null
+              },
+              {
+                "name": "cn_drum_r_hole2",
+                "kind": "cylinder",
+                "params": [
+                  0.028,
+                  0.028,
+                  0.02,
+                  10.0
+                ],
+                "position": [
+                  -0.086,
+                  -0.0884,
+                  -0.0884
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "gauge_ink",
+                "children": null
+              },
+              {
+                "name": "cn_drum_r_hole3",
+                "kind": "cylinder",
+                "params": [
+                  0.028,
+                  0.028,
+                  0.02,
+                  10.0
+                ],
+                "position": [
+                  -0.086,
+                  0.0884,
+                  -0.0884
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  1.5708
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "gauge_ink",
+                "children": null
+              }
+            ]
+          },
+          {
+            "name": "cn_recoil",
+            "kind": "sphere",
+            "params": [
+              0.04,
+              8.0,
+              6.0
+            ],
+            "position": [
+              0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "frame",
+            "children": [
+              {
+                "name": "bar_driver",
+                "kind": "cylinder",
+                "params": [
+                  0.072,
+                  0.085,
+                  0.9,
+                  16.0
+                ],
+                "position": [
+                  0.0,
+                  0.04,
+                  0.75
+                ],
+                "rotation": [
+                  1.5708,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "turret_barrel",
+                "children": [
+                  {
+                    "name": "bd_band_0",
+                    "kind": "cylinder",
+                    "params": [
+                      0.095,
+                      0.095,
+                      0.06,
+                      16.0
+                    ],
+                    "position": [
+                      0.0,
+                      -0.32,
+                      -0.0
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "turret_housing",
+                    "children": null
+                  },
+                  {
+                    "name": "bd_band_1",
+                    "kind": "cylinder",
+                    "params": [
+                      0.09,
+                      0.09,
+                      0.05,
+                      16.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.05,
+                      0.0
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "turret_housing",
+                    "children": null
+                  },
+                  {
+                    "name": "bd_bore",
+                    "kind": "cylinder",
+                    "params": [
+                      0.06,
+                      0.06,
+                      0.022,
+                      16.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.648,
+                      -0.0
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "gauge_ink",
+                    "children": null
+                  },
+                  {
+                    "name": "bd_face",
+                    "kind": "cylinder",
+                    "params": [
+                      0.09,
+                      0.09,
+                      0.02,
+                      18.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.645,
+                      -0.0
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "turret_barrel",
+                    "children": null
+                  },
+                  {
+                    "name": "bd_head",
+                    "kind": "rbox",
+                    "params": [
+                      0.32,
+                      0.24,
+                      0.22,
+                      0.09
+                    ],
+                    "position": [
+                      0.0,
+                      0.53,
+                      -0.0
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "club_crown",
+                    "children": null
+                  },
+                  {
+                    "name": "bd_stripe",
+                    "kind": "box",
+                    "params": [
+                      0.03,
+                      0.16,
+                      0.005
+                    ],
+                    "position": [
+                      0.0,
+                      0.53,
+                      -0.111
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "rig_cream",
+                    "children": null
+                  }
+                ]
+              },
+              {
+                "name": "bar_iron",
+                "kind": "cylinder",
+                "params": [
+                  0.13,
+                  0.135,
+                  0.42,
+                  20.0
+                ],
+                "position": [
+                  0.0,
+                  0.04,
+                  0.51
+                ],
+                "rotation": [
+                  1.5708,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "rig_cream",
+                "children": [
+                  {
+                    "name": "lm_band",
+                    "kind": "cylinder",
+                    "params": [
+                      0.145,
+                      0.145,
+                      0.06,
+                      20.0
+                    ],
+                    "position": [
+                      0.0,
+                      -0.08,
+                      -0.0
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "turret_housing",
+                    "children": null
+                  },
+                  {
+                    "name": "lm_bell",
+                    "kind": "cylinder",
+                    "params": [
+                      0.19,
+                      0.135,
+                      0.14,
+                      20.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.28,
+                      0.0
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "turret_housing",
+                    "children": null
+                  },
+                  {
+                    "name": "lm_lip",
+                    "kind": "torus",
+                    "params": [
+                      0.19,
+                      0.02,
+                      6.0,
+                      24.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.35,
+                      0.0
+                    ],
+                    "rotation": [
+                      1.5708,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "rig_cream",
+                    "children": null
+                  }
+                ]
+              },
+              {
+                "name": "bar_putter",
+                "kind": "sphere",
+                "params": [
+                  0.04,
+                  8.0,
+                  6.0
+                ],
+                "position": [
+                  0.0,
+                  0.04,
+                  0.3
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "frame",
+                "children": [
+                  {
+                    "name": "pp_back",
+                    "kind": "cylinder",
+                    "params": [
+                      0.155,
+                      0.155,
+                      0.05,
+                      22.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.0,
+                      0.03
+                    ],
+                    "rotation": [
+                      1.5708,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "frame",
+                    "children": null
+                  },
+                  {
+                    "name": "pp_band",
+                    "kind": "cylinder",
+                    "params": [
+                      0.15,
+                      0.15,
+                      0.04,
+                      22.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.0,
+                      0.16
+                    ],
+                    "rotation": [
+                      1.5708,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "turret_housing",
+                    "children": null
+                  },
+                  {
+                    "name": "pp_lip_0",
+                    "kind": "torus",
+                    "params": [
+                      0.056,
+                      0.014,
+                      6.0,
+                      16.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.09,
+                      0.56
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "turret_housing",
+                    "children": null
+                  },
+                  {
+                    "name": "pp_lip_1",
+                    "kind": "torus",
+                    "params": [
+                      0.056,
+                      0.014,
+                      6.0,
+                      16.0
+                    ],
+                    "position": [
+                      -0.0779,
+                      -0.045,
+                      0.56
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "turret_housing",
+                    "children": null
+                  },
+                  {
+                    "name": "pp_lip_2",
+                    "kind": "torus",
+                    "params": [
+                      0.056,
+                      0.014,
+                      6.0,
+                      16.0
+                    ],
+                    "position": [
+                      0.0779,
+                      -0.045,
+                      0.56
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "turret_housing",
+                    "children": null
+                  },
+                  {
+                    "name": "pp_plate",
+                    "kind": "cylinder",
+                    "params": [
+                      0.15,
+                      0.15,
+                      0.04,
+                      22.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.0,
+                      0.46
+                    ],
+                    "rotation": [
+                      1.5708,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "turret_housing",
+                    "children": null
+                  },
+                  {
+                    "name": "pp_tube_0",
+                    "kind": "cylinder",
+                    "params": [
+                      0.056,
+                      0.056,
+                      0.52,
+                      12.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.09,
+                      0.3
+                    ],
+                    "rotation": [
+                      1.5708,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "rig_cream",
+                    "children": null
+                  },
+                  {
+                    "name": "pp_tube_1",
+                    "kind": "cylinder",
+                    "params": [
+                      0.056,
+                      0.056,
+                      0.52,
+                      12.0
+                    ],
+                    "position": [
+                      -0.0779,
+                      -0.045,
+                      0.3
+                    ],
+                    "rotation": [
+                      1.5708,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "rig_cream",
+                    "children": null
+                  },
+                  {
+                    "name": "pp_tube_2",
+                    "kind": "cylinder",
+                    "params": [
+                      0.056,
+                      0.056,
+                      0.52,
+                      12.0
+                    ],
+                    "position": [
+                      0.0779,
+                      -0.045,
+                      0.3
+                    ],
+                    "rotation": [
+                      1.5708,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "rig_cream",
+                    "children": null
+                  }
+                ]
+              },
+              {
+                "name": "cn_body",
+                "kind": "rbox",
+                "params": [
+                  0.48,
+                  0.38,
+                  0.62,
+                  0.09
+                ],
+                "position": [
+                  0.0,
+                  0.04,
+                  -0.02
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "turret_housing",
+                "children": null
+              },
+              {
+                "name": "cn_body_band",
+                "kind": "rbox",
+                "params": [
+                  0.5,
+                  0.4,
+                  0.09,
+                  0.03
+                ],
+                "position": [
+                  0.0,
+                  0.04,
+                  0.2
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "rig_cream",
+                "children": null
+              },
+              {
+                "name": "cn_breech",
+                "kind": "cylinder",
+                "params": [
+                  0.15,
+                  0.17,
+                  0.08,
+                  20.0
+                ],
+                "position": [
+                  0.0,
+                  0.04,
+                  0.28
+                ],
+                "rotation": [
+                  1.5708,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "frame",
+                "children": null
+              },
+              {
+                "name": "cn_gauge",
+                "kind": "cylinder",
+                "params": [
+                  0.12,
+                  0.12,
+                  0.04,
+                  24.0
+                ],
+                "position": [
+                  0.1,
+                  0.08,
+                  -0.35
+                ],
+                "rotation": [
+                  1.5708,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "gauge",
+                "children": null
+              },
+              {
+                "name": "cn_gauge_rim",
+                "kind": "torus",
+                "params": [
+                  0.12,
+                  0.018,
+                  6.0,
+                  28.0
+                ],
+                "position": [
+                  0.1,
+                  0.08,
+                  -0.37
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "rig_brass",
+                "children": null
+              },
+              {
+                "name": "cn_gauge_zone",
+                "kind": "box",
+                "params": [
+                  0.06,
+                  0.02,
+                  0.005
+                ],
+                "position": [
+                  0.035,
+                  0.13,
+                  -0.372
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.6981
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "turf",
+                "children": null
+              },
+              {
+                "name": "cn_hopper",
+                "kind": "cylinder",
+                "params": [
+                  0.27,
+                  0.2,
+                  0.3,
+                  18.0
+                ],
+                "position": [
+                  0.0,
+                  0.38,
+                  -0.1
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "bucket",
+                "children": [
+                  {
+                    "name": "cn_hopper_ball_0",
+                    "kind": "sphere",
+                    "params": [
+                      0.15,
+                      12.0,
+                      8.0
+                    ],
+                    "position": [
+                      -0.1,
+                      0.15,
+                      0.07
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "ball",
+                    "children": null
+                  },
+                  {
+                    "name": "cn_hopper_ball_1",
+                    "kind": "sphere",
+                    "params": [
+                      0.15,
+                      12.0,
+                      8.0
+                    ],
+                    "position": [
+                      0.11,
+                      0.15,
+                      -0.04
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "ball",
+                    "children": null
+                  },
+                  {
+                    "name": "cn_hopper_ball_2",
+                    "kind": "sphere",
+                    "params": [
+                      0.15,
+                      12.0,
+                      8.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.27,
+                      -0.0
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "ball",
+                    "children": null
+                  },
+                  {
+                    "name": "cn_hopper_ball_3",
+                    "kind": "sphere",
+                    "params": [
+                      0.15,
+                      12.0,
+                      8.0
+                    ],
+                    "position": [
+                      0.04,
+                      0.14,
+                      0.13
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "ball",
+                    "children": null
+                  },
+                  {
+                    "name": "cn_hopper_rim",
+                    "kind": "torus",
+                    "params": [
+                      0.272,
+                      0.024,
+                      6.0,
+                      28.0
+                    ],
+                    "position": [
+                      0.0,
+                      0.15,
+                      -0.0
+                    ],
+                    "rotation": [
+                      1.5708,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "bucket",
+                    "children": null
+                  }
+                ]
+              },
+              {
+                "name": "cn_needle",
+                "kind": "sphere",
+                "params": [
+                  0.016,
+                  8.0,
+                  6.0
+                ],
+                "position": [
+                  0.1,
+                  0.08,
+                  -0.374
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "gauge_ink",
+                "children": [
+                  {
+                    "name": "cn_needle_arm",
+                    "kind": "box",
+                    "params": [
+                      0.014,
+                      0.09,
+                      0.006
+                    ],
+                    "position": [
+                      0.0,
+                      0.045,
+                      -0.0
+                    ],
+                    "rotation": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "slot": "gauge_ink",
+                    "children": null
+                  }
+                ]
+              },
+              {
+                "name": "cn_valve",
+                "kind": "cylinder",
+                "params": [
+                  0.03,
+                  0.03,
+                  0.1,
+                  10.0
+                ],
+                "position": [
+                  -0.16,
+                  0.26,
+                  -0.24
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "rig_brass",
+                "children": null
+              },
+              {
+                "name": "cn_valve_wheel",
+                "kind": "torus",
+                "params": [
+                  0.05,
+                  0.012,
+                  6.0,
+                  16.0
+                ],
+                "position": [
+                  -0.16,
+                  0.32,
+                  -0.24
+                ],
+                "rotation": [
+                  1.5708,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "turret_housing",
+                "children": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "cn_ring_band",
+        "kind": "cylinder",
+        "params": [
+          0.485,
+          0.485,
+          0.03,
+          28.0
+        ],
+        "position": [
+          0.0,
+          0.01,
+          -0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "turret_housing",
+        "children": null
+      },
+      {
+        "name": "cn_yoke",
+        "kind": "rbox",
+        "params": [
+          0.66,
+          0.1,
+          0.46,
+          0.03
+        ],
+        "position": [
+          0.0,
+          0.09,
+          -0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      }
+    ]
+  }
+}

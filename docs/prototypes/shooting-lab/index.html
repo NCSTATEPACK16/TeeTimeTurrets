@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shooting lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;800&family=Shrikhand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="c" aria-label="A golf hole seen from behind your cart"></canvas>
+  <div id="pops"></div>
+  <div id="lead-tag" class="tag" hidden></div>
+  <div id="lock" hidden><i></i><i></i><i></i><i></i><b id="lock-label"></b></div>
+  <header id="top">
+    <div class="pill brand"><span class="letter">L</span><span>Shooting lab</span></div>
+    <button id="rig-btn" class="pill setting" title="Switch rig (T)">Rig <b>Swing-O-Matic</b></button>
+    <button id="hcp-btn" class="pill setting" title="Change handicap (H)">Handicap <b>Bogey</b></button>
+    <div id="device" class="pill"></div>
+    <div class="grow"></div>
+    <div id="timer" class="pill timer">1:00</div>
+    <div class="pill score"><b id="pts">0</b><span id="acc">0/0 shots</span></div>
+  </header>
+  <div id="status" class="status"></div>
+  <div id="dock">
+    <div id="toast"></div>
+    <div id="tempo"><div id="t-window"></div><div id="t-fill"></div><span id="t-label"></span></div>
+    <div id="clubs">
+      <button data-club="putter"><kbd>1</kbd><b>Putter</b><small>worm burner</small></button>
+      <button data-club="iron" class="on"><kbd>2</kbd><b>Iron</b><small>pitch</small></button>
+      <button data-club="driver"><kbd>3</kbd><b>Driver</b><small>stinger</small></button>
+      <button id="caddie" class="caddie" aria-pressed="false"><kbd>C</kbd><b>Caddie</b><small>off</small></button>
+    </div>
+  </div>
+  <div id="stick"><div id="knob"></div></div>
+  <button id="swing" aria-label="Swing"><b id="swing-label">SWING</b></button>
+  <div id="card">
+    <div class="panel">
+      <div id="intro">
+        <h1>Shooting lab</h1>
+        <p class="lede">Two turrets, same three clubs. Mark where the ball should land and the power sets itself. Hold and let go at the top for a bonus.</p>
+        <div class="rigs">
+          <button data-rig="swing" class="on"><img src="hero_swing.jpg" alt="A cart with a swing robot on the roof: a golf bag body, one arm and a club, beside a teed-up ball and a range bucket"><b>Swing-O-Matic</b><span>A robot on a golf bag swings a real club at a teed ball. Keep the ring on them through the wind-up; let go at the top for PURED IT.</span></button>
+          <button data-rig="cannon"><img src="hero_cannon.jpg" alt="A cart with a red ball cannon on the roof: drum ears, a pressure gauge, a range bucket of balls on top and a long barrel"><b>Range Cannon</b><span>A pneumatic launcher fed from a range bucket. Fires on the tap; let go on a full gauge for FLUSH.</span></button>
+        </div>
+        <div class="seg"><span>Handicap</span><button data-hcp="scratch">Scratch · no help</button><button data-hcp="bogey">Bogey · lead ring + draw</button><button data-hcp="beginner">Beginner · lock-on + big draw</button></div>
+        <table class="clubtable">
+          <tr><th>Club</th><th>Shot</th><th>Range</th><th>Damage</th><th>Ball flight</th></tr>
+          <tr><td>Putter</td><td>Worm burner</td><td>up to ~38 m</td><td>1</td><td>Struck low, skips and rolls; hurts until it slows down. Hold for a stream.</td></tr>
+          <tr><td>Iron</td><td>Pitch</td><td>10–56 m</td><td>2, divot 1</td><td>High pitch that drops in and bites; the divot takes a point off anything within 3.5 m.</td></tr>
+          <tr><td>Driver</td><td>Stinger</td><td>31–100 m</td><td>3</td><td>Low and long, knocks the cart off its line.</td></tr>
+        </table>
+        <div class="devices">
+          <div data-dev="mouse"><b>On a Mac</b>Mouse moves the ring: sideways turns, forward and back sets the distance (or point at the ground). Click to swing; hold and let go at the top for a bonus. WASD drives, 1 2 3 clubs, C caddie, T rig, H handicap.</div>
+          <div data-dev="touch"><b>On iPhone or iPad</b>Left thumb drives. Drag on the right to move the ring. Tap SWING, or hold it, drag to aim and let go. Beginner locks on by itself; tap a target to pick it.</div>
+          <div data-dev="pad"><b>With a controller</b>Left stick drives, right stick moves the ring. RT swings (hold and let go for a bonus). LB/RB clubs, X caddie, Y next target, View changes handicap.</div>
+        </div>
+        <p class="controls"><b>Round.</b> 60 seconds. Points are damage: putter 1, iron 2 (a divot 1), driver 3, and a pure strike adds 1. Gophers are 1, runners 2, golden 3. Try both rigs: the results card keeps the last round of each.</p>
+      </div>
+      <div id="results" hidden>
+        <h1 id="r-title"></h1>
+        <div class="results">
+          <div><b id="r-score">0</b><span>points</span></div>
+          <div><b id="r-acc">0%</b><span>accuracy</span></div>
+          <div><b id="r-carts">0</b><span>cart hits</span></div>
+          <div><b id="r-gophers">0</b><span>gophers</span></div>
+          <div><b id="r-pures">0</b><span>pure strikes</span></div>
+        </div>
+        <div class="seg"><span>Next round</span><button data-rig="swing">Swing-O-Matic</button><button data-rig="cannon">Range Cannon</button></div>
+        <div class="seg"><span>Handicap</span><button data-hcp="scratch">Scratch</button><button data-hcp="bogey">Bogey</button><button data-hcp="beginner">Beginner</button></div>
+        <div class="scroll"><table class="compare" id="r-compare"></table></div>
+      </div>
+      <div class="row">
+        <button id="go" class="go">Tee off</button>
+      </div>
+      <p class="note">A prototype for choosing a turret and its aim assist. Both rigs are the Blender models, loaded from their exported primitive graphs; the cart hull, ball size and 60 Hz step are the game's. The course is a sample hole.</p>
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="rigs.js"></script>
+<script src="lab.js"></script>
+</body>
+</html>
