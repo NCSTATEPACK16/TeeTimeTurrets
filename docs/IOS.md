@@ -96,6 +96,25 @@ used.
 | `GCSupportsControllerUserInteraction`, `GCSupportedGameControllers` (ExtendedGamepad) | Declares controller support to iOS and the App Store. |
 | `UIRequiredDeviceCapabilities`: `arm64` | The template said `armv7`, which no supported device is. |
 
+## Icon and launch image
+
+The icon is the Tee Time Links mark's sunset, pines and flag, full bleed, with "TeeTimeTurrets" on
+its band. The launch image is the same mark as a sticker on cream. Both replaced the Capacitor
+template's placeholders on 16 Dec 2026.
+
+- Source: `art/brand/app_icon.py`, which writes `art/brand/app-icon.svg` and
+  `art/brand/launch-splash.svg`. Edit the script, then run it as its docstring says.
+- `node tools/appIcon.mjs` writes them into `ios/App/App/Assets.xcassets/` as RGB PNGs: the icon
+  at 1024 px, and the launch image at 2732 px into all three of the Splash set's files. An icon
+  with an alpha channel is rejected by App Store Connect, so neither has one, and
+  `tools/appIcon.test.mjs` checks that.
+- iOS rounds the icon's corners itself, so the art runs to the edges and the name stays clear of
+  the rounding.
+- The launch screen fills the display and crops what overhangs, so the sticker sits in the middle
+  of the image.
+
+## Controller focus
+
 One more setting matters for the controller, and it is Capacitor's default rather than a plist
 key. The bridge focuses the web view when it appears: `CAPBridgeViewController.viewDidAppear`
 makes it first responder unless `initialFocus` is set to false. A WKWebView app can get no pad
