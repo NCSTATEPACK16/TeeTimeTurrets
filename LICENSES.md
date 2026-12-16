@@ -20,6 +20,7 @@ release rather than at Phase 5.
 | `drive/pipeline/courses/tee-time-links/**` and the packet built from it, `drive/apps/web/public/levels/tee-time-links/**` | Third-party data (NC lidar and orthoimagery, OSM); see "A note on free drive's course" and `drive/ATTRIBUTION.md` | — |
 | Shrikhand and Rubik fonts (`@fontsource/*`, bundled into the build; also in `drive/`) | SIL Open Font License 1.1 | `OFL-1.1` |
 | `art/brand/tee-time-links.svg` (the Tee Time Links logo; Shrikhand lettering converted to outlines) | First-party artwork; see "A note on the Tee Time Links logo" | — |
+| `art/brand/app-icon.svg`, `art/brand/launch-splash.svg` and the PNGs made from them in `ios/App/App/Assets.xcassets/` (the iOS app's icon and launch image, drawn from that logo's mark) | First-party artwork; see "A note on the Tee Time Links logo" | — |
 | `ios/**` (the Capacitor iOS shell, Stage 4b) | Apache License 2.0 for this project's changes; generated from Capacitor's iOS template, MIT, notice in `NOTICE` | `Apache-2.0` AND `MIT` |
 | `server/**` | GNU Affero General Public License v3.0 or later | `AGPL-3.0-or-later` |
 | Human-authored assets, if any are ever added | Creative Commons BY-SA 4.0 | `CC-BY-SA-4.0` |
@@ -137,6 +138,11 @@ lettering is **Shrikhand** (Jonny Pinhorn, SIL Open Font License 1.1), converted
 no `<text>`. The OFL allows this: a logo made with an OFL font is artwork, not Font Software, and the
 licence does not extend to it. Shrikhand declares no Reserved Font Name. The font is credited in
 `NOTICE` either way, because the game also bundles it as a webfont.
+
+The iOS app's icon and launch image are the same artwork: `art/brand/app_icon.py` draws the logo's
+compact mark with "TeeTimeTurrets" on its band, again in Shrikhand converted to outlines, and
+`tools/appIcon.mjs` writes the PNGs. They replaced the Capacitor template's placeholder icon and
+launch image on 16 Dec 2026.
 
 ## Shipped 3D assets
 

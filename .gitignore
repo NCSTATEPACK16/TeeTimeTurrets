@@ -17,3 +17,6 @@ tools/.terrain-out/
 
 # Subagent-driven-development scratch (ledgers, briefs, review packages).
 .superpowers/
+
+# Python bytecode, from art/brand/app_icon.py importing tee_time_links.py.
+__pycache__/
