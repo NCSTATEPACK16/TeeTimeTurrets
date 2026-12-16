@@ -19,7 +19,7 @@ function kitted(armor: number, ammo: number, reload: number, level: number): Car
 /** The reload one iron shot leaves on the cart. */
 function reloadAfterShot(cart: Cart): number {
   cart.selectClub(ClubType.Iron);
-  expect(cart.fire(1)).toBe(true);
+  expect(cart.fire()).toBe(true);
   return cart.reloadRemaining;
 }
 

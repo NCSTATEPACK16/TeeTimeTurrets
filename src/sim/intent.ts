@@ -26,6 +26,7 @@ export function neutralIntent(): PlayerIntent {
     steer: 0,
     brake: false,
     aimDelta: 0,
+    aimRangeDelta: 0,
     fire: false,
     cancelCharge: false,
     selectClub: null,

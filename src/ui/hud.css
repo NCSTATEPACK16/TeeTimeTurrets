@@ -431,6 +431,13 @@
 #hud-clubdock.charging #power-track {
   animation: hud-charge 0.18s ease-in-out infinite alternate;
 }
+/* The gauge is full and the flush window is open: let go now for +1. */
+#hud-clubdock.flush #power-fill {
+  background: var(--hud-leaf);
+}
+#hud-clubdock.flush #power-track {
+  border-color: var(--hud-cream);
+}
 @keyframes hud-charge {
   to {
     transform: translateX(1px) rotate(1deg);
@@ -579,6 +586,12 @@
   color: var(--hud-sunset);
   font-size: 36px;
   rotate: -6deg;
+}
+/* A flushed shot, popped at the muzzle: smaller than a hit, and green for a pure strike. */
+.hit-marker--flush {
+  color: var(--hud-leaf);
+  font-size: 22px;
+  rotate: 4deg;
 }
 @keyframes hud-marker {
   0% {

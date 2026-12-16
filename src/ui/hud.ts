@@ -146,6 +146,7 @@ export function drawHud(hud: Hud, source: HudSource): void {
   setText(hud.club, state.clubText);
   drawClubs(hud, state.clubIndex, state.reload01);
   hud.clubdock.classList.toggle("charging", state.charge01 > 0);
+  hud.clubdock.classList.toggle("flush", state.flushReady);
   hud.clubdock.classList.toggle("reloading", state.reload01 > 0);
   hud.healthFill.parentElement?.classList.toggle("low", state.healthFraction <= 0.3);
   setText(hud.status, state.status);

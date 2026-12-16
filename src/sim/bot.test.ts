@@ -3,12 +3,13 @@ import { neutralIntent } from "../input/InputSource";
 import type { PlayerIntent } from "../input/InputSource";
 import { Cart } from "./entities/Cart";
 import { ClubType } from "../physics/Ballistics";
-import { solveShot } from "./aimSolver";
+import { TURRET_GEOMETRY, muzzleReach } from "./cannon";
 import { mulberry32 } from "./rng";
 import {
   BOT_ENGAGE_RANGE,
   BOT_FIRE_RANGE,
   BOT_FIRE_TOLERANCE,
+  BOT_RANGE_RATE,
   BOT_STANDOFF,
   BOT_STUCK_S,
   BOT_UNSTICK_S,
@@ -22,9 +23,9 @@ const INSIDE_FIRE_RANGE = BOT_FIRE_RANGE - 2;
 
 const DT = 1 / 60;
 
-function botAt(x: number, z: number, heading = 0): Cart {
-  const cart = new Cart({ position: { x, y: 0, z }, heading, maxHealth: 8 });
-  return cart;
+/** A bot cart, with the putter every bot carries unless a test hands it another club. */
+function botAt(x: number, z: number, heading = 0, club: ClubType = ClubType.Putter): Cart {
+  return new Cart({ position: { x, y: 0, z }, heading, maxHealth: 8, club });
 }
 
 function intentFor(
@@ -101,14 +102,21 @@ describe("computeBotIntent", () => {
     expect(Math.abs(intent.aimDelta)).toBeLessThanOrEqual(1.2 * DT + 1e-9);
   });
 
-  it("holds fire to charge while roughly aimed and in range, then releases", () => {
+  it("streams the putter: holds the trigger the whole time it is aimed and in range", () => {
     const bot = botAt(0, 0);
     expect(intentFor(bot, { x: INSIDE_FIRE_RANGE, z: 0 }).fire).toBe(true);
-
-    // Cart.step charges while `fire` is held; once charged enough the bot lets go, and the
-    // release edge is what actually fires. This is how a stateless function drives a
-    // charge-and-release weapon without carrying a timer of its own.
+    // A full gauge changes nothing for a stream: the putter fires on the held trigger, once per
+    // reload, and has no gauge to let go of.
     (bot as unknown as { chargeHeld: number }).chargeHeld = 1;
+    expect(intentFor(bot, { x: INSIDE_FIRE_RANGE, z: 0 }).fire).toBe(true);
+  });
+
+  it("fills the gauge part way with a gauge club, then lets go", () => {
+    // Cart.step fills the gauge while `fire` is held; the release is what fires. Half full is the
+    // bot's let-go point, so it never flushes: that edge is the player's.
+    const bot = botAt(0, 0, 0, ClubType.Iron);
+    expect(intentFor(bot, { x: INSIDE_FIRE_RANGE, z: 0 }).fire).toBe(true);
+    (bot as unknown as { chargeHeld: number }).chargeHeld = 0.5;
     expect(intentFor(bot, { x: INSIDE_FIRE_RANGE, z: 0 }).fire).toBe(false);
   });
 
@@ -136,9 +144,8 @@ describe("computeBotIntent", () => {
     expect(intentFor(bot, { x: INSIDE_FIRE_RANGE, z: 0 }).fire).toBe(false);
   });
 
-  it("nudges the shot inside the club's spread cone on the release tick", () => {
+  it("nudges the shot inside the club's spread cone on the tick it leaves", () => {
     const bot = botAt(0, 0);
-    (bot as unknown as { chargeHeld: number }).chargeHeld = 1;
     // A random that returns 1 puts the spread at the positive edge of the cone.
     const spread = intentFor(bot, { x: INSIDE_FIRE_RANGE, z: 0 }, () => 1).aimDelta;
     const centred = intentFor(bot, { x: INSIDE_FIRE_RANGE, z: 0 }, () => 0.5).aimDelta;
@@ -148,8 +155,6 @@ describe("computeBotIntent", () => {
   it("is deterministic for a fixed seed", () => {
     const a = botAt(0, 0);
     const b = botAt(0, 0);
-    (a as unknown as { chargeHeld: number }).chargeHeld = 1;
-    (b as unknown as { chargeHeld: number }).chargeHeld = 1;
     expect(intentFor(a, { x: INSIDE_FIRE_RANGE, z: 0 }, mulberry32(7)).aimDelta).toBe(
       intentFor(b, { x: INSIDE_FIRE_RANGE, z: 0 }, mulberry32(7)).aimDelta,
     );
@@ -160,23 +165,22 @@ describe("computeBotIntent", () => {
   });
 });
 
-describe("bot shot solving", () => {
-  it("charges harder for a far target than a near one", () => {
-    expect(solveShot(ClubType.Putter, 35)).toBeGreaterThan(solveShot(ClubType.Putter, BOT_STANDOFF));
+describe("bot range winding", () => {
+  // The cart's aim is a landing distance measured from the muzzle; a bot winds it onto its target.
+  const wanted = (distance: number, club: ClubType): number => distance - TURRET_GEOMETRY.pivotForward - muzzleReach(club);
+
+  it("winds the landing ring out toward a far target, and in toward a near one, at a bounded rate", () => {
+    const bot = botAt(0, 0, 0, ClubType.Iron);
+    const step = BOT_RANGE_RATE * DT;
+    bot.aimRange = 25;
+    expect(intentFor(bot, { x: 40, z: 0 }).aimRangeDelta).toBeCloseTo(step, 9);
+    expect(intentFor(bot, { x: 12, z: 0 }).aimRangeDelta).toBeCloseTo(-step, 9);
   });
 
-  it("lets go at the charge solved for its range, not at one fixed charge", () => {
-    const near = BOT_STANDOFF;
-    const far = BOT_FIRE_RANGE - 1;
-    const between = (solveShot(ClubType.Putter, near) + solveShot(ClubType.Putter, far)) / 2;
-
-    const a = botAt(0, 0);
-    (a as unknown as { chargeHeld: number }).chargeHeld = between;
-    expect(intentFor(a, { x: near, z: 0 }).fire, "near: charged enough, so it lets go").toBe(false);
-
-    const b = botAt(0, 0);
-    (b as unknown as { chargeHeld: number }).chargeHeld = between;
-    expect(intentFor(b, { x: far, z: 0 }).fire, "far: not charged enough, so it keeps holding").toBe(true);
+  it("lands the ring on the target, measured from the muzzle, once it is within a tick's wind", () => {
+    const bot = botAt(0, 0, 0, ClubType.Iron);
+    bot.aimRange = wanted(30, ClubType.Iron) - 0.1;
+    expect(intentFor(bot, { x: 30, z: 0 }).aimRangeDelta).toBeCloseTo(0.1, 9);
   });
 });
 
@@ -255,7 +259,6 @@ describe("bot skill", () => {
   it("a low-skill bot throws its shot wider than a high-skill one on the same draw", () => {
     const shot = (skill: number): number => {
       const bot = botAt(0, 0);
-      (bot as unknown as { chargeHeld: number }).chargeHeld = 1;
       return intentFor(bot, { x: INSIDE_FIRE_RANGE, z: 0 }, () => 1, createBotMind(skill)).aimDelta;
     };
     expect(shot(0)).toBeGreaterThan(shot(1));

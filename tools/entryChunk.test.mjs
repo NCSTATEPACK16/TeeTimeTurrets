@@ -67,7 +67,10 @@ describe("the first chunk", () => {
     const graph = reachable(join("src", "main.ts"));
     expect(graph.has(join("src", "ui", "screens", "TitleScreen.ts"))).toBe(true);
     expect(graph.has(join("src", "ui", "screens", "ClubhouseScreen.ts"))).toBe(true);
-    expect(graph.has(join("src", "entities", "BallSwarm.ts"))).toBe(true);
+    // The cart the clubhouse turns on its stand, and through it the sim's own cart: the nearest the
+    // first chunk comes to a module that imports Rapier.
+    expect(graph.has(join("src", "entities", "GolfClub.ts"))).toBe(true);
+    expect(graph.has(join("src", "sim", "entities", "Cart.ts"))).toBe(true);
     const match = reachable(join("src", "app", "matchPath.ts"));
     expect([...match.values()].some((packages) => packages.includes(RAPIER))).toBe(true);
   });

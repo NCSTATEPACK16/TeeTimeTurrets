@@ -5,7 +5,7 @@ import { NO_RIG } from "../sim/events";
 import { HEARING_RANGE_M, cueFor, heartbeatInterval } from "./audioDirector";
 
 function ev(partial: Partial<SimEvent>): SimEvent {
-  return { kind: "shot", tick: 0, actor: 0, target: NO_RIG, amount: 0, club: null, x: 0, y: 0, z: 0, ...partial };
+  return { kind: "shot", tick: 0, actor: 0, target: NO_RIG, amount: 0, club: null, splash: false, x: 0, y: 0, z: 0, ...partial };
 }
 
 const listener = { x: 0, z: 0, yaw: 0 };

@@ -8,10 +8,15 @@ not hand-edit a `cart.json` or a `.glb`, because the next export silently revert
 |---|---|
 | `clubhouse-and-cart.blend` | **Frozen since Stage 7; append from it, never save it.** Four collections: `Collection` — the 52-object cart (§4 primitive graph → `src/entities/graphs/cart.json`); `driver` — the 26-object seated rider (§4 primitive graph → `src/entities/graphs/driver.json`); `backdrop` — the 29-object clubhouse interior (§6 decorative GLB → `public/models/clubhouse.glb`); `props` — the course props (§4 primitive graph **set** → `src/entities/graphs/props.json`). |
 | `cart-v2.blend` | The Stage 7 cart: `Collection`, appended from the frozen file, plus the team `canopy` slot and the shot-03 turret → `src/entities/graphs/cart.json`. The rider was not appended; `driver.json` still comes from the frozen file. |
+| `cart-v3.blend` | The v2 cart reshaped in place by `cart_v3_kit.py` (`docs/art/specs/cart-v3.md`): the soft-bevelled body on a slate frame, still carrying the club turret. Superseded by `cart-v4.blend`. |
+| `cart-v4.blend` | **The cart today → `src/entities/graphs/cart.json`.** `cart-v3.blend` with the club turret taken off by `cart_v4_kit.py`, for the Range Cannon. It keeps `turret_pivot`, the yaw ring the cannon (its own graph, `cannon.json`) hangs from. |
+| `cart_v4_kit.py` | `strip_turret()`: removes the club turret's subtrees from v3 and the two materials only they used. Its docstring has the run; re-exporting `cart-v4.blend` reproduces `cart.json` byte for byte. |
 | `clubhouse-exterior.blend` | **Build output of `stage7_kit.py`.** Collections: clubhouse, team barn, lot, lamp post and head, food cart (→ `clubhouse.json`, a set); pickups (→ `pickups.json`, a set); tee sign (→ `tee_sign.json`). |
 | `stage7_kit.py` | The source for `clubhouse-exterior.blend`. Every part is written in Three coordinates. Running it from an empty file reproduces all three exports byte for byte. |
 | `environment.blend` | **Build output of `stage5_kit.py`.** Collections: trees (→ `trees.json`), dressing (→ `dressing.json`), horizon (→ `horizon.json`), course kit (→ `course_kit.json`); each export is a set. |
 | `stage5_kit.py` | The source for `environment.blend` (specs in `docs/art/specs/stage5/`). Running it from an empty file reproduces all four exports byte for byte. |
+| `shooting-rigs.blend` | **Build output of `shooting_rigs_kit.py`.** The two candidate turrets for the shooting redesign (`docs/superpowers/specs/2026-12-14-shooting-rigs-design.md`): Swing-O-Matic (`sw_ring` and below) and Range Cannon (`cn_ring` and below), with all three clubs and barrel kits → `art/exports/turret_swing.json`, `art/exports/turret_cannon.json`. The Range Cannon is in the game (chosen 15 Dec 2026): `export_game` writes it to `src/entities/graphs/cannon.json`, which the renderer hangs under the cart's `turret_pivot`. The Swing-O-Matic is not. |
+| `shooting_rigs_kit.py` | The source for `shooting-rigs.blend`, written in Three coordinates on `ttt_authoring.py`. Its docstring holds the pose contract. Running it from an empty file reproduces both exports, and the game's `cannon.json`, byte for byte. |
 | `kit_common.py` | `B()`, `R()`, `Graph`, `hexrgb()` and `triangles()`, shared by both kit scripts. Each kit `exec`s it, so the caller only needs `REPO` defined. |
 | `ttt_authoring.py` | The exporter (see below). |
 
@@ -65,7 +70,8 @@ built = build_all(); export_all(REPO, built); save_blend(REPO)   # trees, dressi
 
 Both kits `exec` `art/kit_common.py` themselves, so `REPO` must be defined before either runs.
 
-**Cart** from `cart-v2.blend`: `export('chassis_pan', REPO + '/src/entities/graphs/cart.json', graph_name='cart')`.
+**Cart** from `cart-v4.blend`: `export('chassis_pan', REPO + '/src/entities/graphs/cart.json', graph_name='cart')`.
+**Cannon** from `shooting-rigs.blend`: `export_game(REPO)`, after `exec`ing `shooting_rigs_kit.py`.
 
 The rider and the course props still export from the frozen file (read it, never save it):
 

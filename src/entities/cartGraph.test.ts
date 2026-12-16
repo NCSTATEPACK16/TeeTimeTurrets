@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { CART_GRAPH, CART_SLOTS } from "./cartGraph";
+import { CANNON_GRAPH } from "./cannonGraph";
 import { buildGraph } from "./primitiveGraph";
 import { TURRET_GEOMETRY } from "../sim/entities/Cart";
 
@@ -8,10 +9,11 @@ import { TURRET_GEOMETRY } from "../sim/entities/Cart";
  * `cart.json` is authored in Blender and re-exported by hand, so nothing in the type system stops
  * a re-export from quietly moving a part. These are the invariants a re-export must not break.
  *
- * The turret ones are not cosmetic. `sim/entities/Cart.ts` `computeMuzzle` derives where a shot
- * originates from `TURRET_GEOMETRY`, and the renderer draws the club head from this graph. If the
- * two disagree the ball leaves from somewhere the player is not looking -- and it looks like a
- * physics bug, not an art bug, which is the expensive way to find it.
+ * The turret ring is not cosmetic. The Range Cannon hangs from it (`cannonGraph.ts`), and
+ * `sim/entities/Cart.ts` `computeMuzzle` puts a shot where `TURRET_GEOMETRY` says that ring is. If
+ * the two disagree the ball leaves from somewhere the player is not looking -- and it looks like a
+ * physics bug, not an art bug, which is the expensive way to find it. `GolfClub.test.ts` holds the
+ * whole chain, ring to muzzle.
  */
 
 function worldOf(built: ReturnType<typeof buildGraph>, name: string): THREE.Vector3 {
@@ -22,51 +24,21 @@ function worldOf(built: ReturnType<typeof buildGraph>, name: string): THREE.Vect
 }
 
 describe("the cart graph matches what the sim believes about the cart", () => {
-  it("puts barrel_pitch -- the node the club rotates about -- at TURRET_GEOMETRY's pivot", () => {
-    // `pivotHeight` names THIS node, not `turret_pivot`. It used to name the yaw ring, which is
-    // 0.55 m lower and is not where a shot comes from; see the constant's own comment. Asserting
-    // it against the ring is what let the two drift 0.26 m apart while both tests stayed green.
-    const built = buildGraph(CART_GRAPH);
-    const pitch = worldOf(built, "barrel_pitch");
-    expect(pitch.y, "pivot height").toBeCloseTo(TURRET_GEOMETRY.pivotHeight, 3);
-    expect(pitch.z, "pivot forward").toBeCloseTo(TURRET_GEOMETRY.pivotForward, 3);
-    expect(pitch.x, "pivot on the cart's centreline").toBeCloseTo(0, 3);
-    built.dispose();
-  });
-
-  it("stands the yaw ring on the roof, below the pivot it carries", () => {
-    // The pedestal, in one assertion: the ring is still bolted to the canopy, and the pitch axis
-    // is above it. Without the gap there is no room for a near-vertical swing at all.
+  it("stands the yaw ring on the roof, on the centreline, where TURRET_GEOMETRY says", () => {
     const built = buildGraph(CART_GRAPH);
     const ring = worldOf(built, "turret_pivot");
-    const pitch = worldOf(built, "barrel_pitch");
-    expect(ring.y).toBeCloseTo(2.05, 2);
-    expect(pitch.y - ring.y).toBeGreaterThan(0.5);
-    // Directly above: a ring offset from its own pivot would make the muzzle depend on turret yaw
-    // in a way `computeMuzzle` does not model.
-    expect(ring.z, "ring under the pivot").toBeCloseTo(pitch.z, 3);
-    expect(ring.x, "ring under the pivot").toBeCloseTo(pitch.x, 3);
+    expect(ring.y, "ring height").toBeCloseTo(TURRET_GEOMETRY.ringHeight, 3);
+    expect(ring.z, "ring forward").toBeCloseTo(TURRET_GEOMETRY.pivotForward, 3);
+    expect(ring.x, "ring on the centreline").toBeCloseTo(0, 3);
     built.dispose();
   });
 
-  it("puts the club head TURRET_GEOMETRY.barrelLength along the barrel from the pitch axis", () => {
+  it("carries no turret of its own: the cannon is a graph of its own, hung on the ring", () => {
     const built = buildGraph(CART_GRAPH);
-    const pitch = worldOf(built, "barrel_pitch");
-    const head = worldOf(built, "head_slot");
-    expect(head.distanceTo(pitch)).toBeCloseTo(TURRET_GEOMETRY.barrelLength, 3);
-    built.dispose();
-  });
-
-  it("hangs the pitching housing beside the barrel, never above it", () => {
-    // `housing_pitch` is posed with the swing. It is only safe to pose because it is a sibling of
-    // `barrel_pitch`: an ancestor would carry the muzzle with it and the ball would leave from
-    // wherever the housing animation happened to be that frame.
-    const built = buildGraph(CART_GRAPH);
-    const housing = built.named.get("housing_pitch");
-    const pitch = built.named.get("barrel_pitch");
-    expect(housing, "housing_pitch").toBeDefined();
-    expect(housing!.parent).toBe(pitch!.parent);
-    for (let n = pitch!.parent; n; n = n.parent) expect(n).not.toBe(housing);
+    expect(built.named.get("turret_pivot")!.children.filter((c) => c.name !== "")).toEqual([]);
+    for (const gone of ["barrel_pitch", "housing_pitch", "turret_pedestal", "head_slot"]) {
+      expect(built.named.get(gone), gone).toBeUndefined();
+    }
     built.dispose();
   });
 
@@ -79,85 +51,16 @@ describe("the cart graph matches what the sim believes about the cart", () => {
     expect(box.min.y).toBeCloseTo(0, 2);
     built.dispose();
   });
-
-  it("faces +Z: the barrel points the way the cart drives", () => {
-    const built = buildGraph(CART_GRAPH);
-    const head = worldOf(built, "head_slot");
-    expect(head.z).toBeGreaterThan(1);
-    expect(Math.abs(head.x)).toBeLessThan(0.05);
-    built.dispose();
-  });
-});
-
-describe("the club heads hang off a hosel at the heel", () => {
-  /**
-   * `club-heads-01.jpg`'s most useful content, and the thing its prompt never asked for: on all
-   * three clubs the shaft bends into the head at the **heel** rather than meeting it dead centre.
-   * Centre-mounted heads with no hosel are most of why the shipped clubs read as blocks on sticks.
-   *
-   * `head_slot` stays the muzzle -- the head is what moved, not the origin of the shot.
-   */
-  function ownBox(node: THREE.Object3D): THREE.Box3 {
-    const mesh = node as THREE.Mesh;
-    mesh.geometry.computeBoundingBox();
-    return mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
-  }
-
-  it.each(["head_driver", "head_iron", "head_putter"])(
-    "mounts %s at its heel, under the shaft rather than centred on it",
-    (name) => {
-      const built = buildGraph(CART_GRAPH);
-      built.root.updateMatrixWorld(true);
-      const shaftTip = worldOf(built, "head_slot");
-      const head = ownBox(built.named.get(name)!);
-      const centre = head.getCenter(new THREE.Vector3());
-
-      // The head's own width straddles the shaft at one end, not the middle: one edge is under
-      // the shaft, and the body runs off to the toe side.
-      const heelEdge = Math.max(head.min.x, head.max.x); // toe is -X, heel is +X
-      expect(Math.abs(heelEdge - shaftTip.x), `${name} heel under the shaft`).toBeLessThan(0.05);
-      expect(shaftTip.x - centre.x, `${name} offset to the toe`).toBeGreaterThan(0.08);
-      // And below it: a head level with the shaft tip is a head with no hosel.
-      expect(head.max.y).toBeLessThan(shaftTip.y);
-      built.dispose();
-    },
-  );
-
-  it("bridges the shaft to the heel with a hosel that touches both", () => {
-    const built = buildGraph(CART_GRAPH);
-    built.root.updateMatrixWorld(true);
-    const hosel = built.named.get("hosel");
-    expect(hosel, "hosel").toBeDefined();
-
-    const box = ownBox(hosel!);
-    const shaftTip = worldOf(built, "head_slot");
-    expect(box.distanceToPoint(shaftTip), "hosel meets the shaft").toBeLessThan(0.02);
-    for (const name of ["head_driver", "head_iron", "head_putter"]) {
-      const head = ownBox(built.named.get(name)!);
-      expect(head.distanceToPoint(box.getCenter(new THREE.Vector3())), name).toBeLessThan(0.09);
-    }
-    built.dispose();
-  });
 });
 
 describe("material slots", () => {
-  it("declares exactly the nine slots ASSET_PIPELINE.md section 2.1 names", () => {
-    expect(Object.keys(CART_GRAPH.slots).sort()).toEqual([
-      "canopy",
-      "chassis",
-      "club_bag",
-      "frame",
-      "rims",
-      "seats",
-      "tires",
-      "turret_barrel",
-      "turret_housing",
-    ]);
+  it("declares the loadout's slots, less the turret's two, which the cannon paints", () => {
+    expect(Object.keys(CART_GRAPH.slots).sort()).toEqual(["canopy", "chassis", "club_bag", "frame", "rims", "seats", "tires"]);
   });
 
   it("uses every declared slot -- an unused slot is a swatch that paints nothing", () => {
     const used = new Set<string>();
-    const walk = (n: { slot: string; children?: readonly unknown[] }): void => {
+    const walk = (n: { slot: string; children?: readonly unknown[] | null }): void => {
       used.add(n.slot);
       for (const c of n.children ?? []) walk(c as typeof n);
     };
@@ -165,31 +68,21 @@ describe("material slots", () => {
     expect([...used].sort()).toEqual(Object.keys(CART_GRAPH.slots).sort());
   });
 
-  it("exposes the slot names as a typed constant the loadout can key off", () => {
-    expect(CART_SLOTS).toContain("chassis");
-    expect(CART_SLOTS).toContain("turret_housing");
+  it("leaves no loadout slot unpainted: the cart and the cannon between them have all nine", () => {
+    // ASSET_PIPELINE.md section 2.1's nine names are what a cosmetic is keyed by. A slot that
+    // neither graph declares is a swatch in the clubhouse that changes nothing on the cart.
+    const painted = new Set([...Object.keys(CART_GRAPH.slots), ...Object.keys(CANNON_GRAPH.slots)]);
     expect(CART_SLOTS).toHaveLength(9);
+    for (const slot of CART_SLOTS) expect(painted.has(slot), slot).toBe(true);
   });
 });
 
 describe("the parts the renderer addresses by name", () => {
-  it.each([
-    "turret_pivot",
-    "turret_pedestal",
-    "housing_pitch",
-    "barrel_pitch",
-    "head_slot",
-    "head_putter",
-    "head_iron",
-    "head_driver",
-  ])(
-    "carries a node named %s",
-    (name) => {
-      const built = buildGraph(CART_GRAPH);
-      expect(built.named.get(name)).toBeDefined();
-      built.dispose();
-    },
-  );
+  it("carries the turret ring the cannon hangs from", () => {
+    const built = buildGraph(CART_GRAPH);
+    expect(built.named.get("turret_pivot")).toBeDefined();
+    built.dispose();
+  });
 
   it("carries four wheels, each with a rim as its child so the rim rolls with it", () => {
     const built = buildGraph(CART_GRAPH);

@@ -1,5 +1,6 @@
-import { SCORE_PER_DAMAGE, SCORE_PER_KILL } from "../sim/scoring";
-import type { MarkerKind } from "./hitMarkers";
+import { ClubType } from "../physics/Ballistics";
+import { FLUSH_BONUS_DAMAGE } from "../physics/Ballistics";
+import { SCORE_PER_KILL } from "../sim/scoring";
 
 /**
  * The player's hit feedback, as numbers the DOM layer draws: which way damage came from, how
@@ -83,12 +84,36 @@ export function lowHpIntensity(hp: number, max: number): number {
   return Math.min(1, Math.max(0, 1 - fraction / LOW_HP_START));
 }
 
-/** The text over a player's hit or kill: what it earned. */
 /** Target Range's bonk callout: `BONK! +1`, or `GOLDEN! +3` for a golden gopher. */
 export function gopherLabel(points: number): string {
   return points > 1 ? `GOLDEN! +${points}` : `BONK! +${points}`;
 }
 
-export function markerLabel(kind: MarkerKind, damage: number): string {
-  return kind === "kill" ? `ENEMY DOWN +${SCORE_PER_KILL}` : `+${damage * SCORE_PER_DAMAGE}`;
+/** Each shot's word when it connects (shooting spec §8): a putt, a pitch that darts in, a bomb. */
+const HIT_WORD: Readonly<Record<ClubType, string>> = {
+  [ClubType.Putter]: "PUTT!",
+  [ClubType.Iron]: "DART!",
+  [ClubType.Driver]: "BOMB!",
+};
+
+/**
+ * The text over a cart the player hurt: what did it, and the health it knocked off. `PUTT! -1`,
+ * `DART! -2`, `BOMB! -3` (one more for a flushed shot), `DIVOT! -1` for a cart caught where a pitch
+ * came down, `MORTAR! -1` for a Mulligan Mortar, `RAM! -2` for a ram.
+ *
+ * The number is health, not score, the user's call on 2026-12-15: the cart's bar is what a hit
+ * changes, so it is what the marker counts. A minus sign, because a plus beside the scoreboard
+ * reads as points. An ASCII hyphen rather than U+2212: the display face may not draw the latter.
+ */
+export function hitLabel(kind: "hit" | "ram", damage: number, club: ClubType | null, splash: boolean): string {
+  const word = kind === "ram" ? "RAM!" : club === null ? "MORTAR!" : splash ? "DIVOT!" : HIT_WORD[club];
+  return `${word} -${damage}`;
 }
+
+/** The text over a cart the player killed: what the kill is worth on the scoreboard. */
+export function killLabel(): string {
+  return `ENEMY DOWN +${SCORE_PER_KILL}`;
+}
+
+/** The pop at the muzzle when the player lets go inside the gauge's window. */
+export const FLUSH_LABEL = `FLUSH! +${FLUSH_BONUS_DAMAGE}`;

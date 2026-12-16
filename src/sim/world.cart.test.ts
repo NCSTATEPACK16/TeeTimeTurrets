@@ -1,20 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ClubType } from "../physics/Ballistics";
+import { CLUB_STATS, ClubType } from "../physics/Ballistics";
 import { ScriptedInputSource } from "../input/ScriptedInputSource";
 import type { ScriptedStep } from "../input/ScriptedInputSource";
 import { BOT_ENGAGE_RANGE, BOT_FIRE_RANGE, createBotMind } from "./bot";
 import { fixedHoleSpec } from "./course";
 import type { HoleSpec } from "./course";
 import { arenaFromHole } from "./arena";
-import { CART_COLLIDER, RESPAWN_DELAY_S, STARTING_AMMO } from "./entities/Cart";
+import { CART_COLLIDER, RESPAWN_DELAY_S, STARTING_AMMO, computeMuzzle } from "./entities/Cart";
 import type { Cart } from "./entities/Cart";
-import { POOL_SIZE } from "./entities/BallPool";
 import type { BallPool, PooledBall } from "./entities/BallPool";
 import { ARENA_MAX_HEALTH } from "./matchConfig";
 import { SurfaceId } from "./surfaces";
 import { DECK_HALF_WIDTH, DECK_SHOULDER_RUN, deriveCrossings } from "./crossing";
 import type { Crossing } from "./crossing";
-import { MATCH_DURATION_S, POOL_TRANSFORM_STRIDE, Sim } from "./world";
+import { MATCH_DURATION_S, Sim, createPreviewBuffer } from "./world";
 import { killCart } from "./respawn";
 import { resolveShot } from "./shots";
 import { neutralIntent } from "./intent";
@@ -53,24 +52,21 @@ function play(sim: Sim, script: readonly ScriptedStep[], tail = 0): void {
  * gets from the cart. Sampled every tick rather than read at the end because a pooled ball is
  * released back to the pool once it lands, so its final resting place is not readable.
  */
-function fullShotDistance(sim: Sim): number {
-  const from = { ...sim.cart.position };
-  play(sim, [{ ticks: seconds(2), intent: { fire: true } }, { ticks: 2, intent: {} }]);
-
-  let farthest = 0;
-  for (let tick = 0; tick < seconds(8); tick++) {
-    sim.step();
-    for (let i = 0; i < POOL_SIZE; i++) {
-      const flat = i * POOL_TRANSFORM_STRIDE;
-      if (sim.currentPoolTransforms[flat + 7] !== 1) continue;
-      const d = Math.hypot(
-        sim.currentPoolTransforms[flat]! - from.x,
-        sim.currentPoolTransforms[flat + 2]! - from.z,
-      );
-      if (d > farthest) farthest = d;
-    }
-  }
-  return farthest;
+/**
+ * Taps the trigger (a gauge club fires as it is let go, the putter as it goes down), follows the
+ * ball to its first touchdown, and reports how far it carried from the muzzle with its club and
+ * damage. Null if no ball flew.
+ */
+function tapAndFollow(sim: Sim): { carry: number; club: ClubType | null; damage: number } | null {
+  const muzzle = createPreviewBuffer()[0]!;
+  computeMuzzle(sim.cart, muzzle);
+  play(sim, [{ ticks: 1, intent: { fire: true } }, { ticks: 1, intent: {} }]);
+  const balls = (sim as unknown as { ballPool: { all: readonly PooledBall[] } }).ballPool.all;
+  const ball = balls.find((b) => b.state === "flying");
+  if (ball === undefined) return null;
+  for (let tick = 0; tick < seconds(4) && !ball.touchedDown; tick++) sim.step();
+  const p = ball.position;
+  return { carry: Math.hypot(p[0]! - muzzle.x, p[2]! - muzzle.z), club: ball.club, damage: ball.damage };
 }
 
 describe("cart in the world", () => {
@@ -146,23 +142,18 @@ describe("striking the ball from the cart", () => {
     sim = await holeSim(fixedHoleSpec(), 0);
   });
 
-  it("equips the club the player selects and uses its stats for the shot", async () => {
+  it("equips the club the player selects and uses its stats for the shot", () => {
     play(sim, [{ ticks: 1, intent: { selectClub: ClubType.Iron } }]);
     expect(sim.cart.equippedClub).toBe(ClubType.Iron);
 
-    // Compared against the putter (the club a cart starts with) on an identical course rather than
-    // against a magic number: what needs proving is that selection reaches Ballistics at all, and
-    // relative distance shows it. If selecting the iron did nothing, both shots would be putts.
-    const ironDistance = fullShotDistance(sim);
-    const putterSim = await holeSim(fixedHoleSpec(), 0);
-    play(putterSim, [{ ticks: 1, intent: { selectClub: ClubType.Putter } }]);
-    const putterDistance = fullShotDistance(putterSim);
-
-    // Guard the asymmetric trivial pass: an iron shot that silently spawns no ball at all --
-    // out of ammo, pool exhausted, a regression in the fire gate -- measures 0, and 0 is less
-    // than any putter distance. The comparison alone would call that a pass.
-    expect(ironDistance).toBeGreaterThan(0);
-    expect(ironDistance).toBeLessThan(putterDistance * 0.6);
+    // What needs proving is that selection reaches the shot. A putt skips down about 14 m out
+    // whatever the aim; an iron comes down where it was aimed, the default 25 m from the muzzle,
+    // give or take the slope. Null means no ball flew: out of ammo, or the fire gate broke.
+    const shot = tapAndFollow(sim);
+    expect(shot, "no ball flew").not.toBeNull();
+    expect(shot!.club).toBe(ClubType.Iron);
+    expect(shot!.damage).toBe(CLUB_STATS[ClubType.Iron].damage);
+    expect(Math.abs(shot!.carry - sim.cart.aimRange), `carried ${shot!.carry.toFixed(1)} m`).toBeLessThan(2);
   });
 
   it("drives the whole gate through the input interface with no direct Sim calls", () => {
@@ -196,7 +187,7 @@ describe("cart-mode ammo-aware combat shots", () => {
     expect(sim.cart.ammo).toBeGreaterThan(0);
     const ammoBefore = sim.cart.ammo;
 
-    play(sim, [{ ticks: seconds(1.5), intent: { fire: true } }, { ticks: 2, intent: {} }]);
+    play(sim, [{ ticks: 1, intent: { fire: true } }, { ticks: 2, intent: {} }]);
 
     expect(sim.cart.ammo).toBe(ammoBefore - 1);
     expect(sim.lastShotWasStrike).toBe(true);
@@ -206,7 +197,7 @@ describe("cart-mode ammo-aware combat shots", () => {
     play(sim, [{ ticks: 1, intent: {} }]);
     sim.cart.ammo = 0;
 
-    play(sim, [{ ticks: seconds(1.5), intent: { fire: true } }, { ticks: 2, intent: {} }]);
+    play(sim, [{ ticks: 1, intent: { fire: true } }, { ticks: 2, intent: {} }]);
 
     expect(sim.cart.ammo).toBe(0);
     expect(sim.lastShotWasStrike).toBe(false);
@@ -241,12 +232,12 @@ describe("damage and respawn", () => {
 
   it("counts a shot that spawned a ball, and does not count a blank", () => {
     play(sim, [{ ticks: 1, intent: {} }]);
-    play(sim, [{ ticks: seconds(1.5), intent: { fire: true } }, { ticks: 2, intent: {} }]);
+    play(sim, [{ ticks: 1, intent: { fire: true } }, { ticks: 2, intent: {} }]);
     expect(sim.stats.shotsFired).toBe(1);
 
     sim.cart.ammo = 0;
     play(sim, [{ ticks: seconds(3), intent: {} }]);
-    play(sim, [{ ticks: seconds(1.5), intent: { fire: true } }, { ticks: 2, intent: {} }]);
+    play(sim, [{ ticks: 1, intent: { fire: true } }, { ticks: 2, intent: {} }]);
     expect(sim.stats.shotsFired).toBe(1);
   });
 
@@ -309,7 +300,7 @@ describe("damage and respawn", () => {
 
   it("keeps the player's shot stats across reset()", () => {
     play(sim, [{ ticks: 1, intent: {} }]);
-    play(sim, [{ ticks: seconds(1.5), intent: { fire: true } }, { ticks: 2, intent: {} }]);
+    play(sim, [{ ticks: 1, intent: { fire: true } }, { ticks: 2, intent: {} }]);
     expect(sim.stats.shotsFired).toBe(1);
 
     sim.reset();
@@ -422,7 +413,7 @@ describe("bot carts", () => {
     const bot = sim.bots[0]!;
     const ammoBefore = bot.ammo;
 
-    expect(bot.fire(1)).toBe(true);
+    expect(bot.fire()).toBe(true);
     resolveShotFor(sim, bot);
 
     // `stats` and `lastShotWasStrike` are the player's state, not the world's.
@@ -956,7 +947,7 @@ describe("spawn protection", () => {
     const sim = await holeSim(fixedHoleSpec(), 0);
     // Far longer than this test runs, so the timer cannot be what ends it.
     sim.cart.protectedFor = 999;
-    expect(sim.cart.fire(1)).toBe(true);
+    expect(sim.cart.fire()).toBe(true);
     expect(sim.cart.protectedFor).toBe(0);
   });
 });

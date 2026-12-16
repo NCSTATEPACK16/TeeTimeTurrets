@@ -26,7 +26,7 @@ import { createMortarRings, type MortarRings } from "./mortarRings";
 import { ShieldPlates } from "./shieldPlates";
 import type { PickupSite } from "../sim/pickupSites";
 import type { Vec2 as GroundVec2 } from "../sim/mapGeometry";
-import { ClubType } from "../physics/Ballistics";
+import { CLUB_STATS, ClubType } from "../physics/Ballistics";
 import type { Surfaces } from "../sim/surfaces";
 import type { CartTransform, Vec3 } from "../sim/world";
 import type { CourseTerrain } from "../sim/courseTerrain";
@@ -118,17 +118,19 @@ export interface ArenaSource {
  */
 export interface FrameView {
   cart: CartTransform;
+  /** The cannon's pressure gauge, 0..1: the needle on its back. */
   charge01: number;
   /**
    * How far through the reload the cart is: 0 on the frame the shot went off, 1 when it can
-   * fire again. With `charge01` this is the whole swing -- backswing, downswing, follow-through,
-   * address -- and it is derived, not stored, so a frame cannot get out of step with the sim.
+   * fire again. It drives the cannon's kick and its gatling's turn, and it is derived, not stored,
+   * so a frame cannot get out of step with the sim.
    */
   reload01: number;
+  /** The flush window is open: the needle sits in the green rather than running on into the red. */
+  flushReady?: boolean;
   club: ClubType;
-  /** True while a round of ammo rides the club head: drawn on the turret. Loaded does not mean
-   * fireable -- `Cart.canFire` also gates on the reload timer, so a loaded round can still be
-   * mid-reload. */
+  /** True while the cart has ammo: balls heaped in the cannon's hopper. Loaded does not mean
+   * fireable -- `Cart.canFire` also gates on the reload timer. */
   turretLoaded: boolean;
   /** Interpolated pooled-ball transforms, laid out exactly as Sim publishes them. */
   poolTransforms: Float32Array;
@@ -149,6 +151,10 @@ export interface FrameView {
   playerDead: boolean;
   /** Per bot, as `botCarts`: out of the world awaiting respawn. */
   botDead: boolean[];
+  /** Per bot, as `reload01` is the player's: its cannon kicks when it fires. Absent: all idle. */
+  botReload01?: number[];
+  /** Per bot, as `turretLoaded`. Absent: none. */
+  botLoaded?: boolean[];
   /** The player's forward speed as a fraction of top speed, for the FOV kick. */
   speed01: number;
   /** Per pickup site, in `ArenaSource.pickupSites` order: charged right now. Absent: all charged. */
@@ -470,7 +476,7 @@ export class RenderScene {
     this.pickups?.update(view.elapsedSeconds);
     this.captureFlags?.update(view.flagOwners ?? NO_OWNERS, view.elapsedSeconds);
     this.mortarRings.update(view.elapsedSeconds);
-    this.poseCart(this.cart, view.cart, view.club, view.charge01, view.reload01, view.turretLoaded);
+    this.poseCart(this.cart, view.cart, view.club, view.charge01, view.reload01, view.turretLoaded, view.flushReady === true);
     this.suspend(0, this.cart, view.cart, view.playerDead, view.frameSeconds);
     this.turnWheels(0, this.cart, view.cart, view.playerDead, view.frameSeconds);
     // A dead cart has burst (`EffectsLayer.death`) and is out of the world until it respawns.
@@ -479,10 +485,11 @@ export class RenderScene {
       const transform = view.botCarts[i];
       if (transform === undefined) continue;
       this.botCarts[i]!.visible = !view.botDead[i];
-      // reload01 = 1 is "loaded and idle", so a bot stands at address. Same reason as the club
-      // and the charge above: Sim publishes no per-bot reload, and a guessed swing would be a
-      // bot that looks like it is shooting when it is not.
-      this.poseCart(this.botCarts[i]!, transform, BOT_DEFAULT_CLUB, 0, 1, false);
+      // A bot never fills the gauge (it fires the putter's stream), so only its reload moves its
+      // cannon. Without one published, 1 is idle: a guessed kick would be a bot that looks like it
+      // is shooting when it is not.
+      const reload = view.botReload01?.[i] ?? 1;
+      this.poseCart(this.botCarts[i]!, transform, BOT_DEFAULT_CLUB, 0, reload, view.botLoaded?.[i] === true, false);
       this.suspend(i + 1, this.botCarts[i]!, transform, view.botDead[i] === true, view.frameSeconds);
       this.turnWheels(i + 1, this.botCarts[i]!, transform, view.botDead[i] === true, view.frameSeconds);
     }
@@ -493,7 +500,7 @@ export class RenderScene {
     }
     this.shieldPlates.commit();
     this.pooledBalls.setFromTransforms(view.poolTransforms);
-    this.aimArc.setPoints(view.aimArc, view.aimArcCount);
+    this.aimArc.setPoints(view.aimArc, view.aimArcCount, CLUB_STATS[view.club].splashM);
     this.trails.cart(0, view.cart, view.playerDead, view.frameSeconds);
     this.knockables.cart(0, view.cart, view.playerDead, view.frameSeconds);
     for (let i = 0; i < view.botCarts.length; i++) {
@@ -601,10 +608,11 @@ export class RenderScene {
     charge01: number,
     reload01: number,
     loaded: boolean,
+    flushReady: boolean,
   ): void {
     placeCart(model, c.position, c.heading, c.turretYaw);
     model.setClub(club);
-    model.setSwing(charge01, reload01);
+    model.setCannon(charge01, reload01, flushReady);
     model.setBallLoaded(loaded);
   }
 

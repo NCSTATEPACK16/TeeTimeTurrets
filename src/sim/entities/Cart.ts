@@ -1,5 +1,6 @@
-import { CLUB_STATS, ClubType } from "../../physics/Ballistics";
+import { CLUB_STATS, ClubType, FLUSH_WINDOW_S, launchSpeed } from "../../physics/Ballistics";
 import type { Vec3 } from "../../physics/Ballistics";
+import { TURRET_GEOMETRY, aimsRange, clampRange, muzzleReach, muzzleRise, powerForRange } from "../cannon";
 import { createHealth, heal, setMaxHealth } from "../health";
 import type { Health } from "../health";
 import type { SurfaceTuning } from "../surfaces";
@@ -28,9 +29,9 @@ export interface Vec2XZ {
 /**
  * Normalised intent for one tick, deliberately written against image 14's touch control
  * inventory rather than against a keyboard -- `throttle`/`steer` are axes, not key states, so a
- * thumbstick, a gamepad and a scripted test array are all first-class sources. `aimDelta` is a
- * delta rather than an absolute yaw for the same reason: a mouse reports movement, a stick
- * reports rate, and neither knows an absolute heading.
+ * thumbstick, a gamepad and a scripted test array are all first-class sources. `aimDelta` and
+ * `aimRangeDelta` are deltas rather than an absolute aim for the same reason: a mouse reports
+ * movement, a stick reports rate, and neither knows an absolute heading or distance.
  */
 export interface CartIntent {
   /** Forward/reverse, -1..1. */
@@ -40,11 +41,19 @@ export interface CartIntent {
   brake: boolean;
   /** Turret yaw change this tick, radians. */
   aimDelta: number;
-  /** True while the swing button is held; the release edge is what fires. */
+  /**
+   * Change this tick in how far away the shot should land, metres (`Cart.aimRange`). Ignored by a
+   * club with one shot (the putter).
+   */
+  aimRangeDelta: number;
+  /**
+   * True while the trigger is held. The putter fires on the press and streams while held; the iron
+   * and driver fire on the release, and holding first fills the gauge for a flush.
+   */
   fire: boolean;
   /**
-   * Drop the charge without firing. The trigger then has to be let go before it charges again,
-   * so a cancel with the fire button still down is not immediately a fresh swing.
+   * Back off: drop the gauge without firing, or stop a stream. The trigger then has to be let go
+   * before it does anything again, so a cancel with the button still down is not a fresh shot.
    */
   cancelCharge: boolean;
 }
@@ -122,44 +131,16 @@ export const CART_HULL = {
 } as const;
 
 /**
- * The turret, from concept image 03: it sits on the cart's *roof*, and its barrel is literally a
- * golf club -- a shaft with the club head as the muzzle. The ball rides up there and is fired out
- * of the club head, which is why these numbers live in the sim rather than only in the renderer:
- * `computeMuzzle` needs them to know where a shot originates, and a second copy in `GolfClub.ts`
- * would be exactly the duplicated-source-of-truth mistake AGENTS.md warns about for club stats.
- *
- * Heights are measured from the ground the cart rests on, not from the capsule centre.
- *
- * **These name the barrel's pitch axis, not the yaw ring.** That distinction is the whole of the
- * defect this replaced: `pivotHeight` used to be 2.05, the height of the ring the turret rotates
- * on, while the club actually pivoted about a node 0.26 m higher. Both numbers described something
- * real and neither described where a shot came from, so every ball left a quarter of a metre below
- * the club head the player was watching. The constant now names the node the club rotates about,
- * and `art/clubhouse-and-cart.blend` puts `barrel_pitch` exactly there.
+ * The turret's mount, which is the Range Cannon's: `sim/cannon.ts` owns it, beside the range table
+ * that depends on it. Re-exported here because the cart is where callers have always found it.
  */
-export const TURRET_GEOMETRY = {
-  /**
-   * Height of the barrel's pitch axis above the ground -- the club's own pivot, on top of the
-   * pedestal, not the yaw ring at roof height (2.05) that carries it.
-   *
-   * 0.55 m of pedestal is not styling. A club swinging in a near-vertical plane crosses the roof
-   * plane at `pivotForward + (pivotHeight - roof) * cot(phi)` for a club `phi` below horizontal,
-   * and clears the canopy's front edge (z = 1.18) only while that is greater. The club's length
-   * does not appear: no shorter club fixes it, only a higher and more forward pivot.
-   */
-  pivotHeight: 2.6,
-  /**
-   * How far forward of the chassis origin the pivot sits, along the cart's own heading.
-   *
-   * Forward as well as up because height alone cannot pay for a golf swing: a 35-degree
-   * follow-through from a pivot on the chassis axis would need a 3.2 m tall cart. This is the
-   * only reason `computeMuzzle` depends on `heading` and not on `turretYaw` alone -- the ring is
-   * bolted to the roof, so the chassis carries it round, and slewing the turret spins it in place.
-   */
-  pivotForward: 0.45,
-  /** Shaft length from the turret pivot out to the club head. */
-  barrelLength: 1.75,
-} as const;
+export { TURRET_GEOMETRY };
+
+/**
+ * Where a cart aims before it has been told anything, m from the muzzle: a mid-length pitch.
+ * Each club pulls it inside its own span.
+ */
+export const DEFAULT_AIM_RANGE_M = 25;
 
 /** Starting values for playtesting, not measured constants -- tune by feel. */
 export const CART_TUNING = {
@@ -231,8 +212,11 @@ export interface CartShot {
   fired: boolean;
   hasBall: boolean;
   club: ClubType;
-  charge01: number;
+  /** Where in the club's speed span the shot left, 0..1: the aimed distance, through the range table. */
+  power01: number;
   yaw: number;
+  /** Let go within `FLUSH_WINDOW_S` of a full gauge: the ball does `FLUSH_BONUS_DAMAGE` more. */
+  flush: boolean;
 }
 
 export class Cart {
@@ -328,6 +312,12 @@ export class Cart {
   reloadScale = 1;
   /** Below the unlock level: `selectClub(Driver)` is ignored. */
   driverLocked = false;
+  /**
+   * How far from the muzzle the shot should land, m: the landing ring. The cannon picks the speed
+   * that puts the ball there (`sim/cannon.ts`). Kept inside the equipped club's span, and left
+   * alone while the club has no span to aim (the putter), so it comes back when the club does.
+   */
+  aimRange = DEFAULT_AIM_RANGE_M;
 
   private club: ClubType;
   /** The club this cart was built with, which a rematch goes back to. See `rearm`. */
@@ -337,7 +327,10 @@ export class Cart {
   private throttleHeld = 0;
   /** The sign of the throttle `throttleHeld` is counting: a flip restarts the spool. */
   private throttleSign = 0;
+  /** The pressure gauge, 0..1. See `ClubStats.chargeSeconds`. */
   private chargeHeld = 0;
+  /** Seconds the gauge has sat full with the trigger still held, for the flush window. */
+  private gaugeFullFor = 0;
   private wasFiring = false;
   /** Set by a cancel; cleared when the trigger is let go. See `CartIntent.cancelCharge`. */
   private cancelled = false;
@@ -367,7 +360,8 @@ export class Cart {
     this.outOfZoneS = 0;
     this.zoneDrainIn = 0;
     this.lastSafePosition = { x: start.x, y: start.y, z: start.z };
-    this.shot = { fired: false, hasBall: false, club: this.club, charge01: 0, yaw: 0 };
+    this.shot = { fired: false, hasBall: false, club: this.club, power01: 0, yaw: 0, flush: false };
+    if (aimsRange(this.club)) this.aimRange = clampRange(this.club, this.aimRange);
   }
 
   get equippedClub(): ClubType {
@@ -387,21 +381,33 @@ export class Cart {
     return this.reload <= 0;
   }
 
-  /** Swing charge, 0..1, for the HUD power meter. */
+  /** The pressure gauge, 0..1, for the HUD meter and the cannon's needle. */
   get charge(): number {
     return this.chargeHeld;
+  }
+
+  /** True while letting go now would flush the shot: the gauge is full and the window is open. */
+  get flushReady(): boolean {
+    return this.chargeHeld >= 1 && this.gaugeFullFor <= FLUSH_WINDOW_S + 1e-9;
+  }
+
+  /** The power, 0..1 of the equipped club's speed span, that lands a shot at `aimRange`. */
+  get aimPower(): number {
+    return powerForRange(this.club, this.aimRange);
   }
 
   /**
    * Swapping clubs deliberately does NOT clear the reload: otherwise the fastest fire rate in
    * the game is "swap away and back", and every `reloadSeconds` value becomes decorative. The
-   * charge does reset, because charge time is a per-club stat.
+   * gauge does reset, and the aimed distance is pulled inside the new club's span.
    */
   selectClub(club: ClubType): void {
     if (club === this.club) return;
     if (club === ClubType.Driver && this.driverLocked) return;
     this.club = club;
     this.chargeHeld = 0;
+    this.gaugeFullFor = 0;
+    if (aimsRange(club)) this.aimRange = clampRange(club, this.aimRange);
   }
 
   /**
@@ -450,13 +456,16 @@ export class Cart {
     this.ammo = STARTING_AMMO;
     this.reload = 0;
     this.chargeHeld = 0;
+    this.gaugeFullFor = 0;
     this.wasFiring = false;
     this.cancelled = false;
+    this.aimRange = aimsRange(this.club) ? clampRange(this.club, DEFAULT_AIM_RANGE_M) : DEFAULT_AIM_RANGE_M;
     this.shot.fired = false;
     this.shot.hasBall = false;
     this.shot.club = this.club;
-    this.shot.charge01 = 0;
+    this.shot.power01 = 0;
     this.shot.yaw = 0;
+    this.shot.flush = false;
   }
 
   /** Resize the health bar -- an armour upgrade. Refills, so the change never leaves a half bar. */
@@ -519,18 +528,19 @@ export class Cart {
     if (this.driverLocked && this.club === ClubType.Driver) {
       this.club = ClubType.Iron;
       this.startingClub = ClubType.Iron;
+      this.aimRange = clampRange(ClubType.Iron, this.aimRange);
     }
   }
 
   /**
-   * Fire at `charge01` (0..1). Returns false and does nothing if still reloading, so the caller
+   * Fire at the aimed distance. Returns false and does nothing if still reloading, so the caller
    * can distinguish "shot taken" from "click ignored" without reading the timer itself.
    *
    * Recoil opposes the shot -- a forward-facing driver shoves the cart backwards. Image 04
    * appears to show the opposite; UI-SPEC.md §7 reads that frame as a rear-end squat under
    * recoil rather than a forward boost.
    */
-  fire(charge01: number): boolean {
+  fire(flush = false): boolean {
     if (!this.canFire) return false;
 
     // Shooting gives up spawn protection. One line, and it is the whole rule that stops the
@@ -538,18 +548,18 @@ export class Cart {
     this.protectedFor = 0;
 
     const stats = CLUB_STATS[this.club];
-    const charge = clamp01(charge01);
-    const launchSpeed = stats.minSpeed + (stats.maxSpeed - stats.minSpeed) * charge;
+    const power = this.aimPower;
 
     this.reload = stats.reloadSeconds * this.reloadScale;
     this.chargeHeld = 0;
+    this.gaugeFullFor = 0;
 
     const hasBall = this.ammo > 0;
     if (hasBall) {
       this.ammo -= 1;
       // The club's own kick, scaled by how hard the ball left. A blank throws nothing, so it
       // pushes against nothing.
-      const kick = (stats.recoil * launchSpeed) / stats.maxSpeed;
+      const kick = (stats.recoil * launchSpeed(this.club, power)) / stats.maxSpeed;
       this.recoil.x -= Math.cos(this.turretYaw) * kick;
       this.recoil.z -= Math.sin(this.turretYaw) * kick;
     }
@@ -557,8 +567,9 @@ export class Cart {
     this.shot.fired = true;
     this.shot.hasBall = hasBall;
     this.shot.club = this.club;
-    this.shot.charge01 = charge;
+    this.shot.power01 = power;
     this.shot.yaw = this.turretYaw;
+    this.shot.flush = flush;
     return true;
   }
 
@@ -571,8 +582,9 @@ export class Cart {
     if (this.protectedFor > 0) this.protectedFor = Math.max(0, this.protectedFor - dt);
 
     this.turretOffset += intent.aimDelta;
+    if (aimsRange(this.club)) this.aimRange = clampRange(this.club, this.aimRange + intent.aimRangeDelta);
 
-    this.stepSwing(intent, dt);
+    this.stepTrigger(intent, dt);
     this.stepDrive(intent, dt, surface, grade);
 
     // Recoil decays exponentially rather than linearly: a linear ramp reads as the cart being
@@ -591,10 +603,16 @@ export class Cart {
     this.desiredTranslation.z = (Math.sin(this.heading) * this.speed + driftZ) * dt;
   }
 
-  /** Charge on hold, fire on the release edge. Charging is blocked while reloading. */
-  private stepSwing(intent: CartIntent, dt: number): void {
+  /**
+   * The trigger. The putter fires on the press and again every reload while it is held: a stream.
+   * The iron and driver fire on the release: a tap is a shot, and holding first fills the gauge,
+   * which flushes the shot if let go within `FLUSH_WINDOW_S` of full. Nothing fills or fires while
+   * reloading.
+   */
+  private stepTrigger(intent: CartIntent, dt: number): void {
     if (intent.cancelCharge) {
       this.chargeHeld = 0;
+      this.gaugeFullFor = 0;
       this.cancelled = true;
     }
     if (this.cancelled) {
@@ -602,12 +620,21 @@ export class Cart {
       this.wasFiring = intent.fire;
       return;
     }
-    if (intent.fire) {
+    const stats = CLUB_STATS[this.club];
+    if (stats.stream) {
+      if (intent.fire && this.canFire) this.fire();
+    } else if (intent.fire) {
       if (this.canFire) {
-        this.chargeHeld = clamp01(this.chargeHeld + dt / CLUB_STATS[this.club].chargeSeconds);
+        if (this.chargeHeld >= 1) {
+          this.gaugeFullFor += dt;
+        } else {
+          // Snapped to exactly 1 at the last step, so float error cannot cost a tick of fill.
+          const next = this.chargeHeld + dt / stats.chargeSeconds;
+          this.chargeHeld = next >= 1 - 1e-9 ? 1 : next;
+        }
       }
     } else if (this.wasFiring && this.chargeHeld > 0) {
-      this.fire(this.chargeHeld);
+      this.fire(this.flushReady);
     }
     this.wasFiring = intent.fire;
   }
@@ -656,25 +683,23 @@ export class Cart {
 }
 
 /**
- * World position of the club head at the end of the turret's barrel -- where a fired ball comes
- * from and where the carried ball rides.
+ * World position of the equipped barrel kit's muzzle -- where a fired ball comes from.
  *
- * The barrel's elevation is the equipped club's own `loftDeg`, which is the whole trick that
- * makes the club-as-cannon read: the putter barrel lies almost flat, the iron cocks up steeply,
- * and the shot that leaves the muzzle matches the angle you can see. One number driving both the
- * silhouette and the ballistics means they cannot disagree.
+ * The cannon pitches to the equipped club's own `loftDeg`, which is what makes it read: the
+ * Putt-Putt gatling dips at the turf, the lob mortar cocks up steeply, and the shot that leaves the
+ * muzzle matches the angle you can see. One number driving both the silhouette and the ballistics
+ * means they cannot disagree (`sim/cannon.ts`).
  *
- * Two angles, not one. The barrel points along `turretYaw`, but the pivot it swings from is bolted
- * to the roof `pivotForward` ahead of the chassis origin, so where that pivot *is* follows
+ * Two angles, not one. The barrel points along `turretYaw`, but the ring it turns on is bolted
+ * to the roof `pivotForward` ahead of the chassis origin, so where that ring *is* follows
  * `heading`. They are equal only while the turret is centred, which is why the agreement test in
  * `GolfClub.test.ts` insists on a case where they are not.
  *
  * Writes into `out` rather than returning, because this runs inside the fixed tick.
  */
 export function computeMuzzle(cart: Cart, out: Vec3): void {
-  const loft = degToRad(CLUB_STATS[cart.equippedClub].loftDeg);
-  const reach = Math.cos(loft) * TURRET_GEOMETRY.barrelLength;
-  const rise = Math.sin(loft) * TURRET_GEOMETRY.barrelLength;
+  const reach = muzzleReach(cart.equippedClub);
+  const rise = muzzleRise(cart.equippedClub);
   const yaw = cart.turretYaw;
   const forward = TURRET_GEOMETRY.pivotForward;
 
@@ -700,14 +725,6 @@ export function spool(heldS: number): number {
 /** Forward-cap multiplier on a grade (rise over run along the heading): above 1 only downhill. */
 export function downhillScale(grade: number): number {
   return Math.min(CART_TUNING.downhillMaxScale, 1 + CART_TUNING.downhillPerGrade * Math.max(0, -grade));
-}
-
-function clamp01(v: number): number {
-  return Math.min(1, Math.max(0, v));
-}
-
-function degToRad(deg: number): number {
-  return (deg * Math.PI) / 180;
 }
 
 function clampSigned(v: number): number {

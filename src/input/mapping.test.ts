@@ -58,11 +58,13 @@ describe("intentFromKeys driving axes", () => {
 });
 
 describe("intentFromKeys held actions", () => {
-  it("treats space as the held fire button, not a press", () => {
-    // Charge accumulates while held, so this has to come from the held set. Reading it from
-    // the pressed set would cap every shot at one tick of charge.
+  it("treats space as the held fire button, and a tap inside one tick as held for that tick", () => {
+    // The gauge fills while held, so this comes from the held set. A tap that went down and up
+    // between two ticks is only in the pressed set, and it is still a shot: the cannon fires on a
+    // tap, so dropping it would eat the trigger pull.
     expect(intentFromKeys(held("Space"), NONE, 0).fire).toBe(true);
-    expect(intentFromKeys(NONE, held("Space"), 0).fire).toBe(false);
+    expect(intentFromKeys(NONE, held("Space"), 0).fire).toBe(true);
+    expect(intentFromKeys(NONE, NONE, 0).fire).toBe(false);
   });
 
   it("fires while the left mouse button is held", () => {

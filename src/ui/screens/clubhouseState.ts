@@ -6,7 +6,8 @@ import {
   tireTypeFor,
 } from "../../sim/loadout";
 import type { Loadout } from "../../sim/loadout";
-import { CLUB_STATS, ClubType, computeLaunchVelocity } from "../../physics/Ballistics";
+import { CLUB_STATS, ClubType } from "../../physics/Ballistics";
+import { aimsRange, clubRange } from "../../sim/cannon";
 import type { TireType } from "../../sim/entities/Cart";
 import { DRIVER_UNLOCK_LEVEL, upgradeById } from "../../sim/upgrades";
 import type { UpgradeId, UpgradeTiers } from "../../sim/upgrades";
@@ -201,26 +202,21 @@ export interface ClubStatCard {
 
 const CLUB_ORDER: readonly ClubType[] = [ClubType.Putter, ClubType.Iron, ClubType.Driver];
 
-/** Matches `GRAVITY` in `sim/world.ts`. Only used for the comparative range estimate below. */
-const GRAVITY = 9.81;
-
 /**
  * Image 11's three bars per club, derived from `CLUB_STATS` and never retyped.
  *
- * POWER and RELOAD read straight off the table. **RANGE is the careful one**: there is no `range`
- * field, and `sim/carry.ts` is explicit that distance is an emergent result of the ballistics
- * integration and must not become a second copy of the club stats. So it is *computed* -- the
- * launch velocity the game actually fires, put through the vacuum range formula
- * `v^2 * sin(2 * theta) / g`.
+ * POWER and RELOAD read straight off the table. RANGE reads the Range Cannon's range table
+ * (`sim/cannon.ts`): the span a club can be aimed across, which is where the cannon will put the
+ * shot, so the card and the shot cannot disagree. The table is integrated from the ballistics at
+ * load over flat ground, never typed in; `cannon.test.ts` flies it as real balls. On a slope a shot
+ * comes down nearer or farther, which the aim arc shows and a card cannot.
  *
- * That is a comparative figure, not a prediction: it ignores drag and roll-out, so it does not
- * match what `npm run probe` measures on the course. It does not need to. Its job is to rank
- * three clubs against each other on the same basis, and because it is derived from `loftDeg` and
- * `maxSpeed`, a balance change moves the bars instead of leaving them lying.
+ * The putter is not aimed: its worm burner skims to a first skip and rolls on, still a shot while
+ * it is quick. Its bar is the skip, and its readout says it rolls.
  */
 export function clubStatCards(): readonly ClubStatCard[] {
   const ranges = new Map<ClubType, number>();
-  for (const club of CLUB_ORDER) ranges.set(club, vacuumRange(club));
+  for (const club of CLUB_ORDER) ranges.set(club, clubRange(club).max);
 
   const maxPower = Math.max(...CLUB_ORDER.map((c) => CLUB_STATS[c].maxSpeed));
   const maxRange = Math.max(...ranges.values());
@@ -241,12 +237,7 @@ export function clubStatCards(): readonly ClubStatCard[] {
         {
           label: "RANGE",
           value: maxRange === 0 ? 0 : range / maxRange,
-          // Deliberately no number. The bar RANKS the clubs, which it does correctly, but the
-          // vacuum model behind it cannot PREDICT a distance: it ignores drag and roll-out, and
-          // roll is most of a putter's length. Printing "1 m" beside the putter -- which
-          // `npm run probe` measures at 7.5 m -- would be a confident wrong answer where a bar
-          // is an honest relative one. Image 11 draws these bars without numbers too.
-          detail: "",
+          detail: rangeDetail(club),
         },
         {
           // Inverted on purpose: a longer bar has to mean a better club, and a fast reload is
@@ -267,13 +258,8 @@ export function clubStatCards(): readonly ClubStatCard[] {
   }
 }
 
-/**
- * Range in a vacuum for a club fired at full charge, using the same `computeLaunchVelocity` the
- * game fires with -- so loft and speed have exactly one definition between the card and the shot.
- */
-function vacuumRange(club: ClubType): number {
-  const v = computeLaunchVelocity(club, 1, 0);
-  const horizontal = Math.hypot(v.x, v.z);
-  // Time to return to launch height under gravity alone, times horizontal speed.
-  return (2 * v.y * horizontal) / GRAVITY;
+/** The RANGE readout: the aimable span in whole metres, or for the putter, its skip and the roll. */
+function rangeDetail(club: ClubType): string {
+  const { min, max } = clubRange(club);
+  return aimsRange(club) ? `${Math.round(min)}-${Math.round(max)} m` : `${Math.round(max)} m + roll`;
 }

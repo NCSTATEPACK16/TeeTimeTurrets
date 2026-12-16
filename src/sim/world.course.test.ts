@@ -411,10 +411,11 @@ describe("fired balls on the course", () => {
     }
     const pool = (sim as unknown as { ballPool: PoolLike }).ballPool;
 
-    // One full-charge putter shot along the fairway, then hands off until it has come to rest.
+    // One putt along the fairway -- a tap, since the putter fires as the trigger goes down -- then
+    // hands off until it has come to rest.
     play(sim, [
       { ticks: 1, intent: { selectClub: ClubType.Putter } },
-      { ticks: 30, intent: { fire: true } },
+      { ticks: 1, intent: { fire: true } },
       { ticks: 1, intent: {} },
       { ticks: 8 * 60, intent: {} },
     ]);

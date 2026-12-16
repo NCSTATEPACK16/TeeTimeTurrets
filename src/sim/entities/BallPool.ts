@@ -1,4 +1,6 @@
 import RAPIER from "@dimforge/rapier3d-compat";
+import { BITE_KEEP, CLUB_STATS } from "../../physics/Ballistics";
+import type { ClubType } from "../../physics/Ballistics";
 import { NO_KILLER } from "../matchConfig";
 import { createSurfaceTuning } from "../surfaces";
 import type { MutableSurfaceTuning } from "../surfaces";
@@ -33,10 +35,19 @@ export interface PooledBall {
    * ball can graze both or bounce back into one; a shot is one hit however many contacts it makes.
    */
   spent: boolean;
-  /** Health points this ball takes off a cart: its club's `damage`, stamped when it is fired. */
+  /**
+   * Health points this ball takes off a cart: its club's `damage`, plus the flush bonus for a flushed
+   * shot, stamped when it is fired.
+   */
   damage: number;
   /**
-   * True for a Mulligan Mortar round (Stage 3.5c). Its first touchdown splashes (`world.ts`), so the
+   * The club it was fired with, or null for a mortar round. What it does once it comes down -- roll,
+   * bite, divot -- and what it does to a cart it hits are the club's (`CLUB_STATS`), read through
+   * this rather than copied onto the ball. Set by the caller after `acquire`, cleared on release.
+   */
+  club: ClubType | null;
+  /**
+   * True for a Mulligan Mortar round (Stage 3.5c). Its first touchdown splashes (`shots.ts`), so the
    * pool reports it in `touchdowns`. Set by the caller after `acquire`, cleared on release.
    */
   mortar: boolean;
@@ -47,6 +58,12 @@ export interface PooledBall {
    * not flying at anyone, so `acquire` may recycle it before it has come fully to rest.
    */
   touchedDown: boolean;
+  /**
+   * True when the last world step turned this ball from falling to rising: it hit something. Set by
+   * `sync`. Near the ground, `step` counts it as the touchdown, which a fast ball can bounce clear
+   * of the proximity check in the very step it lands.
+   */
+  bounced: boolean;
   /** Consecutive ticks spent grounded and slow, toward `REST_HOLD_TICKS`. */
   restTicks: number;
   /**
@@ -90,6 +107,14 @@ const POOLED_BALL_RESTITUTION = 0.35;
 const POOLED_BALL_LINEAR_DAMPING = 0.05;
 const POOLED_BALL_ANGULAR_DAMPING = 0.6;
 
+/**
+ * How high above the ground a ball that has just bounced counts as landing. A fast ball can bounce
+ * clear of the grounded check inside the step it lands in, but it rises no more than its bounce
+ * speed for the rest of that tick (12 m/s for 1/60 s is 0.2 m). Well short of a cart's roof
+ * (`CART_HULL`, 2.8 m), so a ball off a roof has not landed.
+ */
+const BOUNCE_LANDING_M = 0.5;
+
 // Mirrors world.ts's REST_SPEED_THRESHOLD/REST_HOLD_TICKS -- same duplication reason above.
 const REST_SPEED_THRESHOLD = 0.25;
 const REST_HOLD_TICKS = 12;
@@ -104,8 +129,9 @@ const ZERO = Object.freeze({ x: 0, y: 0, z: 0 });
 export class BallPool {
   private readonly balls: PooledBall[];
   /**
-   * Indices of the mortar rounds that touched down on this `step`, the first `touchdownCount` of
-   * them: the splash `world.ts` applies. Fixed length, rewritten every step.
+   * Indices of the balls that splash -- mortar rounds, and a club with a divot -- that touched down on
+   * this `step`, the first `touchdownCount` of them: the splash `shots.ts` applies. Fixed length,
+   * rewritten every step.
    */
   readonly touchdowns: Int32Array;
   touchdownCount = 0;
@@ -148,9 +174,11 @@ export class BallPool {
         firedAt: 0,
         spent: false,
         damage: 1,
+        club: null,
         mortar: false,
         struck: NO_KILLER,
         touchedDown: false,
+        bounced: false,
         restTicks: 0,
         position: new Float64Array([PARKED_POSITION.x, PARKED_POSITION.y, PARKED_POSITION.z]),
         velocity: new Float64Array(3),
@@ -201,9 +229,14 @@ export class BallPool {
     ball.firedBy = firedBy;
     ball.firedAt = this.now;
     ball.spent = false;
+    ball.club = null;
     ball.mortar = false;
     ball.struck = NO_KILLER;
     ball.touchedDown = false;
+    ball.bounced = false;
+    // The cache still holds the last flight's until the next `sync`; a stale fall there would read
+    // as a bounce on this flight's first step.
+    ball.velocity.fill(0);
     ball.body.setEnabled(true);
     ball.body.collider(0).setEnabled(true);
     ball.restTicks = 0;
@@ -216,8 +249,10 @@ export class BallPool {
   release(ball: PooledBall): void {
     ball.state = "idle";
     ball.firedBy = NO_KILLER;
+    ball.club = null;
     ball.mortar = false;
     ball.struck = NO_KILLER;
+    ball.bounced = false;
     ball.body.setTranslation(PARKED_POSITION, true);
     ball.body.setLinvel(ZERO, true);
     ball.body.setAngvel(ZERO, true);
@@ -238,6 +273,9 @@ export class BallPool {
    * flying -> landed on sustained rest (mirrors world.ts's isGrounded/restTicks pattern);
    * landed -> idle after LANDED_BALL_DESPAWN_S with no pickup; flying -> idle after MAX_FLIGHT_S.
    *
+   * The tick a ball first comes down is its club's: a biting ball checks up to `BITE_KEEP` of its
+   * pace, and one that splashes (a mortar round, the iron's divot) is reported in `touchdowns`.
+   *
    * A grounded flying ball is also dragged by the turf it is rolling on. Rapier's damping alone
    * decays toward a terminal creep on any slope rather than to a stop (docs/DECISIONS.md "Rolling
    * resistance"), and a ball that never stops never lands -- so it could never be picked up as
@@ -254,12 +292,10 @@ export class BallPool {
           continue;
         }
         const p = ball.position;
-        const grounded = p[1]! - this.ground.heightAt(p[0]!, p[2]!) < POOLED_BALL_RADIUS * 2;
-        if (grounded) {
-          if (ball.mortar && !ball.touchedDown) this.touchdowns[this.touchdownCount++] = i;
-          ball.touchedDown = true;
-          this.applyRollingResistance(ball, dt);
-        }
+        const above = p[1]! - this.ground.heightAt(p[0]!, p[2]!);
+        const grounded = above < POOLED_BALL_RADIUS * 2;
+        if (!ball.touchedDown && (grounded || (ball.bounced && above < BOUNCE_LANDING_M))) this.touchDown(ball, i);
+        if (grounded) this.applyRollingResistance(ball, dt);
         const v = ball.velocity;
         const slow = Math.hypot(v[0]!, v[1]!, v[2]!) < REST_SPEED_THRESHOLD;
         const ticks = grounded && slow ? ball.restTicks + 1 : 0;
@@ -274,6 +310,23 @@ export class BallPool {
         }
       }
     }
+  }
+
+  /** The first tick `ball` is down: report a splash, and check up a biting ball. */
+  private touchDown(ball: PooledBall, index: number): void {
+    ball.touchedDown = true;
+    const stats = ball.club === null ? null : CLUB_STATS[ball.club];
+    if (ball.mortar || (stats !== null && stats.splashM > 0)) this.touchdowns[this.touchdownCount++] = index;
+    if (stats === null || stats.landing !== "bite") return;
+    const v = ball.velocity;
+    const next = this.velocityScratch;
+    next.x = v[0]! * BITE_KEEP;
+    next.y = v[1]!;
+    next.z = v[2]! * BITE_KEEP;
+    ball.body.setLinvel(next, true);
+    v[0] = Math.fround(next.x);
+    v[1] = Math.fround(next.y);
+    v[2] = Math.fround(next.z);
   }
 
   /**
@@ -316,6 +369,7 @@ export class BallPool {
       ball.position[1] = t.y;
       ball.position[2] = t.z;
       const v = ball.body.linvel();
+      ball.bounced = ball.velocity[1]! < 0 && v.y > 0;
       ball.velocity[0] = v.x;
       ball.velocity[1] = v.y;
       ball.velocity[2] = v.z;

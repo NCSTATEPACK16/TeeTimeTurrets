@@ -7,6 +7,8 @@
  * the arithmetic can be read and tested on its own. DOM-free; allocation-free after construction.
  */
 
+import { flightTick } from "./cannon";
+
 /** Kills in a streak that earn a mortar: one at 3, 6, 9... while none is held. */
 export const MORTAR_STREAK = 3;
 export const MORTAR_BALLS = 6;
@@ -21,7 +23,7 @@ export const MORTAR_MAX_RANGE_M = 160;
 /** A ball appears this far above its impact point, falling at `MORTAR_DROP_SPEED`. */
 export const MORTAR_DROP_HEIGHT_M = 40;
 export const MORTAR_DROP_SPEED = 20;
-/** A direct hit: the driver's damage. */
+/** A direct hit: an iron's damage. */
 export const MORTAR_BALL_DAMAGE = 2;
 /** On its first touchdown, a ball costs every enemy this close (in x and z) this much. */
 export const MORTAR_SPLASH_M = 3;
@@ -35,28 +37,21 @@ export const MAX_BARRAGES = 4;
 export const MORTAR_CHANNEL = 6;
 
 const TICKS_PER_S = 60;
-const DT = 1 / TICKS_PER_S;
-/** The pooled ball's, as `BallPool.ts` and `world.ts`'s preview use. */
-const GRAVITY = 9.81;
-const LINEAR_DAMPING = 0.05;
 
 export const MORTAR_TELEGRAPH_TICKS = MORTAR_TELEGRAPH_S * TICKS_PER_S;
 export const MORTAR_BALL_GAP_TICKS = Math.round(MORTAR_BALL_GAP_S * TICKS_PER_S);
 
 /**
- * Ticks a ball takes to fall `MORTAR_DROP_HEIGHT_M` from `MORTAR_DROP_SPEED`, integrated the way
- * Rapier moves the real ball (gravity, then damping, then the step: the order `previewTrajectory`
- * mirrors) rather than from the closed-form fall, which ignores damping and would land late.
+ * Ticks a ball takes to fall `MORTAR_DROP_HEIGHT_M` from `MORTAR_DROP_SPEED`, flown with
+ * `flightTick`, the integration Rapier runs on the real ball, rather than from the closed-form fall,
+ * which ignores damping and would land late.
  */
 export const MORTAR_DROP_TICKS = ((): number => {
-  const damp = 1 / (1 + LINEAR_DAMPING * DT);
-  let vy = -MORTAR_DROP_SPEED;
-  let fallen = 0;
+  const p = { x: 0, y: MORTAR_DROP_HEIGHT_M, z: 0 };
+  const v = { x: 0, y: -MORTAR_DROP_SPEED, z: 0 };
   let ticks = 0;
-  while (fallen < MORTAR_DROP_HEIGHT_M) {
-    vy -= GRAVITY * DT;
-    vy *= damp;
-    fallen -= vy * DT;
+  while (p.y > 0) {
+    flightTick(p, v, 1);
     ticks++;
   }
   return ticks;

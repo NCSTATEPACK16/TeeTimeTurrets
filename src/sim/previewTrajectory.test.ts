@@ -69,28 +69,29 @@ describe("Sim.previewTrajectory", () => {
     expect(Math.hypot(last.x - first.x, last.z - first.z)).toBeGreaterThan(3);
   });
 
-  it("predicts where a fired ball actually lands, within tolerance", async () => {
+  it("lands a fired iron on its landing ring, within 0.5 m", async () => {
     const sim = await Sim.create(arenaFromHole(fixedHoleSpec()), { botCount: 0 });
-    // Equip the putter and let the cart settle so the muzzle and aim are stable.
-    play(sim, [{ ticks: 2, intent: { selectClub: ClubType.Putter } }]);
+    // The iron, its ring wound out to 40 m, and the cart settled so the muzzle and aim are stable.
+    play(sim, [{ ticks: 2, intent: { selectClub: ClubType.Iron } }]);
+    play(sim, [{ ticks: 1, intent: { aimRangeDelta: 40 - sim.cart.aimRange } }]);
     for (let i = 0; i < seconds(0.5); i++) sim.step(neutralIntent());
+    expect(sim.cart.aimRange).toBeCloseTo(40, 6);
 
-    const yaw = sim.cart.turretYaw;
     const from = { ...sim.cart.position };
     const buf = createPreviewBuffer();
-    const n = sim.previewTrajectory(1.0, yaw, buf);
-    const predicted = { x: buf[n - 1]!.x, z: buf[n - 1]!.z };
+    const n = sim.previewTrajectory(sim.cart.aimPower, sim.cart.turretYaw, buf);
+    const ring = { x: buf[n - 1]!.x, z: buf[n - 1]!.z };
 
-    // Fire the same shot: hold past the putter's 0.5 s charge so it saturates at full, then release.
+    // A tap: the gauge clubs fire as the trigger is let go.
     play(sim, [
-      { ticks: seconds(1), intent: { fire: true } },
-      { ticks: 2, intent: {} },
+      { ticks: 1, intent: { fire: true } },
+      { ticks: 1, intent: {} },
     ]);
 
-    // Track the fired pooled ball to its first ground contact -- what the preview predicts (carry,
-    // not roll).
+    // Follow the one ball in the air to its first ground contact: where the ring says it lands
+    // (carry, not roll; an iron bites there anyway).
     let landing: { x: number; z: number } | null = null;
-    for (let tick = 0; tick < seconds(6) && landing === null; tick++) {
+    for (let tick = 0; tick < seconds(4) && landing === null; tick++) {
       sim.step();
       for (let i = 0; i < POOL_SIZE; i++) {
         const flat = i * POOL_TRANSFORM_STRIDE;
@@ -98,16 +99,17 @@ describe("Sim.previewTrajectory", () => {
         const x = sim.currentPoolTransforms[flat]!;
         const y = sim.currentPoolTransforms[flat + 1]!;
         const z = sim.currentPoolTransforms[flat + 2]!;
-        const travelled = Math.hypot(x - from.x, z - from.z);
-        if (travelled > 2 && y - sim.heightAt(x, z) < BALL_RADIUS * 1.4) {
-          landing = { x, z };
-        }
+        if (Math.hypot(x - from.x, z - from.z) > 2 && y - sim.heightAt(x, z) < BALL_RADIUS * 1.4) landing = { x, z };
         break;
       }
     }
 
-    expect(landing).not.toBeNull();
-    const error = Math.hypot(predicted.x - landing!.x, predicted.z - landing!.z);
-    expect(error, `preview ${JSON.stringify(predicted)} vs real ${JSON.stringify(landing)}`).toBeLessThan(2);
+    expect(landing, "the shot never came down").not.toBeNull();
+    const error = Math.hypot(ring.x - landing!.x, ring.z - landing!.z);
+    expect(error, `ring ${JSON.stringify(ring)} vs real ${JSON.stringify(landing)}`).toBeLessThan(0.5);
+    // And the ring is where it was aimed, measured from the muzzle as the aim is, give or take the
+    // slope: the table assumes flat ground, the arc reads the real one.
+    const muzzle = buf[0]!;
+    expect(Math.abs(Math.hypot(ring.x - muzzle.x, ring.z - muzzle.z) - 40)).toBeLessThan(2);
   });
 });

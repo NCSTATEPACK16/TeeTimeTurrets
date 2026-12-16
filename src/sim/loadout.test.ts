@@ -9,6 +9,7 @@ import {
 } from "./loadout";
 import { TireType } from "./entities/Cart";
 import { CART_GRAPH } from "../entities/cartGraph";
+import { CANNON_GRAPH } from "../entities/cannonGraph";
 import { TEAM_CANOPY } from "../render/teamColors";
 
 /**
@@ -30,10 +31,11 @@ describe("cosmetics are appearance only", () => {
     }
   });
 
-  it("resolves every turret skin to declared slots too", () => {
+  it("resolves every turret skin to slots the Range Cannon declares", () => {
+    // The turret's two slots belong to the cannon's own graph since it replaced the club turret.
     for (const skin of TURRET_SKINS) {
       for (const slot of Object.keys(skin.slots)) {
-        expect(Object.keys(CART_GRAPH.slots), `${skin.id} paints "${slot}"`).toContain(slot);
+        expect(Object.keys(CANNON_GRAPH.slots), `${skin.id} paints "${slot}"`).toContain(slot);
       }
     }
   });

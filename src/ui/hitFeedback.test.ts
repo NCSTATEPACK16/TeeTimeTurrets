@@ -3,10 +3,13 @@ import {
   DAMAGE_INDICATOR_S,
   DamageIndicators,
   damageScreenAngle,
+  FLUSH_LABEL,
+  hitLabel,
+  killLabel,
   lowHpIntensity,
-  markerLabel,
 } from "./hitFeedback";
-import { SCORE_PER_DAMAGE, SCORE_PER_KILL } from "../sim/scoring";
+import { ClubType } from "../physics/Ballistics";
+import { SCORE_PER_KILL } from "../sim/scoring";
 
 const deg = (r: number): number => Math.round((r * 180) / Math.PI);
 
@@ -70,13 +73,22 @@ describe("lowHpIntensity", () => {
   });
 });
 
-describe("markerLabel", () => {
-  it("shows what a hit is actually worth, not a fixed +50", () => {
-    expect(markerLabel("hit", 1)).toBe(`+${SCORE_PER_DAMAGE}`);
-    expect(markerLabel("hit", 2)).toBe(`+${2 * SCORE_PER_DAMAGE}`);
+describe("hit marker labels", () => {
+  it("names the shot and shows the health it knocked off, with a minus", () => {
+    expect(hitLabel("hit", 1, ClubType.Putter, false)).toBe("PUTT! -1");
+    expect(hitLabel("hit", 2, ClubType.Iron, false)).toBe("DART! -2");
+    expect(hitLabel("hit", 4, ClubType.Driver, false)).toBe("BOMB! -4");
   });
 
-  it("shows a kill's worth with the callout", () => {
-    expect(markerLabel("kill", 0)).toBe(`ENEMY DOWN +${SCORE_PER_KILL}`);
+  it("calls a pitch's splash a divot, a mortar a mortar and a ram a ram", () => {
+    expect(hitLabel("hit", 1, ClubType.Iron, true)).toBe("DIVOT! -1");
+    expect(hitLabel("hit", 2, null, false)).toBe("MORTAR! -2");
+    expect(hitLabel("hit", 1, null, true)).toBe("MORTAR! -1");
+    expect(hitLabel("ram", 3, null, false)).toBe("RAM! -3");
+  });
+
+  it("keeps a kill's scoreboard worth, and pops the flush bonus", () => {
+    expect(killLabel()).toBe(`ENEMY DOWN +${SCORE_PER_KILL}`);
+    expect(FLUSH_LABEL).toBe("FLUSH! +1");
   });
 });
