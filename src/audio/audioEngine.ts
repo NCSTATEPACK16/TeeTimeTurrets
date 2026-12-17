@@ -59,7 +59,8 @@ export class AudioEngine {
       this.applyLevels();
       if (this.menuWanted) this.menuMusicStart();
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    // Outside a gesture (a pad press, on iOS) the resume is refused; the next tap or key tries again.
+    if (this.ctx.state === "suspended") this.ctx.resume().catch(() => undefined);
   }
 
   setLevels(levels: BusLevels): void {

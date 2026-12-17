@@ -39,6 +39,12 @@ export function padRequired(): boolean {
   return new URLSearchParams(window.location.search).get("pad") === "required";
 }
 
+/** A button went down this frame. */
+function anyPressed(buttons: ArrayLike<number>, prev: ArrayLike<number>): boolean {
+  for (let i = 0; i < buttons.length; i++) if (buttons[i]! > 0 && !(prev[i]! > 0)) return true;
+  return false;
+}
+
 export class PadMenuNavigator {
   private readonly pad = new GamepadSource();
   /** The "Connect a controller" card (`index.html`), shown while a required pad has not spoken. */
@@ -47,8 +53,12 @@ export class PadMenuNavigator {
   /** True once the connected pad has sent input. Cleared when it disconnects. */
   private heard = false;
 
-  constructor(options: { required?: boolean } = {}) {
+  /** Called on a pad press: the page's audio unlock, which otherwise waits for a tap or a key. */
+  private readonly onInput: (() => void) | null;
+
+  constructor(options: { required?: boolean; onInput?: () => void } = {}) {
     this.required = options.required ?? padRequired();
+    this.onInput = options.onInput ?? null;
     this.connectCard = document.getElementById("connect-controller");
   }
   private frame = 0;
@@ -104,6 +114,7 @@ export class PadMenuNavigator {
     this.showConnectCard(this.required && !this.heard);
     if (!pad.connected) return;
     if (pad.active) this.setInput("pad");
+    if (this.onInput && anyPressed(pad.state.buttons, pad.state.prev)) this.onInput();
 
     const controls = this.controls();
     if (controls.length === 0) {

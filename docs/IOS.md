@@ -86,6 +86,28 @@ used.
    step 4 above), wait for the build to process, then add yourself as an internal tester under
    **TestFlight**.
 
+## When a mode does not start
+
+The first iPad test (17 Dec 2026) found two things, and the game now covers both:
+
+- **Free drive reopened the title.** The app's file server (Capacitor's router) answers any path
+  with no file extension with the arena's `index.html`, so the Chill and Joyride link `drive/`
+  loaded the title again. The link is now `drive/index.html` (`src/ui/title/titleConfig.ts`).
+- **A match that failed to start left a frozen title or a black screen**, with the error only in a
+  console nobody could see. The game now shows a TEEING OFF card while the course builds, and any
+  failure on screen, with its error text and a way back to the menu (`src/ui/statusCard.ts`). A
+  lost graphics context gets its own card with RELOAD.
+
+If a card shows an error, photograph it. For the full console, `capacitor.config.json` sets
+`ios.webContentsDebuggingEnabled`, so even a TestFlight build can be inspected:
+
+1. On the iPad: **Settings › Apps › Safari › Advanced › Web Inspector** on.
+2. Connect the iPad to the Mac with a cable.
+3. On the Mac, in Safari: **Settings › Advanced › Show features for web developers**, then
+   **Develop › (the iPad's name) › TeeTimeTurrets**. The Console tab shows the game's messages.
+
+Turn `webContentsDebuggingEnabled` off before an App Store release.
+
 ## What the shell sets (`ios/App/App/Info.plist`)
 
 | Key | Why |
