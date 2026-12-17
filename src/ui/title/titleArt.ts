@@ -1,7 +1,7 @@
 /**
  * Title and ride-select artwork as inline SVG strings (Clubhouse Sunset: pine, cream, sunset
  * stripes, ink outlines), shared with free drive's menus in drive/. The turret cart: driver at the
- * wheel, roof turret swinging an iron. Coordinates are the 1280 x 720 design stage. Inline strings,
+ * wheel, the Range Cannon on the roof lobbing range balls. Coordinates are the 1280 x 720 design stage. Inline strings,
  * not image files, so the title loads nothing and stays inside the zero-external-asset rule.
  */
 
@@ -106,25 +106,60 @@ export function cartSvg(o: CartArtOptions): string {
   ${wheel(236)}
   <rect x="34" y="66" width="226" height="15" rx="5" fill="#FFF4DC" stroke="${INK}" stroke-width="4"/>
   <rect x="38" y="75" width="218" height="2.5" fill="#F28C28"/>
-  ${o.turret === false ? "" : `<path d="M132 66 L136 50 L166 50 L170 66 Z" fill="#7A8088" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
-  <g class="${o.firing ? 'mn-arm' : ''}">
-    <circle cx="150" cy="38" r="132" fill="none"/>
-    <line x1="150" y1="38" x2="262" y2="38" stroke="#7A8088" stroke-width="7" stroke-linecap="round"/>
-    <rect x="176" y="33" width="14" height="10" rx="3" fill="#5A6470"/>
-    <path d="M258 30 L274 30 Q280 30 280 38 L278 54 Q277 58 272 58 L262 56 Z" fill="#C7CDD2" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
-  </g>
-  <rect x="124" y="22" width="56" height="30" rx="8" fill="#C84B31" stroke="${INK}" stroke-width="4"/>
-  <circle cx="150" cy="38" r="7" fill="#7A8088" stroke="${INK}" stroke-width="3"/>`}
-  ${
-    o.firing
-      ? `<circle class="mn-feed" cx="264" cy="94" r="7" fill="#FFFFFF" stroke="${INK}" stroke-width="2.5"/>
-  <g class="mn-flash"><path d="M266 94 l10 -26 l6 20 l22 -10 l-12 18 l24 6 l-24 6 l12 18 l-22 -10 l-6 20 l-10 -26 l-6 0 z" fill="#F28C28" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="278" cy="94" r="9" fill="#FFF4DC"/></g>`
-      : ''
-  }
+  ${o.turret === false ? "" : cannonSvg(o.firing)}
 </svg>`;
 }
 
-/** Balls the turret has struck: each flies an arc with an orange streak, one per swing. */
+/**
+ * The Range Cannon in side view, matching the game's (`src/entities/cannonGraph.ts`): a red
+ * pneumatic body on a grey yoke, a range bucket of balls on top, a pressure gauge on the back, the
+ * drum ear on the trunnion and the iron's barrel, pitched up like a pitch shot. Firing, one cycle
+ * of `--mn-swing` is: a ball drops from the bucket, the gauge climbs, then the shot: the body kicks
+ * back along the barrel, the muzzle lifts and settles, the drum turns a third and an air puff and
+ * flash leave the muzzle. The muzzle sits at (236, 1), where `.mn-ball-x` starts each ball.
+ */
+function cannonSvg(firing: boolean): string {
+  const anim = (cls: string) => (firing ? cls : "");
+  return `<path d="M130 66 L136 52 L164 52 L170 66 Z" fill="#7A8088" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M141 53 L146 40 M159 53 L154 40" stroke="#5A6470" stroke-width="6" stroke-linecap="round"/>
+  <g class="mn-cannon ${anim("mn-cannon-pitch")}">
+    <g class="${anim("mn-cannon-kick")}">
+      <rect x="176" y="30" width="56" height="17" rx="4" fill="#7A8088" stroke="${INK}" stroke-width="3.5"/>
+      <rect x="196" y="30" width="6" height="17" fill="#5A6470"/>
+      <rect x="230" y="26" width="13" height="25" rx="4" fill="#D9A93A" stroke="${INK}" stroke-width="3.5"/>
+      ${firing ? `<circle class="mn-feed" cx="150" cy="-6" r="5.5" fill="#FFFFFF" stroke="${INK}" stroke-width="2.5"/>` : ""}
+      <path d="M128 4 L172 4 L166 27 L134 27 Z" fill="#F28C28" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+      <rect x="131" y="10" width="38" height="4" fill="#FFF4DC"/>
+      <circle cx="140" cy="3" r="5" fill="#FFFFFF" stroke="${INK}" stroke-width="2.5"/>
+      <circle cx="151" cy="1" r="5" fill="#FFFFFF" stroke="${INK}" stroke-width="2.5"/>
+      <circle cx="161" cy="3" r="5" fill="#FFFFFF" stroke="${INK}" stroke-width="2.5"/>
+      <rect x="112" y="24" width="72" height="29" rx="12" fill="#C84B31" stroke="${INK}" stroke-width="4"/>
+      <rect x="118" y="45" width="60" height="3.5" rx="1.5" fill="#FFF4DC"/>
+      <circle cx="108" cy="38" r="11" fill="#FFF4DC" stroke="${INK}" stroke-width="3.5"/>
+      <g class="mn-needle ${anim("mn-needle-go")}">
+        <circle cx="108" cy="38" r="11" fill="none"/>
+        <path d="M108 38 L100 33" stroke="#C84B31" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+      <circle cx="108" cy="38" r="2.5" fill="${INK}"/>
+    </g>
+  </g>
+  <g class="${anim("mn-drum")}">
+    <circle cx="150" cy="40" r="10" fill="#D9A93A" stroke="${INK}" stroke-width="3.5"/>
+    <path d="M150 32 V48 M143 36 L157 44 M143 44 L157 36" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  ${
+    firing
+      ? `<g transform="translate(236 1) rotate(-24)"><g class="mn-flash">
+    <circle cx="8" cy="0" r="12" fill="#FFF4DC" stroke="${INK}" stroke-width="2.5"/>
+    <circle cx="20" cy="-9" r="8" fill="#FFF4DC" stroke="${INK}" stroke-width="2.5"/>
+    <circle cx="20" cy="9" r="7" fill="#FFF4DC" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M0 0 l8 -12 l4 9 l12 -5 l-6 8 l14 0 l-14 0 l6 8 l-12 -5 l-4 9 z" fill="#F28C28" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+  </g></g>`
+      : ""
+  }`;
+}
+
+/** Balls the cannon has fired: each flies an arc with an orange streak, one per shot. */
 export function ballsHtml(count: number, swingSeconds: number, contactAt: number): string {
   let out = '';
   for (let k = 0; k < count; k++) {

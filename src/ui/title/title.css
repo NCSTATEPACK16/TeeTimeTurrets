@@ -258,17 +258,36 @@
 .mn-nod {
   animation: mn-nod 0.6s ease-in-out infinite;
 }
-.mn-arm {
+/* The Range Cannon (titleArt.ts cannonSvg): pitched up 24 degrees about the trunnion at (150, 38). */
+.mn-cannon {
+  transform-box: view-box;
+  transform-origin: 150px 38px;
+  transform: rotate(-24deg);
+}
+.mn-cannon-pitch {
+  animation: mn-cannon-pitch var(--mn-swing, 1.8s) linear infinite;
+}
+.mn-cannon-kick {
+  animation: mn-cannon-kick var(--mn-swing, 1.8s) linear infinite;
+}
+.mn-needle {
   transform-box: fill-box;
   transform-origin: center;
-  animation: mn-arm var(--mn-swing, 1.8s) ease-in-out infinite;
+}
+.mn-needle-go {
+  animation: mn-needle var(--mn-swing, 1.8s) linear infinite;
+}
+.mn-drum {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mn-drum var(--mn-swing, 1.8s) linear infinite;
 }
 .mn-feed {
   animation: mn-feed var(--mn-swing, 1.8s) linear infinite;
 }
 .mn-flash {
   transform-box: fill-box;
-  transform-origin: center;
+  transform-origin: left center;
   opacity: 0;
   animation: mn-flash var(--mn-swing, 1.8s) linear infinite;
 }
@@ -280,8 +299,9 @@
 }
 .mn-ball-x {
   position: absolute;
-  left: 256px;
-  top: 86px;
+  /* The cannon's muzzle, (236, 1) in the cart's box, less the ball's radius. */
+  left: 228px;
+  top: -7px;
   animation: mn-ball-x var(--mn-flight, 5.4s) linear infinite backwards;
 }
 .mn-ball-y {
@@ -411,7 +431,7 @@
 .mn-card-cart .mn-cart {
   position: absolute;
   left: 94px;
-  top: 2px;
+  top: 6px;
   width: 166px;
   height: 144px;
 }
@@ -422,8 +442,9 @@
   animation: mn-roll 0.8s ease-in-out infinite;
 }
 .mn-card .mn-ball-x {
-  left: 236px;
-  top: 48px;
+  /* The muzzle in the card's cart: 94 + 236 x 0.553, 6 + 1 x 0.553, less the ball's radius. */
+  left: 225px;
+  top: 1px;
 }
 .mn-card .mn-ball {
   width: 12px;
@@ -614,20 +635,63 @@
     transform: rotate(360deg);
   }
 }
-@keyframes mn-arm {
+/* One shot per --mn-swing; the shot is at 52% (TITLE_CONFIG.contactAt). */
+@keyframes mn-cannon-pitch {
+  0%,
+  51% {
+    transform: rotate(-24deg);
+  }
+  55% {
+    transform: rotate(-30deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  80%,
+  100% {
+    transform: rotate(-24deg);
+  }
+}
+@keyframes mn-cannon-kick {
+  0%,
+  51% {
+    transform: none;
+  }
+  53% {
+    transform: translateX(-11px);
+    animation-timing-function: cubic-bezier(0.25, 0, 0.3, 1);
+  }
+  78%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes mn-needle {
   0% {
     transform: rotate(0deg);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.85, 0.55);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6);
   }
-  52% {
-    transform: rotate(-692deg);
-    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  50% {
+    transform: rotate(150deg);
   }
-  64% {
-    transform: rotate(-706deg);
+  51% {
+    transform: rotate(158deg);
   }
+  58% {
+    transform: rotate(10deg);
+    animation-timing-function: ease-out;
+  }
+  64%,
   100% {
-    transform: rotate(-720deg);
+    transform: rotate(0deg);
+  }
+}
+@keyframes mn-drum {
+  0%,
+  52% {
+    transform: rotate(0deg);
+  }
+  62%,
+  100% {
+    transform: rotate(120deg);
   }
 }
 @keyframes mn-recoil {
@@ -645,32 +709,37 @@
 }
 @keyframes mn-feed {
   0%,
-  38% {
+  22% {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(-12px);
   }
-  44%,
-  51% {
+  30% {
     opacity: 1;
     transform: none;
+    animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6);
   }
-  52%,
+  44% {
+    opacity: 1;
+    transform: translateY(26px);
+  }
+  45%,
   100% {
     opacity: 0;
+    transform: translateY(26px);
   }
 }
 @keyframes mn-flash {
   0%,
-  50% {
+  51% {
     transform: scale(0);
     opacity: 0;
   }
   54% {
-    transform: scale(1.25) rotate(12deg);
+    transform: scale(1.15);
     opacity: 1;
   }
-  66% {
-    transform: scale(0.7) rotate(20deg);
+  68% {
+    transform: translateX(14px) scale(1.4);
     opacity: 0;
   }
   100% {
@@ -704,7 +773,7 @@
   }
   44%,
   100% {
-    transform: translateY(90px);
+    transform: translateY(180px);
   }
 }
 @keyframes mn-ball-x-card {
@@ -728,12 +797,12 @@
     animation-timing-function: cubic-bezier(0.15, 0.6, 0.4, 1);
   }
   18% {
-    transform: translateY(-80px);
+    transform: translateY(-6px);
     animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35);
   }
   40%,
   100% {
-    transform: translateY(50px);
+    transform: translateY(120px);
   }
 }
 @keyframes mn-puff {

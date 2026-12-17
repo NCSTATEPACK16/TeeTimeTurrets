@@ -134,7 +134,7 @@ export class TitleScreen implements Screen {
               firing: true,
               driving: true,
               speedLines: true,
-              label: "A golf cart with a club-swinging turret on its roof, firing golf balls down the fairway",
+              label: "A golf cart with a Range Cannon on its roof, firing golf balls down the fairway",
             })}</div></div>
             ${ballsHtml(c.balls, c.swingSeconds, c.contactAt)}
           </div>
