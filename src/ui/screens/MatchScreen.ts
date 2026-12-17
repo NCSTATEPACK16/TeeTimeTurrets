@@ -238,6 +238,7 @@ export class MatchScreen implements Screen {
   }
 
   enter(): void {
+    gameAudio.menuMusicStop();
     const { renderer, sim, hudRoot, nameplateRoot, arena } = this.options;
 
     // Target Range draws its gophers and no capture flags.

@@ -19,6 +19,7 @@ import { ClubhouseScreen } from "./ui/screens/ClubhouseScreen";
 import type { MatchScreen } from "./ui/screens/MatchScreen";
 import { TitleScreen } from "./ui/screens/TitleScreen";
 import { gameAudio } from "./audio/audioEngine";
+import { installUiSounds } from "./ui/uiSounds";
 import { loadSettings, pageStorage, saveSettings } from "./app/settings";
 import type { Settings } from "./app/settings";
 import { SettingsScreen } from "./ui/screens/SettingsScreen";
@@ -91,6 +92,8 @@ async function main(): Promise<void> {
   };
   window.addEventListener("pointerdown", unlockAudio, { capture: true });
   window.addEventListener("keydown", unlockAudio, { capture: true });
+  // Menu ticks and clicks on every screen (`ui/uiSounds.ts`).
+  installUiSounds((s) => gameAudio.play({ cue: s.cue, gain: s.gain, pan: 0 }));
 
   const course = authoredCourse(COURSE_SEED);
   const screens = new ScreenManager<ScreenName>();
