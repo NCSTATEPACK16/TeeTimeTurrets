@@ -777,7 +777,9 @@ export class MatchScreen implements Screen {
         el(
           "div",
           { class: "controls" },
-          this.input?.active === "pad"
+          // The match input starts at the keyboard and has heard nothing when the card first shows,
+          // so the page's last input (`body[data-input]`, kept by `padMenuNavigator.ts`) counts too.
+          this.input?.active === "pad" || document.body.dataset.input === "pad"
             ? [
                 row("LEFT STICK", "Drive"),
                 row("RIGHT STICK", "Turn the cannon · up and down sets how far"),

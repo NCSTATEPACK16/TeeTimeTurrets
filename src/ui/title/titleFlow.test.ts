@@ -67,14 +67,14 @@ describe("rides", () => {
 
   it("free drive opens drive/ on Tee Time Links, past its own menus, with a way home", () => {
     const url = new URL(freeDriveUrl("/", "joyride"), "https://example.test");
-    expect(url.pathname).toBe("/drive/");
+    expect(url.pathname).toBe("/drive/index.html");
     expect(Object.fromEntries(url.searchParams)).toEqual({
       level: "tee-time-links",
       mode: "joyride",
       menu: "0",
       home: "/",
     });
-    expect(freeDriveUrl("/sub", "chill")).toMatch(/^\/sub\/drive\/\?.*home=%2Fsub%2F/);
+    expect(freeDriveUrl("/sub", "chill")).toMatch(/^\/sub\/drive\/index\.html\?.*home=%2Fsub%2F/);
   });
 
   it("carries the chosen paint as its canopy hex, which drive reads back to the same paint", () => {
