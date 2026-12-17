@@ -67,14 +67,34 @@ export class PadMenuNavigator {
   private sinceRepeat = 0;
   private last = 0;
 
+  /**
+   * A real key press. Some pads pair as a keyboard (8BitDo's keyboard modes), and a keyboard works
+   * every menu, so a key also clears the connect card. A tap does not: nothing in a match is touch.
+   */
+  private keyHeard = false;
+  /** For the connect card's check line: the last key, and the `gamepadconnected` events seen. */
+  private lastKey = "";
+  private connectEvents = 0;
+  private sinceCheck = Infinity;
+
   private readonly onKeyboard = (event: Event): void => {
     // Our own synthetic Esc is the pad, not the keyboard.
-    if (event.isTrusted) this.setInput("keyboard");
+    if (!event.isTrusted) return;
+    this.setInput("keyboard");
+    if (event instanceof KeyboardEvent) {
+      this.keyHeard = true;
+      this.lastKey = event.code || event.key;
+    }
+  };
+
+  private readonly onPadConnected = (): void => {
+    this.connectEvents++;
   };
 
   start(): void {
     window.addEventListener("keydown", this.onKeyboard);
     window.addEventListener("pointerdown", this.onKeyboard);
+    window.addEventListener("gamepadconnected", this.onPadConnected);
     this.last = performance.now();
     const tick = (now: number): void => {
       this.frame = requestAnimationFrame(tick);
@@ -89,6 +109,7 @@ export class PadMenuNavigator {
     cancelAnimationFrame(this.frame);
     window.removeEventListener("keydown", this.onKeyboard);
     window.removeEventListener("pointerdown", this.onKeyboard);
+    window.removeEventListener("gamepadconnected", this.onPadConnected);
   }
 
   /**
@@ -102,6 +123,34 @@ export class PadMenuNavigator {
     if (show) this.setInput("pad");
   }
 
+  /**
+   * The card's check line, twice a second while it is up: whether the page has the Gamepad API at
+   * all, which pads `getGamepads()` returns and their raw buttons, and the last key. On a device
+   * with no console, this is what tells "iOS is not giving the page the pad" from "the page is not
+   * reading it".
+   */
+  private updateCheck(dt: number): void {
+    const card = this.connectCard;
+    const line = document.getElementById("connect-controller-check");
+    if (card === null || card.hidden || line === null) return;
+    this.sinceCheck += dt;
+    if (this.sinceCheck < 0.5) return;
+    this.sinceCheck = 0;
+    const api = typeof navigator.getGamepads === "function";
+    const lines = [`Controller check: Gamepad API ${api ? "yes" : "NO"} · connect events ${this.connectEvents}`];
+    const pads = api ? Array.from(navigator.getGamepads()).filter((p): p is Gamepad => p !== null) : [];
+    if (pads.length === 0) lines.push("Controllers the page sees: none");
+    for (const p of pads) {
+      const down = p.buttons.flatMap((b, i) => (b.pressed || b.value > 0.5 ? [i] : []));
+      lines.push(
+        `Controller ${p.index}: "${p.id}" · mapping ${p.mapping || "none"} · ${p.connected ? "connected" : "not connected"} · ` +
+          `${p.buttons.length} buttons · held now: ${down.length > 0 ? down.join(" ") : "none"}`,
+      );
+    }
+    lines.push(`Last key: ${this.lastKey || "none"}`);
+    line.textContent = lines.join("\n");
+  }
+
   private setInput(input: "pad" | "keyboard"): void {
     if (document.body.dataset.input !== input) document.body.dataset.input = input;
   }
@@ -111,7 +160,8 @@ export class PadMenuNavigator {
     pad.poll();
     if (!pad.connected) this.heard = false;
     else if (pad.active) this.heard = true;
-    this.showConnectCard(this.required && !this.heard);
+    this.showConnectCard(this.required && !this.heard && !this.keyHeard);
+    this.updateCheck(dt);
     if (!pad.connected) return;
     if (pad.active) this.setInput("pad");
     if (this.onInput && anyPressed(pad.state.buttons, pad.state.prev)) this.onInput();
