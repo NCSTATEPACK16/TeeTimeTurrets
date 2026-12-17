@@ -7,6 +7,7 @@ import "@fontsource/rubik/latin-800.css";
 import "../title/title.css";
 import logoUrl from "../../../art/brand/tee-time-links.svg?url";
 import type { Screen } from "../../app/ScreenManager";
+import { gameAudio } from "../../audio/audioEngine";
 import { CLOUDS, FLAG_ICON, RIDE_SCENE, TITLE_SCENE, ballsHtml, cartSvg } from "../title/titleArt";
 import { PAINTS, paintHex, type Paint } from "../../render/teamColors";
 import type { Difficulty } from "../../sim/difficulty";
@@ -116,6 +117,9 @@ export class TitleScreen implements Screen {
     const { root, renderer, version, actions } = this.options;
     renderer.clear();
 
+    // The menus' bossa; it waits for the first click or key if audio isn't unlocked yet.
+    gameAudio.menuMusicStart();
+
     const c = TITLE_CONFIG;
     const box = document.createElement("div");
     box.className = "mn-root";
@@ -134,7 +138,7 @@ export class TitleScreen implements Screen {
               firing: true,
               driving: true,
               speedLines: true,
-              label: "A golf cart with a club-swinging turret on its roof, firing golf balls down the fairway",
+              label: "A golf cart with a Range Cannon on its roof, firing golf balls down the fairway",
             })}</div></div>
             ${ballsHtml(c.balls, c.swingSeconds, c.contactAt)}
           </div>
@@ -329,7 +333,10 @@ export class TitleScreen implements Screen {
   private onKey(e: KeyboardEvent): void {
     const f = this.flow;
     if (has(KEYS.back, e.code)) {
-      if (f.back()) e.preventDefault();
+      if (f.back()) {
+        e.preventDefault();
+        gameAudio.play({ cue: "uiBack", gain: 1, pan: 0 });
+      }
     } else if (f.view === "ride" && (has(KEYS.left, e.code) || has(KEYS.right, e.code))) {
       e.preventDefault();
       f.nudge(has(KEYS.left, e.code) ? -1 : 1);

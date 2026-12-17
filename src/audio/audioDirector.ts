@@ -38,7 +38,11 @@ export type Cue =
   | "honk"
   | "stinger"
   | "clatter"
-  | "boom";
+  | "boom"
+  // Menus (`uiSounds.ts`): focus moving between controls, pressing one, and going back.
+  | "uiMove"
+  | "uiSelect"
+  | "uiBack";
 
 export interface CuePlay {
   cue: Cue;
