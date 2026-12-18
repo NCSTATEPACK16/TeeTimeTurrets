@@ -1,5 +1,6 @@
 import type { Cue, CuePlay } from "./audioDirector";
 import { MusicBed } from "./music";
+import { MenuTheme } from "./menuMusic";
 
 /**
  * All of the game's sound, synthesised with WebAudio: no audio files ship, so nothing is loaded
@@ -34,6 +35,9 @@ export class AudioEngine {
   private engineGain: GainNode | null = null;
   private engineFilter: BiquadFilterNode | null = null;
   private bed: MusicBed | null = null;
+  private menuTheme: MenuTheme | null = null;
+  /** The menus asked for their music; it starts as soon as the context exists. */
+  private menuWanted = false;
 
   get running(): boolean {
     return this.ctx?.state === "running";
@@ -53,8 +57,10 @@ export class AudioEngine {
       this.master.connect(ctx.destination);
       this.noise = makeNoise(ctx);
       this.applyLevels();
+      if (this.menuWanted) this.menuMusicStart();
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    // Outside a gesture (a pad press, on iOS) the resume is refused; the next tap or key tries again.
+    if (this.ctx.state === "suspended") this.ctx.resume().catch(() => undefined);
   }
 
   setLevels(levels: BusLevels): void {
@@ -135,6 +141,23 @@ export class AudioEngine {
 
   musicStop(): void {
     this.bed?.stop();
+  }
+
+  /**
+   * The menus' bossa (`menuMusic.ts`). Safe to call before `unlock`: it is remembered, and the
+   * music starts with the first gesture that creates the context.
+   */
+  menuMusicStart(): void {
+    this.menuWanted = true;
+    const ctx = this.ctx;
+    if (!ctx || !this.music || !this.noise) return;
+    this.menuTheme ??= new MenuTheme(ctx, this.music, this.noise);
+    this.menuTheme.start();
+  }
+
+  menuMusicStop(): void {
+    this.menuWanted = false;
+    this.menuTheme?.stop();
   }
 
   engineStop(): void {
@@ -289,6 +312,25 @@ const SYNTHS: Record<Cue, Synth> = {
     burst(ctx, out, noise, t, 0.06, "bandpass", 2600, 0.4);
     burst(ctx, out, noise, t + 0.07, 0.05, "bandpass", 1700, 0.3);
     tone(ctx, out, "triangle", 900, 700, t + 0.03, 0.1, 0.12);
+  },
+  // Menus. Moving focus: a tee tapped on wood, soft enough to run along a row of buttons.
+  uiMove: (ctx, out, noise, t) => {
+    burst(ctx, out, noise, t, 0.025, "bandpass", 2600, 0.12);
+    tone(ctx, out, "triangle", 1250, 1100, t, 0.05, 0.08);
+  },
+  // Pressing a control: a putt dropping in the cup, the knock and its rattle, then a little chime.
+  uiSelect: (ctx, out, noise, t) => {
+    burst(ctx, out, noise, t, 0.04, "bandpass", 1100, 0.35);
+    tone(ctx, out, "sine", 820, 640, t, 0.09, 0.22);
+    burst(ctx, out, noise, t + 0.075, 0.03, "bandpass", 1400, 0.16);
+    tone(ctx, out, "sine", 1568, 1568, t + 0.09, 0.3, 0.1);
+    tone(ctx, out, "sine", 2093, 2093, t + 0.13, 0.3, 0.06);
+  },
+  // Going back: two soft notes falling a fourth.
+  uiBack: (ctx, out, noise, t) => {
+    burst(ctx, out, noise, t, 0.03, "bandpass", 900, 0.2);
+    tone(ctx, out, "triangle", 784, 784, t, 0.09, 0.14);
+    tone(ctx, out, "triangle", 587, 570, t + 0.08, 0.16, 0.14);
   },
   // Distant artillery past the play area: a soft low rumble with no attack.
   boom: (ctx, out, noise, t) => {

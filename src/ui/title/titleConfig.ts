@@ -83,11 +83,15 @@ export const TITLE_CONFIG = {
 /**
  * Where a free-drive ride goes: drive/ under the site's base, straight into driving (its own
  * menus skipped), with a Main menu button on its pause menu that comes back here.
+ *
+ * The page is named, not left as the directory: the iOS app's file server (Capacitor's router)
+ * answers any path without an extension with the arena's own index.html, so `drive/` reopened the
+ * title there instead of free drive. A web server serves `drive/index.html` the same either way.
  */
 export function freeDriveUrl(base: string, mode: "chill" | "joyride", paint?: number): string {
   const root = base.endsWith("/") ? base : `${base}/`;
   const q = new URLSearchParams({ level: TITLE_CONFIG.driveLevel, mode, menu: "0", home: root });
   // The canopy hex of a PAINTS entry (src/render/teamColors.ts); drive accepts nothing else.
   if (paint !== undefined) q.set("paint", paintHex(paint));
-  return `${root}drive/?${q.toString()}`;
+  return `${root}drive/index.html?${q.toString()}`;
 }

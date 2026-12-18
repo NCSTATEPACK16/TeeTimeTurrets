@@ -148,20 +148,20 @@ def full_mark(font):
     return '<g id="ttl-full">\n' + "\n".join(parts) + "\n</g>", w, h
 
 
-def compact_mark(font, ox):
-    """A rounded-square sticker, 256 x 256 at x = ox: the sun over the hills, pines and the flag,
-    with the name on a pine band."""
-    pad, side, corner, edge = 10, 230, 40, 10
-    x0, y0 = ox + pad, pad
+MARK_SIDE = 230  # the compact mark's square, inside its outline
+MARK_BAND = 60  # the pine band's height, from the bottom of the square
+
+
+def mark_scene(font, x0, y0, name="Tee Time Links", size=25, baseline=39):
+    """The compact mark's picture, unclipped, in a MARK_SIDE square at (x0, y0): the sun over the
+    hills, pines and the flag, with `name` on a pine band, its baseline `baseline` below the
+    band's top. The app icon (app_icon.py) draws this too."""
+    side, edge, sw = MARK_SIDE, 10, 4
     x1, y1 = x0 + side, y0 + side
     cx = (x0 + x1) / 2
-    sw = 4
-    band = y1 - 60
-    name, _ = font.path("Tee Time Links", 25, cx, band + 39, anchor="middle")
-    parts = [
-        f'<rect x="{num(x0 + 4)}" y="{num(y0 + 8)}" width="{side}" height="{side}" rx="{corner}" fill="{INK}"/>',
-        f'<clipPath id="ttl-mark-clip"><rect x="{num(x0)}" y="{y0}" width="{side}" height="{side}" rx="{corner}"/></clipPath>',
-        '<g clip-path="url(#ttl-mark-clip)">',
+    band = y1 - MARK_BAND
+    lettering_d, _ = font.path(name, size, cx, band + baseline, anchor="middle")
+    return [
         f'<rect x="{num(x0)}" y="{y0}" width="{side}" height="{side}" fill="{CREAM}"/>',
         sun(cx, y0 + 96, 84, x0, x1),
         hill(x0, x1, y0 + 122, band, 9, HILL_MID, sw),
@@ -170,7 +170,20 @@ def compact_mark(font, ox):
         hill(x0, x1, y0 + 140, band, 6, HILL_NEAR, sw),
         flag(x0 + 170, y0 + 150, 66, sw),
         f'<rect x="{num(x0 - edge)}" y="{num(band)}" width="{side + 2 * edge}" height="{side}" fill="{PINE}" stroke="{INK}" stroke-width="8"/>',
-        f'<path d="{name}" fill="{CREAM}"/>',
+        f'<path d="{lettering_d}" fill="{CREAM}"/>',
+    ]
+
+
+def compact_mark(font, ox, clip_id="ttl-mark-clip", **scene):
+    """A rounded-square sticker, 256 x 256 at x = ox: `mark_scene` in a rounded clip, with an ink
+    outline and a hard ink shadow. `scene` is passed on (the name, its size and baseline)."""
+    pad, side, corner, edge = 10, MARK_SIDE, 40, 10
+    x0, y0 = ox + pad, pad
+    parts = [
+        f'<rect x="{num(x0 + 4)}" y="{num(y0 + 8)}" width="{side}" height="{side}" rx="{corner}" fill="{INK}"/>',
+        f'<clipPath id="{clip_id}"><rect x="{num(x0)}" y="{y0}" width="{side}" height="{side}" rx="{corner}"/></clipPath>',
+        f'<g clip-path="url(#{clip_id})">',
+        *mark_scene(font, x0, y0, **scene),
         "</g>",
         f'<rect x="{num(x0)}" y="{y0}" width="{side}" height="{side}" rx="{corner}" fill="none" stroke="{INK}" stroke-width="{edge}"/>',
     ]

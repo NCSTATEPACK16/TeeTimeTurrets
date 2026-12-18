@@ -115,6 +115,13 @@
         border-radius: 4px;
       }
       .settings-screen, .match-overlay { align-items: center; justify-content: center; z-index: 30; }
+      /* statusCard.ts: loading and failure, over everything, the connect card included. */
+      .status-card { position: fixed; z-index: 2100; }
+      .status-card__detail {
+        max-height: 40vh; overflow: auto; margin: 12px 0 18px; padding: 10px 12px; border-radius: 6px;
+        background: rgba(0, 0, 0, 0.35); font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap;
+        word-break: break-word; letter-spacing: 0;
+      }
       .settings-screen__panel, .match-overlay__panel { width: min(440px, calc(100vw - 32px)); }
       .settings-screen__title, .match-overlay__title { margin: 0 0 4px; font-size: 26px; letter-spacing: 0.12em; }
       .match-overlay__actions { display: flex; gap: 10px; }

@@ -19,6 +19,7 @@ import { ClubhouseScreen } from "./ui/screens/ClubhouseScreen";
 import type { MatchScreen } from "./ui/screens/MatchScreen";
 import { TitleScreen } from "./ui/screens/TitleScreen";
 import { gameAudio } from "./audio/audioEngine";
+import { installUiSounds } from "./ui/uiSounds";
 import { loadSettings, pageStorage, saveSettings } from "./app/settings";
 import type { Settings } from "./app/settings";
 import { SettingsScreen } from "./ui/screens/SettingsScreen";
@@ -28,6 +29,7 @@ import { QUALITY_PRESETS, readDeviceSignals, resolveQuality } from "./render/qua
 import type { QualityName } from "./render/quality";
 import { applyQuality, configureRenderer } from "./render/renderer";
 import { PadMenuNavigator } from "./ui/padMenuNavigator";
+import { StatusCard, describeError, nextPaint } from "./ui/statusCard";
 import "@fontsource/shrikhand/latin-400.css";
 import "@fontsource/rubik/latin-600.css";
 import "@fontsource/rubik/latin-800.css";
@@ -57,12 +59,35 @@ async function main(): Promise<void> {
     throw new Error("expected #app, #screens, #hud and #nameplates in index.html");
   }
 
+  // Loading and failure, on screen (`ui/statusCard.ts`). The iOS app has no console to read, so an
+  // error nobody catches is shown rather than left as a frozen title or a black canvas.
+  const status = new StatusCard();
+  const showError = (title: string, error: unknown): void => {
+    console.error(error);
+    status.error(title, describeError(error), { label: "CONTINUE", run: () => undefined });
+  };
+  window.addEventListener("error", (event) => {
+    // Chrome reports a ResizeObserver that settles over two frames as an error; it is not one.
+    if (/ResizeObserver loop/.test(event.message)) return;
+    showError("SOMETHING WENT WRONG", event.error ?? event.message);
+  });
+  window.addEventListener("unhandledrejection", (event) => showError("SOMETHING WENT WRONG", event.reason));
+
   // Created once and shared. A context per screen would hit the browser's hard limit on live
   // WebGL contexts within a few transitions, and lose the title backdrop's whole reason to exist.
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   configureRenderer(renderer);
   renderer.setSize(window.innerWidth, window.innerHeight);
   container.appendChild(renderer.domElement);
+  // A phone or tablet can take the GPU back (memory pressure, a stalled shader); the canvas then goes
+  // black for good. Say so, and offer the one thing that brings it back.
+  renderer.domElement.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    status.error("THE GRAPHICS STOPPED", "The device took back the game's graphics (WebGL context lost).", {
+      label: "RELOAD",
+      run: () => window.location.reload(),
+    });
+  });
   window.addEventListener("resize", () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
@@ -91,6 +116,8 @@ async function main(): Promise<void> {
   };
   window.addEventListener("pointerdown", unlockAudio, { capture: true });
   window.addEventListener("keydown", unlockAudio, { capture: true });
+  // Menu ticks and clicks on every screen (`ui/uiSounds.ts`).
+  installUiSounds((s) => gameAudio.play({ cue: s.cue, gain: s.gain, pan: 0 }));
 
   const course = authoredCourse(COURSE_SEED);
   const screens = new ScreenManager<ScreenName>();
@@ -189,6 +216,30 @@ async function main(): Promise<void> {
     screens.show("match");
   };
 
+  /**
+   * PLAY, with a card while the course and the sim are built -- several seconds on a tablet, all of
+   * it on the main thread -- and the failure on screen if there is one. A failure inside the match
+   * screen's `enter` happens after the title has gone, so the way out rebuilds the title.
+   */
+  const playMatch = async (mode?: "battle" | "range"): Promise<void> => {
+    if (status.visible) return;
+    status.busy("TEEING OFF", "Building the course. On a phone or tablet this takes a few seconds.");
+    // Let the card paint before the build holds the main thread.
+    await nextPaint();
+    try {
+      await startMatch(mode);
+      status.hide();
+    } catch (error) {
+      console.error(error);
+      status.error("THE MATCH DID NOT START", describeError(error), {
+        label: "MAIN MENU",
+        run: () => {
+          if (screens.activeName !== "title") screens.show("title");
+        },
+      });
+    }
+  };
+
   screens.register("title", () => {
     prefetchMatchPath();
     return new TitleScreen({
@@ -196,7 +247,7 @@ async function main(): Promise<void> {
       renderer,
       version: VERSION,
       actions: {
-        play: (mode) => void startMatch(mode),
+        play: (mode) => void playMatch(mode),
         clubhouse: () => screens.show("clubhouse"),
         // Still undefined, so it renders visibly disabled rather than absent.
         multiplayer: undefined,
@@ -258,7 +309,7 @@ async function main(): Promise<void> {
           // A level-up can unlock the driver, and a kit is applied as a Sim is built, so the
           // rematch after one is a new match on the cached course rather than a reset.
           if (lastEarnings && lastEarnings.level > lastEarnings.levelBefore) {
-            void startMatch();
+            void playMatch();
             return;
           }
           live.reset();
@@ -353,7 +404,7 @@ async function main(): Promise<void> {
   screens.show("title");
   loop.start();
   // A gamepad on every menu (Stage 4b). Inert while a match is in play: nothing is focusable then.
-  new PadMenuNavigator().start();
+  new PadMenuNavigator({ onInput: unlockAudio }).start();
 }
 
 main().catch((err: unknown) => {
