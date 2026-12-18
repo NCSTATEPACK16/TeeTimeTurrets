@@ -217,6 +217,14 @@ export interface CartShot {
   yaw: number;
   /** Let go within `FLUSH_WINDOW_S` of a full gauge: the ball does `FLUSH_BONUS_DAMAGE` more. */
   flush: boolean;
+  /**
+   * The ring was held on a spot on the ground through the shot (`Cart.ringHeld`): `spotX`, `spotZ`.
+   * The ball goes there from wherever the turret is when it leaves, not where the aim was a tick
+   * before (`shots.ts`).
+   */
+  held: boolean;
+  spotX: number;
+  spotZ: number;
 }
 
 export class Cart {
@@ -340,6 +348,10 @@ export class Cart {
   private wasFiring = false;
   /** Set by a cancel; cleared when the trigger is let go. See `CartIntent.cancelCharge`. */
   private cancelled = false;
+  /** See `ringHeld`. The spot is world XZ over flat ground, where `ringSpot` measures the ring. */
+  private held = false;
+  private spotX = 0;
+  private spotZ = 0;
 
   constructor(options: CartOptions = {}) {
     const start = options.position ?? { x: 0, y: 0, z: 0 };
@@ -367,7 +379,17 @@ export class Cart {
     this.outOfZoneS = 0;
     this.zoneDrainIn = 0;
     this.lastSafePosition = { x: start.x, y: start.y, z: start.z };
-    this.shot = { fired: false, hasBall: false, club: this.club, power01: 0, yaw: 0, flush: false };
+    this.shot = {
+      fired: false,
+      hasBall: false,
+      club: this.club,
+      power01: 0,
+      yaw: 0,
+      flush: false,
+      held: false,
+      spotX: 0,
+      spotZ: 0,
+    };
     if (aimsRange(this.club)) this.aimRange = clampRange(this.club, this.aimRange);
   }
 
@@ -404,6 +426,57 @@ export class Cart {
   }
 
   /**
+   * True while a shot in hand holds the landing ring on its spot on the ground (shooting spec §5):
+   * from the moment the gauge starts filling until the shot leaves or is backed off. The cart can
+   * drive meanwhile; `holdRing` turns the turret and sets the distance after every move so the ring
+   * stays where it was marked, and an aim input nudges the spot. The putter fires as it is pressed
+   * and never holds.
+   */
+  get ringHeld(): boolean {
+    return this.held;
+  }
+
+  /**
+   * Where the landing ring is over flat ground, world XZ: the turret's pivot, then the muzzle's reach
+   * and `aimRange` along the turret. The aim arc reads the real ground and may end nearer or
+   * farther on a slope; this is the point the range table aims at.
+   */
+  ringSpot(out: Vec2XZ): Vec2XZ {
+    const forward = TURRET_GEOMETRY.pivotForward;
+    const along = muzzleReach(this.club) + this.aimRange;
+    out.x = this.position.x + Math.cos(this.heading) * forward + Math.cos(this.turretYaw) * along;
+    out.z = this.position.z + Math.sin(this.heading) * forward + Math.sin(this.turretYaw) * along;
+    return out;
+  }
+
+  /**
+   * Turns the turret and sets the distance that put the ring on (`x`, `z`) over flat ground, from
+   * where the cart is now. The distance stops at the club's span, so a spot inside the iron's
+   * 10 m is aimed at but fallen short of. The turret turns the short way.
+   */
+  aimAt(x: number, z: number): void {
+    const forward = TURRET_GEOMETRY.pivotForward;
+    const px = this.position.x + Math.cos(this.heading) * forward;
+    const pz = this.position.z + Math.sin(this.heading) * forward;
+    this.turretOffset += wrapAngle(Math.atan2(z - pz, x - px) - this.turretYaw);
+    if (aimsRange(this.club)) {
+      this.aimRange = clampRange(this.club, Math.hypot(x - px, z - pz) - muzzleReach(this.club));
+    }
+  }
+
+  /** The cart has moved: a held ring goes back onto its spot. `Sim` calls it after every move. */
+  holdRing(): void {
+    if (this.held) this.aimAt(this.spotX, this.spotZ);
+  }
+
+  /** The ring holds where it is now. */
+  private markSpot(): void {
+    const spot = this.ringSpot(spotScratch);
+    this.spotX = spot.x;
+    this.spotZ = spot.z;
+  }
+
+  /**
    * Swapping clubs deliberately does NOT clear the reload: otherwise the fastest fire rate in
    * the game is "swap away and back", and every `reloadSeconds` value becomes decorative. The
    * gauge does reset, and the aimed distance is pulled inside the new club's span.
@@ -414,6 +487,7 @@ export class Cart {
     this.club = club;
     this.chargeHeld = 0;
     this.gaugeFullFor = 0;
+    this.held = false;
     if (aimsRange(club)) this.aimRange = clampRange(club, this.aimRange);
   }
 
@@ -436,6 +510,7 @@ export class Cart {
     this.shieldDecayIn = 0;
     this.speed = 0;
     this.turnRate = 0;
+    this.held = false;
     this.throttleHeld = 0;
     this.throttleSign = 0;
     // Back on the pad, inside the zone: the drain clock starts again from the next time out.
@@ -467,6 +542,9 @@ export class Cart {
     this.gaugeFullFor = 0;
     this.wasFiring = false;
     this.cancelled = false;
+    this.held = false;
+    this.spotX = 0;
+    this.spotZ = 0;
     this.aimRange = aimsRange(this.club) ? clampRange(this.club, DEFAULT_AIM_RANGE_M) : DEFAULT_AIM_RANGE_M;
     this.shot.fired = false;
     this.shot.hasBall = false;
@@ -474,6 +552,9 @@ export class Cart {
     this.shot.power01 = 0;
     this.shot.yaw = 0;
     this.shot.flush = false;
+    this.shot.held = false;
+    this.shot.spotX = 0;
+    this.shot.spotZ = 0;
   }
 
   /** Resize the health bar -- an armour upgrade. Refills, so the change never leaves a half bar. */
@@ -578,6 +659,10 @@ export class Cart {
     this.shot.power01 = power;
     this.shot.yaw = this.turretYaw;
     this.shot.flush = flush;
+    this.shot.held = this.held;
+    this.shot.spotX = this.spotX;
+    this.shot.spotZ = this.spotZ;
+    this.held = false;
     return true;
   }
 
@@ -591,6 +676,8 @@ export class Cart {
 
     this.turretOffset += intent.aimDelta;
     if (aimsRange(this.club)) this.aimRange = clampRange(this.club, this.aimRange + intent.aimRangeDelta);
+    // A held ring can still be nudged: the spot moves with the aim.
+    if (this.held && (intent.aimDelta !== 0 || intent.aimRangeDelta !== 0)) this.markSpot();
 
     this.stepTrigger(intent, dt);
     this.stepDrive(intent, dt, surface, grade);
@@ -622,6 +709,7 @@ export class Cart {
       this.chargeHeld = 0;
       this.gaugeFullFor = 0;
       this.cancelled = true;
+      this.held = false;
     }
     if (this.cancelled) {
       if (!intent.fire) this.cancelled = false;
@@ -636,6 +724,11 @@ export class Cart {
         if (this.chargeHeld >= 1) {
           this.gaugeFullFor += dt;
         } else {
+          // The shot has started: the ring holds the spot it marks now.
+          if (this.chargeHeld === 0) {
+            this.held = true;
+            this.markSpot();
+          }
           // Snapped to exactly 1 at the last step, so float error cannot cost a tick of fill.
           const next = this.chargeHeld + dt / stats.chargeSeconds;
           this.chargeHeld = next >= 1 - 1e-9 ? 1 : next;
@@ -740,6 +833,14 @@ export function downhillScale(grade: number): number {
 function clampSigned(v: number): number {
   return Math.min(1, Math.max(-1, v));
 }
+
+/** Folds an angle into [-PI, PI], so a turn either side of the wrap goes the short way. */
+function wrapAngle(radians: number): number {
+  return Math.atan2(Math.sin(radians), Math.cos(radians));
+}
+
+/** `markSpot`'s scratch: the fixed tick allocates nothing. */
+const spotScratch: Vec2XZ = { x: 0, z: 0 };
 
 function decayToward(value: number, target: number, maxDelta: number): number {
   if (value > target) return Math.max(target, value - maxDelta);

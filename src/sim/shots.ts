@@ -206,6 +206,13 @@ export function resolveShot(sim: Sim, rig: CartRig): void {
     // from ammo's own decrement, which a 0-ammo blank also triggers.
     sim.stats.shotsFired += 1;
   }
+  if (cart.shot.held) {
+    // The ring held its spot while the cart moved, this tick's move included: the ball goes to the
+    // spot from where the turret is now, so the spot marked is the spot shot at.
+    cart.aimAt(cart.shot.spotX, cart.shot.spotZ);
+    cart.shot.yaw = cart.turretYaw;
+    cart.shot.power01 = cart.aimPower;
+  }
   computeMuzzle(cart, sim.muzzleScratch);
   pooled.body.setTranslation(sim.muzzleScratch, true);
   pooled.body.setRotation(IDENTITY_ROTATION, true);

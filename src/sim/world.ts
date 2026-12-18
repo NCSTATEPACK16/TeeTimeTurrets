@@ -561,6 +561,8 @@ export class Sim {
       this.events.push("plateBroken", this.tickCount, NO_RIG, rig.index, cart.shield, c.x, c.y, c.z);
     }
     moveCartBody(this, rig);
+    // A shot in hand keeps its ring on the ground where it was marked (shooting spec §5).
+    cart.holdRing();
     checkCartWater(this, rig);
     // Water can kill: a dead cart is out of the world, and the zone has nothing more to say to it.
     if (!cart.dead) checkCartZone(this, rig);
