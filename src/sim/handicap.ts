@@ -1,3 +1,5 @@
+import { ClubType } from "../physics/Ballistics";
+
 /**
  * How much help the player's aim gets, by golf name (shooting spec §6). A setting, saved with the
  * others (`app/settings.ts`), and handed to the match as `SimOptions.handicap`:
@@ -93,3 +95,36 @@ export const BEGINNER_WAIT_S = 0.4;
  * pulls most of it back in.
  */
 export const BEGINNER_SPREAD = 0.35;
+
+/**
+ * The caddie (spec §6) hands the club for the lead's range: the putter under this, m...
+ */
+export const CADDIE_PUTTER_UNDER_M = 24;
+
+/** ...the iron under this, and the driver beyond, m. */
+export const CADDIE_IRON_UNDER_M = 54;
+
+/** Each line moves this far away from the club in hand, m, so a lead sitting on it does not flicker the pick. */
+export const CADDIE_HYSTERESIS_M = 2;
+
+/**
+ * Whether the caddie starts on: never for Scratch, which ignores C; on for Beginner; off for Bogey,
+ * where C turns it on. Picking a club by hand turns it off.
+ */
+export function caddieStartsOn(handicap: Handicap): boolean {
+  return handicap === "beginner";
+}
+
+/**
+ * The caddie's club for a lead `rangeM` away, with `current` in hand. A line sits
+ * `CADDIE_HYSTERESIS_M` farther out when the club in hand is the one below it, and nearer when it is
+ * the one above, so the club in hand is kept across the line until the lead is clear of it. A locked
+ * driver is never handed: the iron covers its band.
+ */
+export function caddieClub(rangeM: number, current: ClubType, driverLocked: boolean): ClubType {
+  const putterUnder = CADDIE_PUTTER_UNDER_M + (current === ClubType.Putter ? CADDIE_HYSTERESIS_M : -CADDIE_HYSTERESIS_M);
+  const ironUnder = CADDIE_IRON_UNDER_M + (current === ClubType.Driver ? -CADDIE_HYSTERESIS_M : CADDIE_HYSTERESIS_M);
+  if (rangeM < putterUnder) return ClubType.Putter;
+  if (rangeM < ironUnder || driverLocked) return ClubType.Iron;
+  return ClubType.Driver;
+}

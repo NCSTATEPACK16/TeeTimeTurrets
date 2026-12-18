@@ -20,6 +20,8 @@ export interface PlayerIntent extends CartIntent {
   callMortar: boolean;
   /** Beginner's lock moves to the next target to the right this tick (Tab): an edge. */
   nextTarget: boolean;
+  /** Turn the caddie on or off this tick (C): an edge. Scratch has no caddie and ignores it. */
+  toggleCaddie: boolean;
   /** What the player is aiming with: it sets how much the handicap helps (`handicap.ts`). */
   aimDevice: AimDevice;
 }
@@ -38,6 +40,7 @@ export function neutralIntent(): PlayerIntent {
     selectClub: null,
     callMortar: false,
     nextTarget: false,
+    toggleCaddie: false,
     aimDevice: "mouse",
   };
 }
@@ -55,6 +58,7 @@ export function copyIntent(from: PlayerIntent, to: PlayerIntent): PlayerIntent {
   to.selectClub = from.selectClub;
   to.callMortar = from.callMortar;
   to.nextTarget = from.nextTarget;
+  to.toggleCaddie = from.toggleCaddie;
   to.aimDevice = from.aimDevice;
   return to;
 }

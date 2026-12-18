@@ -33,6 +33,7 @@ import { MatchTally } from "./scoring";
 import { DEFAULT_KIT, applyLoadout } from "./upgrades";
 import { kitAtDifficulty } from "./difficulty";
 import type { Difficulty } from "./difficulty";
+import { caddieStartsOn } from "./handicap";
 import type { Handicap } from "./handicap";
 import type { CartKit } from "./upgrades";
 import { CaptureField } from "./flags";
@@ -427,6 +428,7 @@ export class Sim {
     );
     sim.difficulty = options.difficulty ?? "standard";
     sim.handicap = options.handicap ?? "scratch";
+    sim.assist.caddie = caddieStartsOn(sim.handicap);
     // The one place the player's purchases become stats (Stage 8).
     applyLoadout(sim.cart, kitAtDifficulty(options.kit ?? DEFAULT_KIT, sim.difficulty));
 
@@ -569,6 +571,7 @@ export class Sim {
     held.aimRangeDelta = intent.aimRangeDelta;
     held.selectClub = intent.selectClub;
     held.nextTarget = intent.nextTarget;
+    held.toggleCaddie = intent.toggleCaddie;
     held.aimDevice = intent.aimDevice;
     return held;
   }
@@ -605,9 +608,16 @@ export class Sim {
     if (intent.callMortar && cart.mortars > 0) callMortar(this, rig);
   }
 
-  /** The player changed the aim help: it applies from the next tick. */
+  /**
+   * The player changed the aim help: it applies from the next tick, with the caddie as that handicap
+   * starts it. Setting the handicap already in play changes nothing, so the pause menu can pass it on
+   * every change of any setting.
+   */
   setHandicap(handicap: Handicap): void {
+    if (handicap === this.handicap) return;
     this.handicap = handicap;
+    this.assist.clear();
+    this.assist.caddie = caddieStartsOn(handicap);
   }
 
   /** Where a shot from the player's turret would leave from. */

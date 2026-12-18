@@ -114,6 +114,9 @@ export function cueFor(e: SimEvent, listener: Listener): CuePlay | null {
       return e.actor === PLAYER ? centre("bonk") : placed("bonk", e, listener);
     case "gopherUp":
       return placed("gopherPop", e, listener);
+    // The caddie's pick is read off its toast; it has no sound of its own.
+    case "caddie":
+      return null;
   }
 }
 
