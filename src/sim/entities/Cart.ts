@@ -234,6 +234,12 @@ export class Cart {
   turretOffset: number;
   /** Signed speed along `heading`, m/s. Negative is reverse. */
   speed: number;
+  /**
+   * How fast the chassis turned on the last tick, rad/s, positive as `heading` grows. With `speed`
+   * and `heading`, it is what the lead (`sim/lead.ts`) predicts this cart's path from: constant
+   * speed, constant turn. Written by the drive; 0 after a respawn.
+   */
+  turnRate: number;
   tire: TireType;
   /** Recoil velocity in world XZ, decaying every tick. Added to the desired translation. */
   readonly recoil: Vec2XZ;
@@ -341,6 +347,7 @@ export class Cart {
     this.heading = options.heading ?? 0;
     this.turretOffset = options.turretOffset ?? 0;
     this.speed = 0;
+    this.turnRate = 0;
     this.tire = options.tire ?? TireType.Street;
     this.club = options.club ?? ClubType.Putter;
     this.startingClub = this.club;
@@ -428,6 +435,7 @@ export class Cart {
     this.shield = 0;
     this.shieldDecayIn = 0;
     this.speed = 0;
+    this.turnRate = 0;
     this.throttleHeld = 0;
     this.throttleSign = 0;
     // Back on the pad, inside the zone: the drain clock starts again from the next time out.
@@ -678,7 +686,9 @@ export class Cart {
     // Authority from the speed this tick ends on, as it always has been.
     const turnAuthority = steerAuthority(this.speed);
     const reversing = this.speed < -0.1 ? -1 : 1;
-    this.heading += steer * CART_TUNING.steerRate * tire.grip * turnAuthority * reversing * dt;
+    const turn = steer * CART_TUNING.steerRate * tire.grip * turnAuthority * reversing * dt;
+    this.heading += turn;
+    this.turnRate = turn / dt;
   }
 }
 
