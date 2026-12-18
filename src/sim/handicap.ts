@@ -20,3 +20,19 @@ export const HANDICAPS: readonly Handicap[] = ["scratch", "bogey", "beginner"];
 export function defaultHandicap(touchFirst: boolean): Handicap {
   return touchFirst ? "beginner" : "bogey";
 }
+
+/**
+ * The draw's cap, m/s² (spec §6): the most a shot is bent toward where its target will be. The
+ * prototype's numbers. It rescues a near miss after a cart speeds up or brakes; it cannot chase one
+ * that has turned away, and Scratch gets none.
+ */
+export const DRAW_CAP: Readonly<Record<Handicap, number>> = { scratch: 0, bogey: 2.0, beginner: 4.5 };
+
+/** Bogey shows the lead of the target whose lead is nearest the ring, and only within this, m. */
+export const BOGEY_FOCUS_M = 9;
+
+/** A Bogey shot draws only toward the target whose lead the ring sits on within this, m. */
+export const BOGEY_DRAW_M = 3;
+
+/** Bogey looks for a lead among targets within this angle either side of the turret, rad (45°). */
+export const BOGEY_CONE_RAD = Math.PI / 4;

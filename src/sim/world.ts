@@ -67,6 +67,8 @@ import {
   previewTrajectory,
 } from "./shots";
 import { IDLE_INTENT, intentFor } from "./botDriver";
+import { PlayerAssist, stepAssist } from "./assist";
+import { stepDraw } from "./draw";
 import { collectPickups } from "./simPickups";
 import { holdPrevious, syncCurrentCart, syncCurrentPool } from "./snapshot";
 
@@ -281,6 +283,8 @@ export class Sim {
    * it is the player's setting, so a rematch (`reset`) keeps it.
    */
   handicap: Handicap = "scratch";
+  /** The player's aim help this tick (`assist.ts`): whose lead is shown. Read by the HUD. */
+  readonly assist = new PlayerAssist();
   /**
    * The stream respawn tees are drawn from. Seeded from the ground rather than the clock, per the
    * `AGENTS.md` no-`Math.random`-in-the-sim rule, and re-seeded by `reset()` so "play again" is a
@@ -533,13 +537,16 @@ export class Sim {
     this.ballPool.step(FIXED_DT, this.simTime);
     applySplash(this);
     stepBarrages(this);
+    // The player's balls bend toward their targets; nothing else has one (`draw.ts`).
+    stepDraw(this.ballPool, cartsOf(this), FIXED_DT);
 
     for (let i = 0; i < this.rigs.length; i++) {
       const rig = this.rigs[i]!;
       // During the countdown a bot idles without drawing on its RNG stream, so its first live
       // tick is the same whatever the countdown's length.
       const rigIntent = counting && rig.random !== null ? IDLE_INTENT : intentFor(this, rig, intent);
-      this.stepRig(rig, rigIntent);
+      // The player's aim help reads the world as the tick finds it, before the cart steps.
+      this.stepRig(rig, rig.index === 0 ? stepAssist(this, rig, rigIntent) : rigIntent);
     }
   }
 
@@ -621,6 +628,7 @@ export class Sim {
    */
   reset(): void {
     this.lastShotWasStrike = false;
+    this.assist.clear();
     this.match.reset();
     this.tally.reset();
     this.captures.reset();

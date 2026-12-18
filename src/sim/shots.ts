@@ -28,6 +28,8 @@ import { PREVIEW_MAX_POINTS, PREVIEW_MAX_TICKS, PREVIEW_SAMPLE_STRIDE } from "./
 import type { Sim } from "./world";
 import type { CartRig } from "./rigs";
 import { killCart } from "./respawn";
+import { drawHomeFor } from "./assist";
+import { DRAW_CAP } from "./handicap";
 
 export function writePreviewPoint(out: Vec3[], i: number, x: number, y: number, z: number): void {
   const p = out[i]!;
@@ -226,6 +228,11 @@ export function resolveShot(sim: Sim, rig: CartRig): void {
   pooled.body.setGravityScale(stats.gravityScale, true);
   pooled.damage = stats.damage + (cart.shot.flush ? FLUSH_BONUS_DAMAGE : 0);
   pooled.club = cart.shot.club;
+  if (isPlayer) {
+    // The aim help's draw: toward the target the help is on, if the shot was aimed at it.
+    pooled.home = drawHomeFor(sim, cart);
+    pooled.drawCap = DRAW_CAP[sim.handicap];
+  }
   const m = sim.muzzleScratch;
   sim.events.push("shot", sim.tickCount, rig.index, NO_RIG, cart.shot.flush ? 1 : 0, m.x, m.y, m.z, cart.shot.club);
 }
