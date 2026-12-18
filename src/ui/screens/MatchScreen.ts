@@ -824,6 +824,8 @@ export class MatchScreen implements Screen {
     const panel = buildSettingsPanel(this.settings!, (next) => {
       this.settings = next;
       if (this.input) this.input.sensitivity = next.sensitivity;
+      // The aim help changes the match being played, from the next tick.
+      this.options.sim.setHandicap(next.handicap);
       this.options.onSettingsChange({ ...next });
     });
     return el("div", { class: "screen screen--scrim match-overlay" }, [

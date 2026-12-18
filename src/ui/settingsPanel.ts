@@ -4,11 +4,13 @@ import { QUALITY_CHOICES, QUALITY_PRESETS } from "../render/quality";
 import type { QualityChoice } from "../render/quality";
 import { DIFFICULTIES } from "../sim/difficulty";
 import type { Difficulty } from "../sim/difficulty";
+import { HANDICAPS } from "../sim/handicap";
+import type { Handicap } from "../sim/handicap";
 import { el } from "./dom";
 
 /**
- * The settings form: master, effects and music volume, mute, mouse sensitivity and graphics
- * quality. One builder,
+ * The settings form: master, effects and music volume, mute, mouse sensitivity, graphics quality,
+ * the bots' difficulty and the aim help's handicap. One builder,
  * used by the title's SETTINGS screen and by the pause menu, so the two cannot drift apart.
  * `onChange` gets a fresh copy after every edit; the caller applies it and saves it.
  */
@@ -70,6 +72,17 @@ export function buildSettingsPanel(initial: Settings, onChange: (next: Settings)
     emit();
   });
 
+  // Takes effect at once: the pause menu's copy changes the match being played.
+  const handicap = el("select", { class: "settings__select", attrs: { "aria-label": "Aim help" } });
+  for (const choice of HANDICAPS) {
+    handicap.appendChild(el("option", { text: HANDICAP_LABEL[choice], attrs: { value: choice } }));
+  }
+  handicap.value = current.handicap;
+  handicap.addEventListener("change", () => {
+    current.handicap = handicap.value as Handicap;
+    emit();
+  });
+
   return el("div", { class: "settings" }, [
     slider("MASTER", "master", 0, 1, 0.05, percent),
     slider("EFFECTS", "sfx", 0, 1, 0.05, percent),
@@ -78,8 +91,16 @@ export function buildSettingsPanel(initial: Settings, onChange: (next: Settings)
     slider("MOUSE", "sensitivity", SENSITIVITY_MIN, SENSITIVITY_MAX, 0.05, (v) => `${v.toFixed(2)}x`),
     el("label", { class: "settings__row" }, [el("span", { class: "settings__label", text: "QUALITY" }), quality]),
     el("label", { class: "settings__row" }, [el("span", { class: "settings__label", text: "BOTS" }), difficulty]),
+    el("label", { class: "settings__row" }, [el("span", { class: "settings__label", text: "AIM HELP" }), handicap]),
   ]);
 }
+
+/** Golf's names for the help, with what each one gives (shooting spec §6). */
+const HANDICAP_LABEL: Readonly<Record<Handicap, string>> = {
+  scratch: "SCRATCH — NO HELP",
+  bogey: "BOGEY — LEAD RING",
+  beginner: "BEGINNER — LOCK-ON",
+};
 
 const DIFFICULTY_LABEL: Readonly<Record<Difficulty, string>> = {
   family: "FAMILY — GENTLE BOTS",

@@ -33,6 +33,7 @@ import { MatchTally } from "./scoring";
 import { DEFAULT_KIT, applyLoadout } from "./upgrades";
 import { kitAtDifficulty } from "./difficulty";
 import type { Difficulty } from "./difficulty";
+import type { Handicap } from "./handicap";
 import type { CartKit } from "./upgrades";
 import { CaptureField } from "./flags";
 import { Barrage, MAX_BARRAGES, MORTAR_CHANNEL, MORTAR_DROP_SPEED } from "./mortar";
@@ -122,6 +123,11 @@ export interface SimOptions {
   readonly kit?: CartKit;
   /** How hard the bots play (`sim/difficulty.ts`). Defaults to `standard`, today's bots. */
   readonly difficulty?: Difficulty;
+  /**
+   * How much help the player's aim gets (`sim/handicap.ts`). Defaults to `scratch`, none: the game
+   * sets the player's choice, and everything else -- tests, the golden -- plays unassisted.
+   */
+  readonly handicap?: Handicap;
   /**
    * `battle` (the default) is the arena as it has always been. `range` is Target Range: no damage,
    * no capture flags, and gophers to bonk for points (`sim/gophers.ts`).
@@ -271,6 +277,11 @@ export class Sim {
   /** How hard the bots play; read by `physicsWorld.ts` when it gives each bot its mind. */
   difficulty: Difficulty = "standard";
   /**
+   * How much help the player's aim gets. Changed mid-match by `setHandicap`, from the pause menu;
+   * it is the player's setting, so a rematch (`reset`) keeps it.
+   */
+  handicap: Handicap = "scratch";
+  /**
    * The stream respawn tees are drawn from. Seeded from the ground rather than the clock, per the
    * `AGENTS.md` no-`Math.random`-in-the-sim rule, and re-seeded by `reset()` so "play again" is a
    * genuine rerun.
@@ -403,6 +414,7 @@ export class Sim {
       options.mode ?? "battle",
     );
     sim.difficulty = options.difficulty ?? "standard";
+    sim.handicap = options.handicap ?? "scratch";
     // The one place the player's purchases become stats (Stage 8).
     applyLoadout(sim.cart, kitAtDifficulty(options.kit ?? DEFAULT_KIT, sim.difficulty));
 
@@ -574,6 +586,11 @@ export class Sim {
       resolveShot(this, rig);
     }
     if (intent.callMortar && cart.mortars > 0) callMortar(this, rig);
+  }
+
+  /** The player changed the aim help: it applies from the next tick. */
+  setHandicap(handicap: Handicap): void {
+    this.handicap = handicap;
   }
 
   /** Where a shot from the player's turret would leave from. */

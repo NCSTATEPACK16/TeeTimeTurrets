@@ -2,6 +2,8 @@ import { QUALITY_CHOICES } from "../render/quality";
 import type { QualityChoice } from "../render/quality";
 import { DIFFICULTIES } from "../sim/difficulty";
 import type { Difficulty } from "../sim/difficulty";
+import { HANDICAPS, defaultHandicap } from "../sim/handicap";
+import type { Handicap } from "../sim/handicap";
 
 /**
  * The player's settings: volumes, mute, mouse sensitivity, graphics quality, and whether the
@@ -14,7 +16,8 @@ import type { Difficulty } from "../sim/difficulty";
  *
  * **Versions.** 2 added `quality`. A version-1 save is read field by field as before and gets the
  * automatic quality, so a returning player keeps their volumes and is not shown the controls card
- * again. 3 added `difficulty`; older saves get `standard`.
+ * again. 3 added `difficulty`; older saves get `standard`. 4 added `handicap`; older saves, like a
+ * new player, get the device's default (`sim/handicap.ts`).
  */
 
 export interface Settings {
@@ -30,12 +33,14 @@ export interface Settings {
   quality: QualityChoice;
   /** How hard the bots play from the next match (`sim/difficulty.ts`). */
   difficulty: Difficulty;
+  /** How much help the player's aim gets (`sim/handicap.ts`). Applies at once, mid-match too. */
+  handicap: Handicap;
 }
 
 export const SETTINGS_KEY = "teetimeturrets.settings";
-const VERSION = 3;
+const VERSION = 4;
 /** Versions this build can read. Everything they share is read the same way. */
-const READABLE_VERSIONS: readonly unknown[] = [1, 2, VERSION];
+const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, VERSION];
 
 export const SENSITIVITY_MIN = 0.25;
 export const SENSITIVITY_MAX = 3;
@@ -49,12 +54,17 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   seenControls: false,
   quality: "auto",
   difficulty: "standard",
+  handicap: defaultHandicap(false),
 };
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
-export function loadSettings(storage: Store | null): Settings {
-  const out: Settings = { ...DEFAULT_SETTINGS };
+/**
+ * The saved settings, or the defaults. `touchFirst` is whether touch is the device's main input
+ * (`(pointer: coarse)`), which picks the handicap a player gets until they choose one.
+ */
+export function loadSettings(storage: Store | null, touchFirst = false): Settings {
+  const out: Settings = { ...DEFAULT_SETTINGS, handicap: defaultHandicap(touchFirst) };
   if (!storage) return out;
   let raw: unknown;
   try {
@@ -75,6 +85,7 @@ export function loadSettings(storage: Store | null): Settings {
   if (typeof r.seenControls === "boolean") out.seenControls = r.seenControls;
   if (QUALITY_CHOICES.includes(r.quality as QualityChoice)) out.quality = r.quality as QualityChoice;
   if (DIFFICULTIES.includes(r.difficulty as Difficulty)) out.difficulty = r.difficulty as Difficulty;
+  if (HANDICAPS.includes(r.handicap as Handicap)) out.handicap = r.handicap as Handicap;
   return out;
 }
 
