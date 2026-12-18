@@ -28,7 +28,7 @@ import { PREVIEW_MAX_POINTS, PREVIEW_MAX_TICKS, PREVIEW_SAMPLE_STRIDE } from "./
 import type { Sim } from "./world";
 import type { CartRig } from "./rigs";
 import { killCart } from "./respawn";
-import { drawHomeFor } from "./assist";
+import { assistSpread, drawHomeFor } from "./assist";
 import { DRAW_CAP } from "./handicap";
 
 export function writePreviewPoint(out: Vec3[], i: number, x: number, y: number, z: number): void {
@@ -215,6 +215,8 @@ export function resolveShot(sim: Sim, rig: CartRig): void {
     cart.shot.yaw = cart.turretYaw;
     cart.shot.power01 = cart.aimPower;
   }
+  // A Beginner's locked shot takes a little spread; the turret stays where it was aimed.
+  if (isPlayer) cart.shot.yaw += assistSpread(sim, cart.shot.club);
   computeMuzzle(cart, sim.muzzleScratch);
   pooled.body.setTranslation(sim.muzzleScratch, true);
   pooled.body.setRotation(IDENTITY_ROTATION, true);

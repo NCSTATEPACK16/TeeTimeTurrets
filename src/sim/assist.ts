@@ -1,6 +1,24 @@
-import { TURRET_GEOMETRY, aimsRange, muzzleReach } from "./cannon";
+import { applyAimSpread } from "../physics/Ballistics";
+import type { ClubType } from "../physics/Ballistics";
+import { TURRET_GEOMETRY, aimsRange, clampRange, muzzleReach } from "./cannon";
 import type { Cart, Vec2XZ } from "./entities/Cart";
-import { BOGEY_CONE_RAD, BOGEY_DRAW_M, BOGEY_FOCUS_M, DRAW_CAP } from "./handicap";
+import {
+  BEGINNER_CONE_MARGIN_RAD,
+  BEGINNER_CYCLE_CONE_RAD,
+  BEGINNER_HOLD_RAD,
+  BEGINNER_LOST_S,
+  BEGINNER_RANGE_RATE_M_PER_S,
+  BEGINNER_RANGE_WEIGHT,
+  BEGINNER_READY_M,
+  BEGINNER_READY_RAD,
+  BEGINNER_SPREAD,
+  BEGINNER_TUNING,
+  BOGEY_CONE_RAD,
+  BOGEY_DRAW_M,
+  BOGEY_FOCUS_M,
+  DRAW_CAP,
+} from "./handicap";
+import { copyIntent, neutralIntent } from "./intent";
 import type { PlayerIntent } from "./intent";
 import { createLeadSolution, solveLead } from "./lead";
 import type { LeadSolution } from "./lead";
@@ -12,36 +30,64 @@ import type { Sim } from "./world";
 
 /**
  * The player's aim help in the sim (shooting spec §6): whose lead the player is shown, and what
- * that changes about a shot. It is the sim's because the draw it hands a ball changes where the
- * ball goes. Everything here reads sim state and the player's intent, so a replay of the same
+ * that changes about a shot. It is the sim's because what it does changes where a ball goes and when
+ * it leaves. Everything here reads sim state and the player's intent, so a replay of the same
  * intents plays the same help.
  *
  * Per tick, before the player's cart steps (`stepAssist`):
  * - **Bogey**: the focus is the enemy whose lead lies nearest the ring, within `BOGEY_FOCUS_M`, of
  *   those within `BOGEY_CONE_RAD` of the turret and in sight. Its lead is what the HUD draws.
- * As a shot leaves (`drawHomeFor`): a Bogey shot whose ring sits within `BOGEY_DRAW_M` of the focus's
- * lead draws toward that target (`draw.ts`), up to its handicap's cap.
+ * - **Beginner**: the focus is the lock. A target is locked by itself when its lead is within the
+ *   device's cone of the turret, next target (Tab) moves the lock to the right, and the lock is let go
+ *   when it dies, falls `BEGINNER_HOLD_RAD` off the turret, or has had no lead for `BEGINNER_LOST_S`.
+ *   While a shot is in progress the turret turns itself onto the lock's lead, and a shot let go before
+ *   it is lined up waits for it (`CartIntent.waitForAim`).
+ * As a shot leaves (`shots.ts`): it draws toward the focus (`drawHomeFor`, `draw.ts`), on Bogey only
+ * if the ring sits within `BOGEY_DRAW_M` of the lead, and a Beginner's locked shot takes a little of
+ * the club's spread from the match's seeded stream (`assistSpread`).
  *
  * Scratch has none of it. Neither do the bots, and neither does Target Range, whose carts cannot be
  * hurt: there is nothing to lead.
  */
+
+/** Channel index for the assisted shots' spread, beside `GOPHER_CHANNEL` (7). */
+export const ASSIST_CHANNEL = 8;
 
 /** How far above a cart's position its sight line is taken, m: the hull's middle, as bots use. */
 const EYE_M = 1;
 
 /** The player's help, written in place every tick. Read by the HUD and the input layer. */
 export class PlayerAssist {
-  /** The rig the help is on now, or `NO_KILLER`: the target whose lead is shown. */
+  /**
+   * The rig the help is on now, or `NO_KILLER`: the target whose lead is shown. On Bogey the one
+   * nearest the ring; on Beginner the lock, on the ticks it has a lead.
+   */
   focus = NO_KILLER;
   /** The focus's lead with the club in hand, solved this tick. `ok` is false without a focus. */
   readonly lead: LeadSolution = createLeadSolution();
+  /** Beginner's lock, or `NO_KILLER`. Unlike the focus it is kept from tick to tick. */
+  lock = NO_KILLER;
+  /** Beginner: after this tick's turn the shot in hand is lined up on the lock's lead. */
+  aligned = false;
+  /** Seconds the lock has had no lead. */
+  private lockLostFor = 0;
   /** A candidate's lead, before it wins. */
   private readonly trial: LeadSolution = createLeadSolution();
+  /** The intent the player's cart steps with when the help changes it. */
+  private readonly out: PlayerIntent = neutralIntent();
 
-  /** Nothing focused. A rematch, a death and Scratch all start here. */
+  /** Nothing focused or locked. A rematch, a death and Scratch all start here. */
   clear(): void {
+    this.lock = NO_KILLER;
+    this.lockLostFor = 0;
+    this.clearTick();
+  }
+
+  /** This tick's answer, empty: the lock is kept. */
+  private clearTick(): void {
     this.focus = NO_KILLER;
     this.lead.ok = false;
+    this.aligned = false;
   }
 
   /** The candidate just solved into `trial` becomes the focus. */
@@ -67,8 +113,7 @@ export class PlayerAssist {
     for (let i = 1; i < sim.rigs.length; i++) {
       const target = sim.rigs[i]!.cart;
       if (!isEnemyInSight(sim, cart, i, target)) continue;
-      const bearing = Math.atan2(target.position.z - cart.position.z, target.position.x - cart.position.x);
-      if (Math.abs(wrapAngle(bearing - cart.turretYaw)) > BOGEY_CONE_RAD) continue;
+      if (Math.abs(offTurret(cart, target)) > BOGEY_CONE_RAD) continue;
       if (!solveLead(cart, cart.equippedClub, target, FIXED_DT, this.trial)) continue;
       const miss = aimMiss(cart, this.trial.x, this.trial.z);
       if (miss < best) {
@@ -77,24 +122,134 @@ export class PlayerAssist {
       }
     }
   }
+
+  /**
+   * Beginner's tick: the lock kept, moved or found, then the turret turned onto its lead while a shot
+   * is in progress. Returns the intent the cart steps with: the player's own, or a copy the help has
+   * added its turn to.
+   */
+  stepBeginner(sim: Sim, cart: Cart, intent: PlayerIntent): PlayerIntent {
+    this.clearTick();
+    const busy = intent.fire || cart.charge > 0 || cart.waitingToFire;
+
+    if (this.lock !== NO_KILLER) {
+      const target = sim.rigs[this.lock]!.cart;
+      if (target.dead || Math.abs(offTurret(cart, target)) > BEGINNER_HOLD_RAD) this.lock = NO_KILLER;
+    }
+    if (intent.nextTarget) this.relock(this.nextToTheRight(sim, cart));
+    if (this.lock === NO_KILLER && !busy) {
+      this.relock(this.bestInCone(sim, cart, BEGINNER_TUNING[intent.aimDevice].coneRad));
+    }
+    if (this.lock !== NO_KILLER) {
+      const target = sim.rigs[this.lock]!.cart;
+      if (isEnemyInSight(sim, cart, this.lock, target) && solveLead(cart, cart.equippedClub, target, FIXED_DT, this.trial)) {
+        this.lockLostFor = 0;
+        this.take(this.lock);
+      } else {
+        this.lockLostFor += FIXED_DT;
+        if (this.lockLostFor >= BEGINNER_LOST_S - 1e-9) this.lock = NO_KILLER;
+      }
+    }
+    if (this.focus === NO_KILLER) return intent;
+
+    // Lined up: the turret onto the lead's bearing and, for a club aimed by distance, the ring onto its
+    // range. The turn is the help's only while a shot is in progress; the player's own aim adds to it.
+    const out = copyIntent(intent, this.out);
+    const club = cart.equippedClub;
+    const ranged = aimsRange(club);
+    const yawError = wrapAngle(this.lead.yaw - cart.turretYaw);
+    const rangeError = ranged ? this.lead.range - cart.aimRange : 0;
+    if (busy) {
+      const slew = BEGINNER_TUNING[intent.aimDevice].slewRadPerS * FIXED_DT;
+      const wind = BEGINNER_RANGE_RATE_M_PER_S * FIXED_DT;
+      out.aimDelta += clampAbs(yawError, slew);
+      out.aimRangeDelta += clampAbs(rangeError, wind);
+    }
+    const yawAfter = wrapAngle(yawError - out.aimDelta);
+    const rangeAfter = ranged ? this.lead.range - clampRange(club, cart.aimRange + out.aimRangeDelta) : 0;
+    this.aligned = Math.abs(yawAfter) < BEGINNER_READY_RAD && Math.abs(rangeAfter) < BEGINNER_READY_M;
+    out.waitForAim = !this.aligned;
+    return out;
+  }
+
+  /** A new lock, if there is one to take. */
+  private relock(index: number): void {
+    if (index === NO_KILLER) return;
+    this.lock = index;
+    this.lockLostFor = 0;
+  }
+
+  /**
+   * Beginner's pick: of the enemies in sight whose lead is within `coneRad` of the turret, the one
+   * with the least turn to its lead, a metre of range counting `BEGINNER_RANGE_WEIGHT` rad.
+   */
+  private bestInCone(sim: Sim, cart: Cart, coneRad: number): number {
+    let best = NO_KILLER;
+    let bestScore = Infinity;
+    for (let i = 1; i < sim.rigs.length; i++) {
+      if (!this.leadInCone(sim, cart, i, coneRad)) continue;
+      const score = Math.abs(wrapAngle(this.trial.yaw - cart.turretYaw)) + this.trial.range * BEGINNER_RANGE_WEIGHT;
+      if (score < bestScore) {
+        bestScore = score;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Next target: the enemy to the right of the lock, by bearing from the turret, of those with a lead
+   * within `BEGINNER_CYCLE_CONE_RAD`; after the rightmost, round to the leftmost. With no lock, the
+   * best of them. `NO_KILLER` when there is no other.
+   */
+  private nextToTheRight(sim: Sim, cart: Cart): number {
+    if (this.lock === NO_KILLER) return this.bestInCone(sim, cart, BEGINNER_CYCLE_CONE_RAD);
+    const from = offTurret(cart, sim.rigs[this.lock]!.cart);
+    let right = NO_KILLER;
+    let rightAt = Infinity;
+    let leftmost = NO_KILLER;
+    let leftmostAt = Infinity;
+    for (let i = 1; i < sim.rigs.length; i++) {
+      if (i === this.lock || !this.leadInCone(sim, cart, i, BEGINNER_CYCLE_CONE_RAD)) continue;
+      const at = offTurret(cart, sim.rigs[i]!.cart);
+      if (at > from && at < rightAt) {
+        right = i;
+        rightAt = at;
+      }
+      if (at < leftmostAt) {
+        leftmost = i;
+        leftmostAt = at;
+      }
+    }
+    return right !== NO_KILLER ? right : leftmost;
+  }
+
+  /** Rig `i` is an enemy in sight whose lead, solved into `trial`, is within `coneRad` of the turret. */
+  private leadInCone(sim: Sim, cart: Cart, i: number, coneRad: number): boolean {
+    const target = sim.rigs[i]!.cart;
+    if (!isEnemyInSight(sim, cart, i, target)) return false;
+    if (Math.abs(offTurret(cart, target)) > coneRad + BEGINNER_CONE_MARGIN_RAD) return false;
+    if (!solveLead(cart, cart.equippedClub, target, FIXED_DT, this.trial)) return false;
+    return Math.abs(wrapAngle(this.trial.yaw - cart.turretYaw)) <= coneRad;
+  }
 }
 
 /**
  * The player's help for this tick, run before the player's cart steps. Returns the intent the cart
- * should step with: the player's own, for now; Beginner's turret and the caddie will change it.
+ * should step with: the player's own, or on Beginner a copy with the help's turn in it.
  */
 export function stepAssist(sim: Sim, rig: CartRig, intent: PlayerIntent): PlayerIntent {
   const assist = sim.assist;
-  assist.clear();
   const cart = rig.cart;
-  if (sim.handicap === "scratch" || sim.mode === "range" || cart.dead) return intent;
-  if (sim.handicap === "bogey") assist.pickNearRing(sim, cart);
+  if (sim.handicap === "beginner" && sim.mode !== "range" && !cart.dead) return assist.stepBeginner(sim, cart, intent);
+  assist.clear();
+  if (sim.handicap === "bogey" && sim.mode !== "range" && !cart.dead) assist.pickNearRing(sim, cart);
   return intent;
 }
 
 /**
- * The cart the player's shot leaving now should draw toward, by rig index, or `NO_KILLER`: on Bogey,
- * the focus, when the ring sits within `BOGEY_DRAW_M` of its lead.
+ * The cart the player's shot leaving now should draw toward, by rig index, or `NO_KILLER`: the focus,
+ * and on Bogey only when the ring sits within `BOGEY_DRAW_M` of its lead.
  */
 export function drawHomeFor(sim: Sim, cart: Cart): number {
   if (DRAW_CAP[sim.handicap] <= 0) return NO_KILLER;
@@ -102,6 +257,16 @@ export function drawHomeFor(sim: Sim, cart: Cart): number {
   if (assist.focus === NO_KILLER || !assist.lead.ok) return NO_KILLER;
   if (sim.handicap === "bogey" && aimMiss(cart, assist.lead.x, assist.lead.z) > BOGEY_DRAW_M) return NO_KILLER;
   return assist.focus;
+}
+
+/**
+ * How far off its line the player's shot leaving now goes, rad: on Beginner with a lock, a draw from
+ * the match's seeded stream inside `BEGINNER_SPREAD` of the club's own aim cone, as a bot's shot takes
+ * its spread (`bot.ts`). Every other shot of the player's goes where it is aimed, and draws nothing.
+ */
+export function assistSpread(sim: Sim, club: ClubType): number {
+  if (sim.handicap !== "beginner" || sim.assist.focus === NO_KILLER) return 0;
+  return applyAimSpread(0, club, sim.assistRandom) * BEGINNER_SPREAD;
 }
 
 /**
@@ -134,9 +299,19 @@ function isEnemyInSight(sim: Sim, cart: Cart, i: number, target: Cart): boolean 
   return clearOfObstacles(sim.obstacles, a.x, a.y + EYE_M, a.z, b.x, b.y + EYE_M, b.z);
 }
 
+/** The bearing from `cart` to `target`, from the turret's line, rad: positive is to the right. */
+function offTurret(cart: Cart, target: Cart): number {
+  const bearing = Math.atan2(target.position.z - cart.position.z, target.position.x - cart.position.x);
+  return wrapAngle(bearing - cart.turretYaw);
+}
+
 /** Folds an angle into [-PI, PI]. */
 function wrapAngle(radians: number): number {
   return Math.atan2(Math.sin(radians), Math.cos(radians));
+}
+
+function clampAbs(value: number, limit: number): number {
+  return Math.min(limit, Math.max(-limit, value));
 }
 
 const ringScratch: Vec2XZ = { x: 0, z: 0 };

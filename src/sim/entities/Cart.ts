@@ -1,6 +1,7 @@
 import { CLUB_STATS, ClubType, FLUSH_WINDOW_S, launchSpeed } from "../../physics/Ballistics";
 import type { Vec3 } from "../../physics/Ballistics";
 import { TURRET_GEOMETRY, aimsRange, clampRange, muzzleReach, muzzleRise, powerForRange } from "../cannon";
+import { BEGINNER_WAIT_S } from "../handicap";
 import { createHealth, heal, setMaxHealth } from "../health";
 import type { Health } from "../health";
 import type { SurfaceTuning } from "../surfaces";
@@ -56,6 +57,12 @@ export interface CartIntent {
    * before it does anything again, so a cancel with the button still down is not a fresh shot.
    */
   cancelCharge: boolean;
+  /**
+   * The aim help is still lining the shot up (Beginner, `sim/assist.ts`): a shot let go now waits
+   * for it, up to `BEGINNER_WAIT_S`, and leaves on the first tick this is false. Only the player's
+   * help sets it; left out, a shot leaves when it is let go.
+   */
+  waitForAim?: boolean;
 }
 
 export enum TireType {
@@ -352,6 +359,10 @@ export class Cart {
   private held = false;
   private spotX = 0;
   private spotZ = 0;
+  /** See `waitingToFire`: how long it has waited, and whether it was let go flushed. */
+  private waiting = false;
+  private waitedFor = 0;
+  private waitingFlush = false;
 
   constructor(options: CartOptions = {}) {
     const start = options.position ?? { x: 0, y: 0, z: 0 };
@@ -437,6 +448,14 @@ export class Cart {
   }
 
   /**
+   * True while a shot that was let go waits for the aim help to line it up (`CartIntent.waitForAim`).
+   * It keeps the flush it was let go with, the ring stays held, and a cancel or a club change drops it.
+   */
+  get waitingToFire(): boolean {
+    return this.waiting;
+  }
+
+  /**
    * Where the landing ring is over flat ground, world XZ: the turret's pivot, then the muzzle's reach
    * and `aimRange` along the turret. The aim arc reads the real ground and may end nearer or
    * farther on a slope; this is the point the range table aims at.
@@ -488,6 +507,7 @@ export class Cart {
     this.chargeHeld = 0;
     this.gaugeFullFor = 0;
     this.held = false;
+    this.waiting = false;
     if (aimsRange(club)) this.aimRange = clampRange(club, this.aimRange);
   }
 
@@ -511,6 +531,7 @@ export class Cart {
     this.speed = 0;
     this.turnRate = 0;
     this.held = false;
+    this.waiting = false;
     this.throttleHeld = 0;
     this.throttleSign = 0;
     // Back on the pad, inside the zone: the drain clock starts again from the next time out.
@@ -545,6 +566,9 @@ export class Cart {
     this.held = false;
     this.spotX = 0;
     this.spotZ = 0;
+    this.waiting = false;
+    this.waitedFor = 0;
+    this.waitingFlush = false;
     this.aimRange = aimsRange(this.club) ? clampRange(this.club, DEFAULT_AIM_RANGE_M) : DEFAULT_AIM_RANGE_M;
     this.shot.fired = false;
     this.shot.hasBall = false;
@@ -702,7 +726,7 @@ export class Cart {
    * The trigger. The putter fires on the press and again every reload while it is held: a stream.
    * The iron and driver fire on the release: a tap is a shot, and holding first fills the gauge,
    * which flushes the shot if let go within `FLUSH_WINDOW_S` of full. Nothing fills or fires while
-   * reloading.
+   * reloading. A shot let go while the aim help is still lining it up waits for it (`waitingToFire`).
    */
   private stepTrigger(intent: CartIntent, dt: number): void {
     if (intent.cancelCharge) {
@@ -710,15 +734,26 @@ export class Cart {
       this.gaugeFullFor = 0;
       this.cancelled = true;
       this.held = false;
+      this.waiting = false;
     }
     if (this.cancelled) {
       if (!intent.fire) this.cancelled = false;
       this.wasFiring = intent.fire;
       return;
     }
+    if (this.waiting) {
+      // The 1e-9 lets the last tick of the wait count as all of it, whatever the sum of the steps.
+      this.waitedFor += dt;
+      if (intent.waitForAim !== true || this.waitedFor >= BEGINNER_WAIT_S - 1e-9) {
+        this.waiting = false;
+        this.fire(this.waitingFlush);
+      }
+      this.wasFiring = intent.fire;
+      return;
+    }
     const stats = CLUB_STATS[this.club];
     if (stats.stream) {
-      if (intent.fire && this.canFire) this.fire();
+      if (intent.fire && this.canFire) this.letGo(intent, false);
     } else if (intent.fire) {
       if (this.canFire) {
         if (this.chargeHeld >= 1) {
@@ -735,9 +770,20 @@ export class Cart {
         }
       }
     } else if (this.wasFiring && this.chargeHeld > 0) {
-      this.fire(this.flushReady);
+      this.letGo(intent, this.flushReady);
     }
     this.wasFiring = intent.fire;
+  }
+
+  /** The trigger let a shot go: it leaves now, or waits for the aim help to line it up. */
+  private letGo(intent: CartIntent, flush: boolean): void {
+    if (intent.waitForAim !== true) {
+      this.fire(flush);
+      return;
+    }
+    this.waiting = true;
+    this.waitedFor = 0;
+    this.waitingFlush = flush;
   }
 
   private stepDrive(intent: CartIntent, dt: number, surface: SurfaceTuning, grade: number): void {

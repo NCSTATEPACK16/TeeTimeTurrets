@@ -67,7 +67,7 @@ import {
   previewTrajectory,
 } from "./shots";
 import { IDLE_INTENT, intentFor } from "./botDriver";
-import { PlayerAssist, stepAssist } from "./assist";
+import { ASSIST_CHANNEL, PlayerAssist, stepAssist } from "./assist";
 import { stepDraw } from "./draw";
 import { collectPickups } from "./simPickups";
 import { holdPrevious, syncCurrentCart, syncCurrentPool } from "./snapshot";
@@ -299,6 +299,13 @@ export class Sim {
    * @internal
    */
   mortarRandom: () => number;
+  /**
+   * The spread of the player's assisted shots (`assist.ts`'s `assistSpread`): one stream for the
+   * match on its own channel, rebuilt by `reset`. Drawn only by a Beginner's locked shot, so it moves
+   * nothing else, and a match on any other handicap never draws on it.
+   * @internal
+   */
+  assistRandom: () => number;
   /** @internal Mortars in the air, in fixed slots. See `mortar.ts`. */
   readonly barrages: Barrage[] = Array.from({ length: MAX_BARRAGES }, () => new Barrage());
   /** @internal The arc a mortar is aimed along, written by `previewTrajectory`. Made once. */
@@ -337,6 +344,7 @@ export class Sim {
     this.pickupStates = createPickupStates(ground.pickupSites);
     this.spawnRandom = mulberry32(hashChannel(this.seed, SPAWN_CHANNEL));
     this.mortarRandom = mulberry32(hashChannel(this.seed, MORTAR_CHANNEL));
+    this.assistRandom = mulberry32(hashChannel(this.seed, ASSIST_CHANNEL));
     this.match = new Match({ playerCount: 1, durationS: matchDurationS, countdownS });
     // Target Range fights over no flags: the field is built with no sites, so it never ticks one.
     this.captures = new CaptureField(
@@ -552,14 +560,16 @@ export class Sim {
 
   /**
    * The player's intent with only the aim and the club kept: the countdown lets a player line up
-   * a shot -- turn and distance -- but not drive, and a gauge filled before FORE! is cancelled
-   * rather than banked.
+   * a shot -- turn, distance and a lock -- but not drive, and a gauge filled before FORE! is
+   * cancelled rather than banked.
    */
   private holdIntent(intent: PlayerIntent): PlayerIntent {
     const held = this.countdownIntent;
     held.aimDelta = intent.aimDelta;
     held.aimRangeDelta = intent.aimRangeDelta;
     held.selectClub = intent.selectClub;
+    held.nextTarget = intent.nextTarget;
+    held.aimDevice = intent.aimDevice;
     return held;
   }
 
@@ -635,6 +645,7 @@ export class Sim {
     this.gophers?.reset();
     this.spawnRandom = mulberry32(hashChannel(this.seed, SPAWN_CHANNEL));
     this.mortarRandom = mulberry32(hashChannel(this.seed, MORTAR_CHANNEL));
+    this.assistRandom = mulberry32(hashChannel(this.seed, ASSIST_CHANNEL));
     for (const barrage of this.barrages) barrage.clear();
     freePhysics(this);
     buildPhysics(this);
