@@ -2,6 +2,8 @@ import type { ClubType } from "../physics/Ballistics";
 import { neutralIntent } from "../sim/intent";
 import type { PlayerIntent } from "../sim/intent";
 import type { InputSource } from "./InputSource";
+import { createAimFeel } from "./aimAssist";
+import type { AimFeel } from "./aimAssist";
 import { GamepadSource } from "./GamepadSource";
 import { KeyboardMouseSource } from "./KeyboardMouseSource";
 import type { PadMenuEdges } from "./gamepadMapping";
@@ -14,7 +16,8 @@ export type ActiveInput = "keyboard" | "pad";
  * chosen. Each tick both are sampled and folded into one intent:
  * - axes: whichever is further from 0, so a pad left at rest never cancels a key;
  * - buttons: either;
- * - aim, turn and distance both: the sum, since a mouse and a stick are both deltas;
+ * - aim, turn and distance both: the sum, since a mouse and a stick are both deltas, each shaped by
+ *   the aim help for its own device (`feel`);
  * - a club choice: the keyboard's if both made one this tick.
  *
  * `active` is whichever source last did anything, starting at the keyboard. It is what
@@ -27,10 +30,10 @@ export class MatchInput implements InputSource {
   private readonly intent: PlayerIntent = neutralIntent();
   active: ActiveInput = "keyboard";
   /**
-   * This tick's aim-assist factor (`aimAssist.ts`), set by the match screen before `sample()`.
-   * It multiplies the pad's aim only: a mouse never gets assist.
+   * How the aim help shapes this tick's aim, by device (`aimAssist.ts`'s `aimFeel`), written by the
+   * match screen before `sample()`. Left alone it changes nothing.
    */
-  assistScale = 1;
+  readonly feel: AimFeel = createAimFeel();
 
   constructor(canvas: HTMLElement) {
     this.keyboard = new KeyboardMouseSource(canvas);
@@ -66,9 +69,16 @@ export class MatchInput implements InputSource {
     out.fire = k.fire || p.fire;
     out.cancelCharge = k.cancelCharge || p.cancelCharge;
     out.callMortar = k.callMortar || p.callMortar;
-    out.aimDelta = k.aimDelta + p.aimDelta * this.assistScale;
-    out.aimRangeDelta = k.aimRangeDelta + p.aimRangeDelta;
+    out.nextTarget = k.nextTarget || p.nextTarget;
+    out.toggleCaddie = k.toggleCaddie || p.toggleCaddie;
+    // Bogey's pull acts only on a tick the stick is moving the aim: it helps a moving aim settle, and
+    // never drags one the player has stopped.
+    const f = this.feel;
+    const pull = p.aimDelta !== 0 || p.aimRangeDelta !== 0 ? f.padPull : 0;
+    out.aimDelta = k.aimDelta * f.mouseScale + p.aimDelta * f.padTurnScale + f.turnToLead * pull;
+    out.aimRangeDelta = k.aimRangeDelta * f.mouseScale + p.aimRangeDelta * f.padRangeScale + f.rangeToLead * pull;
     out.selectClub = k.selectClub ?? p.selectClub;
+    out.aimDevice = this.active === "pad" ? "pad" : "mouse";
     return out;
   }
 

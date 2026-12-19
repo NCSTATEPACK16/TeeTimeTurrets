@@ -70,6 +70,10 @@ export function intentFromKeys(
   // G calls in a held Mulligan Mortar (Stage 3.5c), on the press only. F would have been the
   // obvious key, but F already fires.
   out.callMortar = keysPressedThisTick.has("KeyG");
+  // The aim help's two keys, on the press: Tab moves Beginner's lock to the next target, C turns the
+  // caddie on or off.
+  out.nextTarget = keysPressedThisTick.has("Tab");
+  out.toggleCaddie = keysPressedThisTick.has("KeyC");
 
   const keyTurn = (bool(keysDown.has("KeyE")) - bool(keysDown.has("KeyQ"))) * TURRET_KEY_STEP;
   out.aimDelta = pointerAimDelta + keyTurn;

@@ -1,5 +1,6 @@
 import { ClubType, applyAimSpread } from "../physics/Ballistics";
 import { TURRET_GEOMETRY, aimsRange, clampRange, muzzleReach } from "./cannon";
+import { CART_HULL } from "./entities/Cart";
 import type { Cart, Vec2XZ } from "./entities/Cart";
 import {
   BEGINNER_CONE_MARGIN_RAD,
@@ -340,6 +341,23 @@ export function drawHomeFor(sim: Sim, cart: Cart): number {
 export function assistSpread(sim: Sim, club: ClubType): number {
   if (sim.handicap !== "beginner" || sim.assist.focus === NO_KILLER) return 0;
   return applyAimSpread(0, club, sim.assistRandom) * BEGINNER_SPREAD;
+}
+
+/**
+ * The shot in hand, fired now, would hit the focus: the HUD's green. On Beginner when it is lined up
+ * (`aligned`). On Bogey when the ring sits on the lead within the target's hull, or near enough that
+ * the draw bends it the rest of the way: within `BOGEY_DRAW_M`, and within what the cap can bend over
+ * the flight, a·T²/2.
+ */
+export function onTarget(sim: Sim): boolean {
+  const assist = sim.assist;
+  const cart = sim.cart;
+  if (assist.focus === NO_KILLER || !assist.lead.ok || assist.lead.club !== cart.equippedClub) return false;
+  if (sim.handicap === "beginner") return assist.aligned;
+  const miss = aimMiss(cart, assist.lead.x, assist.lead.z);
+  if (miss <= CART_HULL.radius) return true;
+  const t = assist.lead.time;
+  return miss <= BOGEY_DRAW_M && miss <= CART_HULL.radius + 0.5 * DRAW_CAP[sim.handicap] * t * t;
 }
 
 /**
