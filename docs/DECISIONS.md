@@ -940,3 +940,23 @@ cannon and cart refinement, with clubhouse specs and attachments, to be noted fo
   The worm burner rolls below `ROLL_LIVE_MPS` 27–38 m out depending on the ground, and off the tee
   it is down to 4 m/s by 30 m, so a bot firing from farther wasted its ammo.
 - **The golden fingerprint was re-recorded** for all of the above: the match is meant to change.
+
+
+## Target Range ends at 8 gophers (user, 19 Dec 2026)
+
+The user asked for Target Range to end when the gopher count reaches 8 instead of running the full
+three minutes, so it plays faster. Spec: `superpowers/specs/2026-11-30-target-range-design.md` §6.
+
+- **First to 8, by any cart.** Bots count. Otherwise a match the player is losing would still run
+  three minutes, which is the wait the user wanted gone. Measured, the first bot gets there in
+  33–67 s depending on difficulty.
+- **The rule is the match's.** It lives in `Match.pointsToWin`, not in the gopher field, so the
+  scoreboard owns every way a match can end. A battle passes 0 and plays to the clock. The golden is
+  a battle match and does not move.
+- **It ends on that tick.** `scorePoints` sets `over`, and `Sim.step` already freezes a match at the
+  end of the tick that ended it. A second bonk later in the same tick still scores, so two carts
+  reaching the top together is a draw (`topScorer`), not a race decided by array order.
+- **The clock stops; it is not zeroed.** `Match.finish()` zeroes it, the buzzer. This end leaves
+  the time showing, so a finish at 1:52 reads as a finish and not as time running out.
+- **Said on screen**: `GOPHERS n/8` in the HUD, and `FIRST TO 8` on the banner at FORE!.
+

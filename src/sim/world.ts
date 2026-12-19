@@ -48,7 +48,7 @@ import type { ArenaGround } from "./arena";
 import type { ArenaZone } from "./arenaZone";
 import { Match } from "./match";
 import type { MatchPhase } from "./match";
-import { ARENA_MAX_HEALTH, MATCH_DURATION_S, SPAWN_CHANNEL } from "./matchConfig";
+import { ARENA_MAX_HEALTH, MATCH_DURATION_S, RANGE_POINTS_TO_WIN, SPAWN_CHANNEL } from "./matchConfig";
 import { createSpawnSet, createTeamPads } from "./spawn";
 import type { SpawnPoint } from "./spawn";
 import { hashChannel, mulberry32 } from "./rng";
@@ -253,11 +253,17 @@ export class Sim {
   private readonly gopherBalls: GopherBalls;
   private readonly onBonk: OnBonk;
   private readonly onGopherUp: OnPop;
-  /** Seconds left on the match clock. Counts down every `step()` until it hits zero. */
+  /**
+   * Seconds left on the match clock. Counts down every `step()` until it hits zero, or stops where
+   * it stood when Target Range's finish line ends the match first.
+   */
   get matchTimeRemaining(): number {
     return this.match.remaining;
   }
-  /** Set once, on the tick the clock reaches zero. Every later `step()` is a no-op. */
+  /**
+   * Set once: on the tick the clock reaches zero, or in Target Range on the tick a cart reaches
+   * `RANGE_POINTS_TO_WIN`. Every later `step()` is a no-op.
+   */
   get matchOver(): boolean {
     return this.match.over;
   }
@@ -346,7 +352,13 @@ export class Sim {
     this.spawnRandom = mulberry32(hashChannel(this.seed, SPAWN_CHANNEL));
     this.mortarRandom = mulberry32(hashChannel(this.seed, MORTAR_CHANNEL));
     this.assistRandom = mulberry32(hashChannel(this.seed, ASSIST_CHANNEL));
-    this.match = new Match({ playerCount: 1, durationS: matchDurationS, countdownS });
+    // Target Range ends at the finish line as well as on the clock; a battle only on the clock.
+    this.match = new Match({
+      playerCount: 1,
+      durationS: matchDurationS,
+      countdownS,
+      pointsToWin: mode === "range" ? RANGE_POINTS_TO_WIN : 0,
+    });
     // Target Range fights over no flags: the field is built with no sites, so it never ticks one.
     this.captures = new CaptureField(
       mode === "range" ? [] : ground.captureSites.map((p) => ({ x: p.x, y: heightAt(p.x, p.z), z: p.z })),

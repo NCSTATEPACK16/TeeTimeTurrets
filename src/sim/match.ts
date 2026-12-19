@@ -36,6 +36,11 @@ export interface MatchOptions {
    * builds a match gets one that is live on its first tick; the game passes `MATCH_COUNTDOWN_S`.
    */
   readonly countdownS?: number;
+  /**
+   * Target Range's finish line (`RANGE_POINTS_TO_WIN`): the match ends on the tick any rig's
+   * points reach this. 0, the default, is none, and a battle plays to the clock.
+   */
+  readonly pointsToWin?: number;
 }
 
 /** Where the match is: lining up before the start, being played, or finished. */
@@ -60,9 +65,11 @@ export class Match {
   readonly durationS: number;
   /** Seconds left. Counts down every `tick` until it hits zero, then stops. */
   remaining: number;
-  /** Set once, on the tick the clock reaches zero. */
+  /** Set once: on the tick the clock reaches zero, or on the tick a rig reaches `pointsToWin`. */
   over: boolean;
   readonly countdownS: number;
+  /** See `MatchOptions.pointsToWin`. 0: none. */
+  readonly pointsToWin: number;
   /** Seconds of countdown left. The match clock does not move until this reaches zero. */
   countdownRemaining: number;
 
@@ -91,6 +98,7 @@ export class Match {
     this.over = false;
     this.countdownS = options.countdownS ?? 0;
     this.countdownRemaining = this.countdownS;
+    this.pointsToWin = options.pointsToWin ?? 0;
   }
 
   get phase(): MatchPhase {
@@ -160,13 +168,17 @@ export class Match {
     this.points[killer] += 1;
   }
 
-  /** Strokes `team` has bled to the other side's flags. */
   /**
    * Target Range's score: `n` points to rig `index`, read back through `pointsFor` like kills, so
    * the scoreboard and the MVP need nothing new.
    */
   scorePoints(index: number, n: number): void {
-    if (index >= 0 && index < MAX_PLAYERS) this.points[index] += n;
+    if (index < 0 || index >= MAX_PLAYERS) return;
+    this.points[index] += n;
+    // The finish line ends the match on this tick, not the next. The clock keeps the time it
+    // stopped at, which is how the HUD shows an early finish, and `Sim.step` still finishes the
+    // tick, so a second cart's bonk later in the same tick scores too: a tie at the top is a draw.
+    if (this.pointsToWin > 0 && this.points[index]! >= this.pointsToWin) this.over = true;
   }
 
   /**
@@ -191,6 +203,7 @@ export class Match {
     return tied ? TEAM_DRAW : best;
   }
 
+  /** Strokes `team` has bled to the other side's flags. */
   bleedFor(team: number): number {
     return this.bleed[team] ?? 0;
   }

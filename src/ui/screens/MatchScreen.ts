@@ -618,7 +618,11 @@ export class MatchScreen implements Screen {
     const beat = countdownBeat(match.countdownRemaining, sinceLive, this.beatScratch);
     if (this.countdown.draw(beat)) {
       if (beat.beat >= 2 && beat.beat <= 4) gameAudio.play(BEEP);
-      else if (beat.beat === 5) gameAudio.play(FORE);
+      else if (beat.beat === 5) {
+        gameAudio.play(FORE);
+        // Target Range's rule, said once as it starts: the first cart to the finish line ends it.
+        if (match.pointsToWin > 0) this.bannerFeed.push(`FIRST TO ${match.pointsToWin}`, "BONK GOPHERS · A GOLDEN ONE IS 3");
+      }
     }
     if (!this.finalStretch && match.phase === "live" && match.durationS > FINAL_STRETCH_S && match.remaining <= FINAL_STRETCH_S) {
       this.finalStretch = true;

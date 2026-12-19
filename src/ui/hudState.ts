@@ -39,6 +39,8 @@ export interface HudSource {
     pointsFor(index: number): number;
     /** The roster's size, for the player's place in Target Range. Absent: no place shown. */
     readonly playerCount?: number;
+    /** Target Range's finish line (`Match.pointsToWin`). Absent or 0: none shown. */
+    readonly pointsToWin?: number;
   };
   /** `range` is Target Range: the scoreboard counts gophers and the player's place. */
   readonly mode?: "battle" | "range";
@@ -170,7 +172,9 @@ export function deriveHudState(source: HudSource, out: HudState): void {
   out.timerText = formatClock(source.matchTimeRemaining);
   if (source.mode === "range") {
     const mine = source.match.pointsFor(PLAYER);
-    out.teamScoreText = `GOPHERS ${mine}`;
+    // `GOPHERS 3/8` against the finish line, which ends the match at 8; plain `GOPHERS 3` without.
+    const goal = source.match.pointsToWin ?? 0;
+    out.teamScoreText = goal > 0 ? `GOPHERS ${mine}/${goal}` : `GOPHERS ${mine}`;
     out.pointsText = placeText(source.match, mine);
   } else {
     out.teamScoreText = `US ${source.match.teamStrokes(PLAYER_TEAM)} — THEM ${source.match.teamStrokes(ENEMY_TEAM)}`;
