@@ -48,6 +48,9 @@ import { NO_KILLER } from "./matchConfig";
  * - `mortarEarned`: `actor` earned a Mulligan Mortar on its streak; `amount` is its kill streak.
  * - `mortarCalled`: `actor` called one in. x, y, z is the target, the centre of the ring; the
  *   first ball lands `MORTAR_TELEGRAPH_S` later.
+ * - `caddie`: the player's caddie (`sim/assist.ts`). With a `club`, it handed `actor` that club for
+ *   the lead on cart `target`, `amount` m away. Without one, it was turned on (`amount` 1) or off
+ *   (0). x, y, z is the player's cart.
  */
 export type SimEventKind =
   | "shot"
@@ -65,6 +68,7 @@ export type SimEventKind =
   | "flagBleed"
   | "mortarEarned"
   | "mortarCalled"
+  | "caddie"
   /** Target Range: `actor` bonked the gopher at burrow `target` for `amount` points. */
   | "gopher"
   /** Target Range: the gopher at burrow `target` popped up. */

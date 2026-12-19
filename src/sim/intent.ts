@@ -1,5 +1,6 @@
 import type { ClubType } from "../physics/Ballistics";
 import type { CartIntent } from "./entities/Cart";
+import type { AimDevice } from "./handicap";
 
 /**
  * One tick of what a cart's driver wants: the cart's own controls plus a club choice.
@@ -17,6 +18,12 @@ export interface PlayerIntent extends CartIntent {
    * without one, and the countdown drops it.
    */
   callMortar: boolean;
+  /** Beginner's lock moves to the next target to the right this tick (Tab): an edge. */
+  nextTarget: boolean;
+  /** Turn the caddie on or off this tick (C): an edge. Scratch has no caddie and ignores it. */
+  toggleCaddie: boolean;
+  /** What the player is aiming with: it sets how much the handicap helps (`handicap.ts`). */
+  aimDevice: AimDevice;
 }
 
 /** A fresh idle intent: no throttle, no steer, nothing held. */
@@ -29,7 +36,29 @@ export function neutralIntent(): PlayerIntent {
     aimRangeDelta: 0,
     fire: false,
     cancelCharge: false,
+    waitForAim: false,
     selectClub: null,
     callMortar: false,
+    nextTarget: false,
+    toggleCaddie: false,
+    aimDevice: "mouse",
   };
+}
+
+/** Writes every field of `from` into `to`, so a step can change a copy and leave the caller's intent alone. */
+export function copyIntent(from: PlayerIntent, to: PlayerIntent): PlayerIntent {
+  to.throttle = from.throttle;
+  to.steer = from.steer;
+  to.brake = from.brake;
+  to.aimDelta = from.aimDelta;
+  to.aimRangeDelta = from.aimRangeDelta;
+  to.fire = from.fire;
+  to.cancelCharge = from.cancelCharge;
+  to.waitForAim = from.waitForAim === true;
+  to.selectClub = from.selectClub;
+  to.callMortar = from.callMortar;
+  to.nextTarget = from.nextTarget;
+  to.toggleCaddie = from.toggleCaddie;
+  to.aimDevice = from.aimDevice;
+  return to;
 }

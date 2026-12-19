@@ -46,6 +46,12 @@ const SWALLOWED = new Set([
   "KeyV",
 ]);
 
+/**
+ * Next target (Beginner). Swallowed only while nothing on the page has focus, so Tab still moves
+ * between the pause menu's buttons and settings.
+ */
+const TAB = "Tab";
+
 export class KeyboardMouseSource implements InputSource {
   private readonly keysDown = new Set<string>();
   private readonly pressedThisTick = new Set<string>();
@@ -58,6 +64,10 @@ export class KeyboardMouseSource implements InputSource {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (SWALLOWED.has(event.code)) event.preventDefault();
+    if (event.code === TAB) {
+      if (!nothingFocused()) return;
+      event.preventDefault();
+    }
     // A script's key is not a key held: the pad's menu navigator sends Esc as a keydown with no
     // keyup to follow, and counting it would hold Esc down forever.
     if (event.repeat || !event.isTrusted) return;
@@ -164,4 +174,10 @@ export class KeyboardMouseSource implements InputSource {
     this.canvas.removeEventListener("wheel", this.onWheel);
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
   }
+}
+
+/** No button, select or field has the keyboard: the match itself does. */
+function nothingFocused(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || active instanceof HTMLCanvasElement;
 }

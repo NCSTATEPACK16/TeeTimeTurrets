@@ -22,6 +22,10 @@ import { FIXED_DT, SOLVER_SUBSTEPS } from "./tickConstants";
  * the real ball. Flat ground is the simplification: on a slope the ball lands nearer or farther, and
  * the aim arc, which does read the ground, shows where.
  *
+ * **How long a shot takes.** The same table keeps each speed's flight time, and the putter, which
+ * is not aimed by distance, has a measured run along the ground (`PUTT_RUN_S`). The lead
+ * (`sim/lead.ts`) reads both to put a ring where a moving cart will be when the ball gets there.
+ *
  * Pure and DOM-free; no Rapier. `cannon.test.ts` flies the table's speeds as real Rapier balls from
  * the real pool, so a constant here that drifts from the world's fails there.
  */
@@ -107,6 +111,8 @@ const MAX_FLIGHT_TICKS = 600;
 interface RangeTable {
   /** Landing distance from the muzzle on flat ground, m, at power `k / (TABLE_STEPS - 1)`. */
   readonly landing: Float64Array;
+  /** Seconds from the muzzle to that landing, at the same speeds: what the lead (`lead.ts`) reads. */
+  readonly flight: Float64Array;
   /** The span the cannon aims this club over, m from the muzzle. */
   readonly min: number;
   readonly max: number;
@@ -147,11 +153,31 @@ export function clampRange(club: ClubType, rangeM: number): number {
  */
 export function powerForRange(club: ClubType, rangeM: number): number {
   if (!aimsRange(club)) return 1;
-  const t = tables[club];
+  return tableIndex(tables[club], rangeM) / (TABLE_STEPS - 1);
+}
+
+/**
+ * Seconds `club`'s ball takes to get `rangeM` from the muzzle over flat ground: to come down there,
+ * for a club aimed by distance, flown with `flightTick` like the rest of the table; along its skip
+ * and roll, for the putter (`PUTT_RUN_S`). What the lead (`lead.ts`) iterates against. Outside the
+ * club's span it is the nearest end's.
+ */
+export function flightTimeForRange(club: ClubType, rangeM: number): number {
+  if (!aimsRange(club)) return puttTime(rangeM);
+  const flight = tables[club].flight;
+  const at = tableIndex(tables[club], rangeM);
+  const k = Math.min(TABLE_STEPS - 2, Math.floor(at));
+  return flight[k]! + (flight[k + 1]! - flight[k]!) * (at - k);
+}
+
+/**
+ * Where `rangeM`, pulled inside the club's span, falls in `t`, as a fractional step: landing distance
+ * rises with speed at a fixed pitch, so the table is sorted, and the pair of speeds that bracket the
+ * distance are found and interpolated between.
+ */
+function tableIndex(t: RangeTable, rangeM: number): number {
   const d = Math.min(t.max, Math.max(t.min, rangeM));
   const landing = t.landing;
-  // Landing distance rises with speed at a fixed pitch, so the table is sorted: find the pair of
-  // speeds that bracket the distance and interpolate between them.
   let lo = 0;
   let hi = TABLE_STEPS - 1;
   while (hi - lo > 1) {
@@ -162,7 +188,33 @@ export function powerForRange(club: ClubType, rangeM: number): number {
   const a = landing[lo]!;
   const b = landing[hi]!;
   const f = b > a ? Math.min(1, Math.max(0, (d - a) / (b - a))) : 0;
-  return (lo + f) / (TABLE_STEPS - 1);
+  return lo + f;
+}
+
+/**
+ * The putter's worm burner over flat fairway: seconds from the muzzle to each whole metre, 0 to 40.
+ * Measured, not integrated: after it skips (touching down 14 m out, 0.55 s after it leaves) the ball
+ * slides and then rolls under Rapier's contact friction and the turf's drag (`BallPool`), which no
+ * arithmetic here reproduces. Flown as a real pooled ball in Rapier 0.20 over a flat fairway,
+ * December 2026; on rough it is 0.07 s slower at 30 m and on a green 0.02 s quicker, which the lead
+ * accepts. `lead.test.ts` leads a real putt with it, so a putter retune that moves the run fails there.
+ */
+const PUTT_RUN_S: readonly number[] = [
+  0, 0.039, 0.077, 0.116, 0.155, 0.194, 0.233, 0.272, 0.311, 0.35, 0.389, 0.428, 0.468, 0.507, 0.547, 0.595,
+  0.645, 0.695, 0.745, 0.797, 0.85, 0.904, 0.96, 1.017, 1.076, 1.137, 1.199, 1.264, 1.332, 1.402, 1.475, 1.551,
+  1.632, 1.717, 1.808, 1.906, 2.013, 2.131, 2.265, 2.416, 2.575,
+];
+
+/**
+ * How far out the lead takes a putt, m from the muzzle. Spec §12: on the course the worm burner is
+ * still a shot (above `ROLL_LIVE_MPS`) to 27–38 m depending on the ground; this is the far end.
+ */
+export const PUTT_LEAD_MAX_M = 38;
+
+function puttTime(rangeM: number): number {
+  const d = Math.min(PUTT_RUN_S.length - 1, Math.max(0, rangeM));
+  const k = Math.min(PUTT_RUN_S.length - 2, Math.floor(d));
+  return PUTT_RUN_S[k]! + (PUTT_RUN_S[k + 1]! - PUTT_RUN_S[k]!) * (d - k);
 }
 
 /** Where `club`'s ball lands at `power01`, m from the muzzle on flat ground: the table, read the other way. */
@@ -176,22 +228,30 @@ export function rangeForPower(club: ClubType, power01: number): number {
 function buildTable(club: ClubType): RangeTable {
   const stats = CLUB_STATS[club];
   const landing = new Float64Array(TABLE_STEPS);
-  for (let k = 0; k < TABLE_STEPS; k++) landing[k] = carry(club, launchSpeed(club, k / (TABLE_STEPS - 1)));
+  const flight = new Float64Array(TABLE_STEPS);
+  const out = { distance: 0, seconds: 0 };
+  for (let k = 0; k < TABLE_STEPS; k++) {
+    carry(club, launchSpeed(club, k / (TABLE_STEPS - 1)), out);
+    landing[k] = out.distance;
+    flight[k] = out.seconds;
+  }
   const first = landing[0]!;
   const last = landing[TABLE_STEPS - 1]!;
-  if (!aimsRange(club)) return { landing, min: first, max: first };
+  if (!aimsRange(club)) return { landing, flight, min: first, max: first };
   return {
     landing,
+    flight,
     min: Math.min(last, Math.max(first, stats.minRangeM)),
     max: Math.max(first, Math.min(last, stats.maxRangeM)),
   };
 }
 
 /**
- * How far from the muzzle `club`'s ball comes down on flat ground at `speed`, m: the first time its
- * centre is a radius above the ground, interpolated inside the tick it crossed.
+ * Where and when `club`'s ball comes down on flat ground at `speed`: m from the muzzle and seconds
+ * after it left, the first time its centre is a radius above the ground, interpolated inside the
+ * tick it crossed.
  */
-function carry(club: ClubType, speed: number): number {
+function carry(club: ClubType, speed: number, out: { distance: number; seconds: number }): void {
   const stats = CLUB_STATS[club];
   const launch = degToRad(stats.loftDeg);
   const p = { x: 0, y: TURRET_GEOMETRY.pivotHeight + muzzleRise(club), z: 0 };
@@ -200,9 +260,15 @@ function carry(club: ClubType, speed: number): number {
     const px = p.x;
     const py = p.y;
     flightTick(p, v, stats.gravityScale);
-    if (p.y <= BALL_RADIUS) return px + (p.x - px) * ((py - BALL_RADIUS) / Math.max(1e-9, py - p.y));
+    if (p.y <= BALL_RADIUS) {
+      const f = (py - BALL_RADIUS) / Math.max(1e-9, py - p.y);
+      out.distance = px + (p.x - px) * f;
+      out.seconds = (tick + f) * FIXED_DT;
+      return;
+    }
   }
-  return p.x;
+  out.distance = p.x;
+  out.seconds = MAX_FLIGHT_TICKS * FIXED_DT;
 }
 
 function degToRad(deg: number): number {

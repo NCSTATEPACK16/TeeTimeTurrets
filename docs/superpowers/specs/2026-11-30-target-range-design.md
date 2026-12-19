@@ -33,6 +33,9 @@ Everything else below is a default, built as written; the play-test overturns wh
     no mortar is ever earned.
   - **Score is gophers.** `Match.scorePoints(rig, n)` adds to the same per-rig points the
     scoreboard already reads. Most points wins; the player wins outright only by beating every bot.
+  - **First to 8 ends it** (added 19 Dec 2026, §6): the match ends on the tick any cart reaches
+    `RANGE_POINTS_TO_WIN` (8) points, with the clock stopped where it stood. The clock still ends a
+    match that nobody finishes first.
 
 ### 2.1 Burrows and gophers (`sim/gophers.ts`)
 
@@ -73,8 +76,8 @@ get hit and score, and that no cart loses health to another.
 - **Motion, render only, from sim state:** a pop springs up with overshoot and a wiggle; ducking
   sinks; a bonk flips it backwards and spins it with a puff, and stars circle a golden one's head.
 - **Hit markers:** `BONK! +1`, `GOLDEN! +3` for the player's hits.
-- **HUD:** the scoreboard reads `GOPHERS n` with the player's place (`1ST OF 8`). No flag chips, no
-  team score, no mortar card.
+- **HUD:** the scoreboard reads `GOPHERS n/8` against the finish line (§6), with the player's place
+  (`1ST OF 8`). No flag chips, no team score, no mortar card. A banner at FORE! says `FIRST TO 8`.
 - **Audio:** a pop on `gopherUp` near the camera, and the existing hit sound on a bonk.
 
 ## 4. Menus and results (slice 3)
@@ -89,3 +92,23 @@ get hit and score, and that no cart loses health to another.
 ## 5. Out of scope
 
 Stroke race; a solo range without bots; per-gopher difficulty; leaderboards.
+
+## 6. First to 8 (user, 19 Dec 2026)
+
+The user asked for the range to end when a cart reaches 8 rather than run the full three minutes,
+for a faster game. As built:
+
+- `Match` takes a finish line, `pointsToWin` (0 is none, and a battle has none). `Sim` gives a
+  range match `RANGE_POINTS_TO_WIN` = 8 (`sim/matchConfig.ts`). `scorePoints` ends the match on
+  the tick a cart reaches it, not the next one. The tick still finishes, so a second cart's bonk
+  later in that tick also counts: two carts at the top is a draw, as before. A golden gopher is 3,
+  so a winner finishes on 8, 9 or 10.
+- The clock is left where it stopped, not zeroed, so the HUD under the results shows how early the
+  match ended.
+- Measured on the shipped course, seed 2026, seven bots and an idle player, the first bot reached 8
+  at 33 s on Standard, 42 s on Tough and 67 s on Family. After three minutes they had about 20 each.
+  In one browser match at `?match=60` the leaders were on 7 when the clock ran out. A one-minute
+  play-test therefore does not always reach the finish line.
+- Earnings are unchanged (40 a point, 250 for the win). A shorter match pays the losers less per
+  match and everyone more per minute. That is a play-test question, not a change.
+- Smoke check: `sim/rangeFinish.test.ts`.

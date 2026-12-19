@@ -15,11 +15,16 @@ import type { PlayerIntent } from "../sim/intent";
  * ```
  *   L2 brake                 R2 fire (hold to charge)
  *   L1 previous club         R1 next club
- *   D-pad left/up/right: putter / iron / driver
+ *   D-pad left/up/right: putter / iron / driver      D-pad down: caddie on or off (as C)
  *   B (bottom) back off        X (top) Mulligan Mortar
  *   Left stick: Y throttle, X steer      Right stick: X turret yaw rate, Y landing distance
+ *   R3 (click the right stick): next target (as Tab)
  *   Select: map (as M)       Start: pause (as Esc)      Y (left): horn (as H)
  * ```
+ *
+ * The shooting spec gave the caddie and next target the Xbox X and Y, which here are the horn and the
+ * mortar. The caddie goes on the d-pad with the clubs it picks; next target on R3, the click of the
+ * stick that aims, where twin-stick games put a lock-on.
  *
  * Select, Start and the horn are the match screen's, not the cart's, so they come out of
  * `padMenuEdges`, not the intent. A (right) has no match action.
@@ -120,6 +125,8 @@ export function intentFromPad(pad: PadFrame, club: ClubType, out: PlayerIntent =
   out.fire = held(pad, PAD.r2);
   out.cancelCharge = pressed(pad, PAD.bottom);
   out.callMortar = pressed(pad, PAD.top);
+  out.toggleCaddie = pressed(pad, PAD.down);
+  out.nextTarget = pressed(pad, PAD.r3);
 
   const right = deadzoneStick(pad.axes[2] ?? 0, pad.axes[3] ?? 0, rightScratch);
   const x = right.x;

@@ -795,3 +795,123 @@
   box-shadow: 0 8px 0 var(--hud-ink), 0 18px 48px rgba(0, 0, 0, 0.45);
   background: #3d7a33;
 }
+
+/* The aim help (shooting spec §6; UI-SPEC H22-H24): built by src/ui/assistHud.ts into the
+   nameplate layer and placed each frame by transform, as the nameplates are. The lead ring and
+   path dots (H21) are drawn on the course by src/entities/LeadMarks.ts in the same gold. */
+.assist-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.assist-hud [hidden] {
+  display: none;
+}
+/* H22: the shot's flight time over the lead, green when a shot now would hit. */
+.lead-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 8px 3px;
+  border-radius: 999px;
+  background: rgba(20, 32, 24, 0.85);
+  border: 2px solid var(--hud-sun);
+  color: var(--hud-sun);
+  font: 800 12px var(--hud-body);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  will-change: transform;
+}
+.lead-tag--hit {
+  border-color: #7dff6a;
+  color: #7dff6a;
+}
+/* H23: Beginner's lock, four corners round the locked cart, green when the shot is lined up. */
+.lock-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.lock-marker__corner {
+  position: absolute;
+  width: 24%;
+  height: 24%;
+  border: 3px solid var(--hud-sun);
+  filter: drop-shadow(0 0 2px rgba(20, 32, 24, 0.8));
+}
+.lock-marker__corner--tl {
+  left: 0;
+  top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 6px 0 0 0;
+}
+.lock-marker__corner--tr {
+  right: 0;
+  top: 0;
+  border-left: 0;
+  border-bottom: 0;
+  border-radius: 0 6px 0 0;
+}
+.lock-marker__corner--bl {
+  left: 0;
+  bottom: 0;
+  border-right: 0;
+  border-top: 0;
+  border-radius: 0 0 0 6px;
+}
+.lock-marker__corner--br {
+  right: 0;
+  bottom: 0;
+  border-left: 0;
+  border-top: 0;
+  border-radius: 0 0 6px 0;
+}
+.lock-marker--ready .lock-marker__corner {
+  border-color: #7dff6a;
+}
+.lock-marker__label {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 6px);
+  padding: 1px 8px 2px;
+  border-radius: 999px;
+  background: var(--hud-ink);
+  color: var(--hud-cream);
+  font: 800 12px var(--hud-body);
+  white-space: nowrap;
+}
+.lock-marker--ready .lock-marker__label {
+  background: var(--hud-leaf);
+  color: #fff;
+}
+/* H24: the caddie's toast, low in the middle, clear of the health card and the club dock. */
+.caddie-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 120px;
+  transform: translateX(-50%);
+  padding: 4px 14px 5px;
+  border-radius: 999px;
+  background: var(--hud-leaf);
+  border: 2px solid var(--hud-ink);
+  box-shadow: var(--hud-shadow);
+  color: #fff;
+  font: 800 14px var(--hud-body);
+  white-space: nowrap;
+}
+.caddie-toast--in {
+  animation: caddie-toast-in 0.2s ease-out;
+}
+@keyframes caddie-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
