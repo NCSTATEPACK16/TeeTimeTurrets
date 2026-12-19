@@ -28,6 +28,8 @@ export class MatchInput implements InputSource {
   readonly pad = new GamepadSource();
   readonly touch: TouchSource;
   private readonly intent: PlayerIntent = neutralIntent();
+  private readonly touchEdges: PadMenuEdges = { pause: false, map: false, horn: false };
+  private readonly edges: PadMenuEdges = { pause: false, map: false, horn: false };
   active: ActiveInput;
   /**
    * How the aim help shapes this tick's aim, by device (`aimAssist.ts`'s `aimFeel`), written by the
@@ -71,9 +73,9 @@ export class MatchInput implements InputSource {
     return mergeIntents(this.keyboard.sample(), this.pad.sample(), this.touch.sample(), this.feel, this.active, this.intent);
   }
 
-  /** Start, Select and the pad's horn this tick. */
+  /** Start, Select and the pad's horn this tick, and the touch layout's pause, map and horn. */
   menuEdges(): PadMenuEdges {
-    return this.pad.menuEdges();
+    return mergeMenuEdges(this.pad.menuEdges(), this.touch.pad.menuEdges(this.touchEdges), this.edges);
   }
 
   lockPointer(): void {
@@ -131,6 +133,14 @@ export function mergeIntents(
     k.aimRangeDelta * f.mouseScale + p.aimRangeDelta * f.padRangeScale + t.aimRangeDelta * f.touchScale + f.rangeToLead * pull;
   out.selectClub = k.selectClub ?? t.selectClub ?? p.selectClub;
   out.aimDevice = active === "pad" ? "pad" : active === "touch" ? "touch" : "mouse";
+  return out;
+}
+
+/** The pad's (`p`) and touch's (`t`) match-screen buttons this tick, into `out`: either one's press counts. */
+export function mergeMenuEdges(p: PadMenuEdges, t: PadMenuEdges, out: PadMenuEdges): PadMenuEdges {
+  out.pause = p.pause || t.pause;
+  out.map = p.map || t.map;
+  out.horn = p.horn || t.horn;
   return out;
 }
 

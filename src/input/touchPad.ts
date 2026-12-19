@@ -1,5 +1,7 @@
+import { ClubType } from "../physics/Ballistics";
 import { neutralIntent } from "../sim/intent";
 import type { PlayerIntent } from "../sim/intent";
+import type { PadMenuEdges } from "./gamepadMapping";
 
 /**
  * Touch to intent (shooting spec §5, BACKLOG #34d), as a DOM-free state machine, so every decision
@@ -21,6 +23,10 @@ import type { PlayerIntent } from "../sim/intent";
  *   spec's "drag off the button" would back off every shot whose ring was nudged by dragging, so it
  *   is a place to let go instead, far enough up and left of FIRE that no nudge reaches it.
  * - BRAKE is held like a pedal.
+ * - The chips stacked by FIRE act on the press: a club (putter, iron, driver; the cart refuses a locked
+ *   driver), the caddie on or off, and a held Mulligan Mortar called in. The horn, the map and pause
+ *   are the match screen's, as the pad's Y, Select and Start are, so they come out of `menuEdges`,
+ *   not the intent.
  *
  * Pixels are CSS pixels, which are points on an iPhone or iPad.
  */
@@ -53,7 +59,25 @@ export const STICK_RADIUS_PX = 56;
 export const STICK_DEADZONE_PX = 8;
 
 /** The buttons laid over the halves, by the name the shell reads off the element a finger lands on. */
-export type TouchControl = "brake" | "fire" | "cancel";
+export type TouchControl =
+  | "brake"
+  | "fire"
+  | "cancel"
+  | "putter"
+  | "iron"
+  | "driver"
+  | "caddie"
+  | "mortar"
+  | "horn"
+  | "map"
+  | "pause";
+
+/** A club chip's club. */
+const CHIP_CLUB: Readonly<Partial<Record<TouchControl, ClubType>>> = {
+  putter: ClubType.Putter,
+  iron: ClubType.Iron,
+  driver: ClubType.Driver,
+};
 
 /** No pointer: the id a slot holds while no finger is on it. Pointer ids are never negative. */
 const NONE = -1;
@@ -88,6 +112,14 @@ export class TouchPad {
   private firePressed = false;
   /** Back off this tick: the FIRE finger let go on CANCEL, CANCEL was tapped, or the browser took the finger. */
   private backOff = false;
+  /** A chip or screen button pressed since the last tick: what it asks for, once. */
+  private club: ClubType | null = null;
+  private caddie = false;
+  private mortar = false;
+  private readonly menu: PadMenuEdges = { pause: false, map: false, horn: false };
+  /** The finger on a chip or screen button, and which: its pressed state. */
+  private chipId = NONE;
+  private chip: TouchControl | null = null;
   /** Where CANCEL is on screen while it shows, px; `cancelW` 0 while it does not. */
   private cancelX = 0;
   private cancelY = 0;
@@ -123,6 +155,18 @@ export class TouchPad {
     }
     if (control === "cancel") {
       this.backOff = true;
+      return;
+    }
+    if (control !== null) {
+      this.chipId = id;
+      this.chip = control;
+      const club = CHIP_CLUB[control];
+      if (club !== undefined) this.club = club;
+      else if (control === "caddie") this.caddie = true;
+      else if (control === "mortar") this.mortar = true;
+      else if (control === "horn") this.menu.horn = true;
+      else if (control === "map") this.menu.map = true;
+      else if (control === "pause") this.menu.pause = true;
       return;
     }
     if (x < this.width / 2) {
@@ -198,6 +242,8 @@ export class TouchPad {
     this.brakeId = NONE;
     this.fireId = NONE;
     this.firePressed = false;
+    this.chipId = NONE;
+    this.chip = null;
     this.dragX = 0;
     this.dragY = 0;
   }
@@ -215,7 +261,33 @@ export class TouchPad {
 
   /** True while a finger is down or one moved this tick: touch is the input in use. */
   get active(): boolean {
-    return this.touched || this.aimId !== NONE || this.stickId !== NONE || this.brakeId !== NONE || this.fireId !== NONE;
+    return (
+      this.touched ||
+      this.aimId !== NONE ||
+      this.stickId !== NONE ||
+      this.brakeId !== NONE ||
+      this.fireId !== NONE ||
+      this.chipId !== NONE
+    );
+  }
+
+  /** The chip or screen button a finger is on now, for its pressed state; null for none. */
+  get chipDown(): TouchControl | null {
+    return this.chip;
+  }
+
+  /**
+   * The horn, the map and pause, pressed since the last call: the match screen's, not the cart's. Read
+   * once a tick, paused or not, as `GamepadSource.menuEdges` is; reading spends them.
+   */
+  menuEdges(out: PadMenuEdges): PadMenuEdges {
+    out.pause = this.menu.pause;
+    out.map = this.menu.map;
+    out.horn = this.menu.horn;
+    this.menu.pause = false;
+    this.menu.map = false;
+    this.menu.horn = false;
+    return out;
   }
 
   /** A finger holds FIRE: its pressed state, and while a gauge fills, CANCEL shows. */
@@ -265,6 +337,10 @@ export class TouchPad {
     if (id === this.stickId) this.stickId = NONE;
     if (id === this.brakeId) this.brakeId = NONE;
     if (id === this.fireId) this.fireId = NONE;
+    if (id === this.chipId) {
+      this.chipId = NONE;
+      this.chip = null;
+    }
   }
 
   private onCancel(x: number, y: number): boolean {
@@ -298,13 +374,13 @@ export class TouchPad {
     // waits for it to lift (`CartIntent.cancelCharge`) rather than starting a fresh shot.
     out.fire = this.fireId !== NONE || (this.firePressed && !this.backOff);
     out.cancelCharge = this.backOff;
-    out.selectClub = null;
-    out.callMortar = false;
+    out.selectClub = this.club;
+    out.callMortar = this.mortar;
     out.nextTarget = false;
-    out.toggleCaddie = false;
+    out.toggleCaddie = this.caddie;
     out.aimDelta = this.dragX * TOUCH_TURN_RAD_PER_PX;
-    // Screen Y grows downward, so a drag up is negative: farther.
-    out.aimRangeDelta = -this.dragY * rangeSpanM * TOUCH_RANGE_SPAN_PER_PX;
+    // Screen Y grows downward, so a drag up is negative: farther. Never -0, as the throttle.
+    out.aimRangeDelta = this.dragY === 0 ? 0 : -this.dragY * rangeSpanM * TOUCH_RANGE_SPAN_PER_PX;
     out.aimDevice = "touch";
     return out;
   }
@@ -316,5 +392,8 @@ export class TouchPad {
     this.touched = false;
     this.firePressed = false;
     this.backOff = false;
+    this.club = null;
+    this.caddie = false;
+    this.mortar = false;
   }
 }

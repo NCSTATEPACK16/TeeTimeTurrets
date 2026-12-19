@@ -3,7 +3,19 @@ import { TouchPad } from "./touchPad";
 import type { TouchControl } from "./touchPad";
 
 /** The controls `TouchPad` knows, as `data-touch` names them. */
-const CONTROLS: ReadonlySet<string> = new Set<TouchControl>(["brake", "fire", "cancel"]);
+const CONTROLS: ReadonlySet<string> = new Set<TouchControl>([
+  "brake",
+  "fire",
+  "cancel",
+  "putter",
+  "iron",
+  "driver",
+  "caddie",
+  "mortar",
+  "horn",
+  "map",
+  "pause",
+]);
 
 /**
  * Whether a touch screen is the device's main input (`(pointer: coarse)`): a phone or a tablet, where

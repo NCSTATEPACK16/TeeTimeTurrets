@@ -10,6 +10,11 @@
   --t-fire: 124px;
   --t-brake: 104px;
   --t-gap: 14px;
+  /* The chips: 48 px, over Apple's 44 pt, in a row 12 px above FIRE. */
+  --t-chip: 48px;
+  --t-chip-gap: 8px;
+  /* The minimap's outer size (hud.css: 176 px and a 4 px rim; 120 px on a phone): MAP sits beside it. */
+  --t-mini: 184px;
   --t-safe-l: env(safe-area-inset-left, 0px);
   --t-safe-r: env(safe-area-inset-right, 0px);
   --t-safe-b: env(safe-area-inset-bottom, 0px);
@@ -140,6 +145,141 @@
   color: var(--hud-cream);
   border-style: solid;
   transform: scale(1.15);
+}
+
+/* ---------- the chips ---------- */
+/* Above FIRE, right-aligned with it: the clubs at the right end, where they never move, then the
+   caddie (Bogey and Beginner), then the mortar while one is held. A hidden chip takes no room. */
+.touch-chips {
+  position: absolute;
+  right: calc(var(--t-safe-r) + var(--t-edge));
+  bottom: calc(var(--t-safe-b) + var(--t-edge) + var(--t-fire) + 12px);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--t-chip-gap);
+  pointer-events: none;
+}
+.touch-chip {
+  position: relative;
+  pointer-events: auto;
+  touch-action: none;
+  width: var(--t-chip);
+  height: var(--t-chip);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--hud-cream);
+  border: 3px solid var(--hud-ink);
+  box-shadow: 0 3px 0 var(--hud-ink);
+  transition:
+    transform 60ms ease-out,
+    box-shadow 60ms ease-out,
+    filter 60ms linear;
+}
+.touch-chip__icon {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+.touch-chip__icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.touch-chip__label {
+  margin-top: 1px;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+/* The club in hand, or the caddie on: raised and lit. */
+.touch-chip.is-on {
+  background: var(--hud-sun);
+  transform: translateY(-3px);
+  box-shadow: 0 6px 0 var(--hud-ink);
+}
+.touch-chip--caddie.is-on {
+  background: var(--hud-leaf);
+  color: var(--hud-cream);
+}
+/* The driver until level 2: greyed, with a lock over the head. The cart refuses it. */
+.touch-chip.is-locked {
+  background: #cdc5b1;
+}
+.touch-chip.is-locked .touch-chip__icon {
+  opacity: 0.4;
+}
+.touch-chip__lock {
+  display: none;
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 15px;
+  height: 15px;
+}
+.touch-chip__lock svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.touch-chip.is-locked .touch-chip__lock {
+  display: block;
+}
+/* A Mulligan Mortar in hand: bigger, clay red, and breathing, since it is there to be spent. */
+.touch-chip--mortar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--hud-clay);
+  color: var(--hud-cream);
+  animation: touch-mortar 1.2s ease-in-out infinite;
+}
+@keyframes touch-mortar {
+  50% {
+    box-shadow:
+      0 3px 0 var(--hud-ink),
+      0 0 0 6px rgba(200, 75, 49, 0.35);
+  }
+}
+/* Pressed: pushed into the shadow. Last, so it wins over a raised chip. */
+.touch-chip.is-down {
+  transform: translateY(2px) scale(0.95);
+  box-shadow: 0 1px 0 var(--hud-ink);
+  filter: brightness(0.9);
+}
+
+/* The screen's own buttons, out of the thumbs' way: pause and the horn top-left, the map beside the
+   minimap. 44 px, Apple's least. */
+.touch-chip--screen {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.touch-chip--screen .touch-chip__icon {
+  width: 24px;
+  height: 24px;
+}
+.touch-pause {
+  left: calc(var(--t-safe-l) + var(--t-edge));
+  top: calc(var(--t-safe-t) + var(--t-edge));
+}
+.touch-horn {
+  left: calc(var(--t-safe-l) + var(--t-edge) + 44px + 10px);
+  top: calc(var(--t-safe-t) + var(--t-edge));
+}
+.touch-map {
+  right: calc(var(--t-safe-r) + 18px + var(--t-mini) + 10px);
+  top: calc(var(--t-safe-t) + 16px);
+}
+@media (max-width: 760px), (max-height: 480px) {
+  .touch-controls {
+    --t-mini: 128px;
+  }
 }
 
 /* ---------- the drive stick ---------- */

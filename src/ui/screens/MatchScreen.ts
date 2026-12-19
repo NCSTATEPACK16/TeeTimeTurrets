@@ -4,6 +4,7 @@ import { MatchInput } from "../../input/MatchInput";
 import { touchFirst } from "../../input/TouchSource";
 import { TouchControls } from "../touchControls";
 import type { TouchView } from "../touchControls";
+import { createTouchChips, touchChips } from "../touchChips";
 import { aimAssistScale, aimFeel } from "../../input/aimAssist";
 import type { AssistTarget, FeelLead } from "../../input/aimAssist";
 import { createLeadView } from "../../render/leadView";
@@ -256,7 +257,14 @@ export class MatchScreen implements Screen {
   private assistHud: AssistHud | null = null;
   /** The touch stick and buttons (`touchControls.ts`), drawn while touch is the input in use. */
   private touchControls: TouchControls | null = null;
-  private readonly touchView: TouchView = { shown: false, canDrive: false, charge01: 0, flush: false, reloadS: 0 };
+  private readonly touchView: TouchView = {
+    shown: false,
+    canDrive: false,
+    charge01: 0,
+    flush: false,
+    reloadS: 0,
+    chips: createTouchChips(Club.Putter),
+  };
   /** When each enemy plate walks its sight line, and what it found: see `sightlines.ts`. */
   private sightlines = new Sightlines(0);
   /** Wall-clock time of the last drawn frame, for `FrameView.frameSeconds`. */
@@ -457,6 +465,7 @@ export class MatchScreen implements Screen {
     view.charge01 = sim.cart.charge;
     view.flush = sim.cart.flushReady;
     view.reloadS = sim.cart.reloadRemaining;
+    touchChips(sim, view.chips);
     this.touchControls.draw(this.input.touch.pad, view);
     const body = document.body.classList;
     if (body.contains("touch-play") !== view.shown) body.toggle("touch-play", view.shown);
@@ -584,7 +593,7 @@ export class MatchScreen implements Screen {
         const earned = next !== null && next.kind === "mortarEarned" && next.actor === 0;
         this.onKillPacing(e.actor, e.target, e.tick, earned);
       }
-      if (e.kind === "caddie" && e.actor === 0) this.assistHud?.caddie(e, this.elapsedSeconds, this.input?.active === "pad");
+      if (e.kind === "caddie" && e.actor === 0) this.assistHud?.caddie(e, this.elapsedSeconds, this.input?.active ?? "keyboard");
       if (e.kind === "mortarCalled") {
         this.render?.mortarRings.show(e.x, e.y, e.z, this.elapsedSeconds);
         const slot = this.incoming[this.incomingNext]!;
