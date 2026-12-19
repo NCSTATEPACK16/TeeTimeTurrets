@@ -42,7 +42,8 @@
 
       html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
       #app { position: fixed; inset: 0; }
-      canvas { display: block; }
+      /* No browser pan or zoom on the game's canvas: a finger on it is the touch controls' (TouchSource). */
+      canvas { display: block; touch-action: none; }
 
       /* Screens build their own DOM into here on enter() and strip it on exit(), so a screen's
          markup has the same lifetime as its scene. That is the Phase 1.75 disposal rule applied

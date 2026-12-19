@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { QualityPreset } from "../../render/quality";
 import { MatchInput } from "../../input/MatchInput";
+import { touchFirst } from "../../input/TouchSource";
 import { aimAssistScale, aimFeel } from "../../input/aimAssist";
 import type { AssistTarget, FeelLead } from "../../input/aimAssist";
 import { createLeadView } from "../../render/leadView";
@@ -285,7 +286,7 @@ export class MatchScreen implements Screen {
     this.assistTargets.length = 0;
     for (let i = 0; i < sim.bots.length; i++) this.assistTargets.push({ x: 0, z: 0, eligible: false });
     this.sightlines = new Sightlines(sim.bots.length, sim.obstacles);
-    this.input = new MatchInput(renderer.domElement);
+    this.input = new MatchInput(renderer.domElement, { touchFirst: touchFirst() });
     this.settings = { ...this.options.settings };
     this.input.sensitivity = this.settings.sensitivity;
     this.pause = new PauseState({ showControls: !this.settings.seenControls });
