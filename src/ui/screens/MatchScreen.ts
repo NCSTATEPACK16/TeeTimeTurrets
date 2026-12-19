@@ -2,6 +2,8 @@ import * as THREE from "three";
 import type { QualityPreset } from "../../render/quality";
 import { MatchInput } from "../../input/MatchInput";
 import { touchFirst } from "../../input/TouchSource";
+import { TouchControls } from "../touchControls";
+import type { TouchView } from "../touchControls";
 import { aimAssistScale, aimFeel } from "../../input/aimAssist";
 import type { AssistTarget, FeelLead } from "../../input/aimAssist";
 import { createLeadView } from "../../render/leadView";
@@ -252,6 +254,9 @@ export class MatchScreen implements Screen {
   private readonly feelLead: FeelLead = { has: false, miss: 0, turn: 0, range: 0 };
   /** The aim help's tag, lock box and caddie toast (`assistHud.ts`). */
   private assistHud: AssistHud | null = null;
+  /** The touch stick and buttons (`touchControls.ts`), drawn while touch is the input in use. */
+  private touchControls: TouchControls | null = null;
+  private readonly touchView: TouchView = { shown: false, canDrive: false };
   /** When each enemy plate walks its sight line, and what it found: see `sightlines.ts`. */
   private sightlines = new Sightlines(0);
   /** Wall-clock time of the last drawn frame, for `FrameView.frameSeconds`. */
@@ -287,6 +292,8 @@ export class MatchScreen implements Screen {
     for (let i = 0; i < sim.bots.length; i++) this.assistTargets.push({ x: 0, z: 0, eligible: false });
     this.sightlines = new Sightlines(sim.bots.length, sim.obstacles);
     this.input = new MatchInput(renderer.domElement, { touchFirst: touchFirst() });
+    this.touchControls = new TouchControls(document.body);
+    this.input.touch.attach(this.touchControls.root);
     this.settings = { ...this.options.settings };
     this.input.sensitivity = this.settings.sensitivity;
     this.pause = new PauseState({ showControls: !this.settings.seenControls });
@@ -434,7 +441,22 @@ export class MatchScreen implements Screen {
     this.drainEvents(sim);
     this.drawCourseMap();
     drawHud(this.hud, sim);
+    this.drawTouch(sim);
     this.updateBanner(sim);
+  }
+
+  /**
+   * The touch controls, while touch is the input in use. `body.touch-play` says so to the HUD's
+   * stylesheet too, which moves what the controls would otherwise cover.
+   */
+  private drawTouch(sim: Sim): void {
+    if (!this.touchControls || !this.input) return;
+    const view = this.touchView;
+    view.shown = this.input.active === "touch" && !sim.matchOver;
+    view.canDrive = !sim.cart.dead && sim.match.phase === "live";
+    this.touchControls.draw(this.input.touch.pad, view);
+    const body = document.body.classList;
+    if (body.contains("touch-play") !== view.shown) body.toggle("touch-play", view.shown);
   }
 
   /** The live scene, for the dev console hook and the smoke harness. */
@@ -481,6 +503,9 @@ export class MatchScreen implements Screen {
     this.hitMarkers = null;
     this.input?.dispose();
     this.input = null;
+    this.touchControls?.dispose();
+    this.touchControls = null;
+    document.body.classList.remove("touch-play");
     this.nameplates?.dispose();
     this.nameplates = null;
     this.render?.dispose();

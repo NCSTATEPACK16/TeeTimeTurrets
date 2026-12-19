@@ -1,5 +1,9 @@
 import type { InputSource, PlayerIntent } from "./InputSource";
 import { TouchPad } from "./touchPad";
+import type { TouchControl } from "./touchPad";
+
+/** The controls `TouchPad` knows, as `data-touch` names them. */
+const CONTROLS: ReadonlySet<string> = new Set<TouchControl>(["brake"]);
 
 /**
  * Whether a touch screen is the device's main input (`(pointer: coarse)`): a phone or a tablet, where
@@ -18,14 +22,17 @@ export function touchFirst(): boolean {
  * is for keys. It forwards pointer events to `TouchPad`, which decides everything and is tested in
  * node. A mouse's pointer events are left to `KeyboardMouseSource`; a pen counts as a finger.
  *
- * Fingers that land on the game's canvas are the touchpad halves. The canvas takes
- * `touch-action: none` (`index.html`), and its touch events are cancelled here, so a drag never
+ * Fingers that land on the game's canvas are the touchpad halves; fingers that land on the on-screen
+ * controls (`attach`) are those controls, named by their `data-touch`. Both take `touch-action: none`
+ * (`index.html`, `touchControls.css`), and their touch events are cancelled here, so a drag never
  * scrolls or zooms the page, a long press shows no callout, and a tap sends no `click`, which
  * would otherwise ask for the pointer lock that only a mouse player holds.
  */
 export class TouchSource implements InputSource {
   readonly pad = new TouchPad();
   private readonly canvas: HTMLElement;
+  /** The on-screen controls' layer, once `attach`ed. */
+  private controls: HTMLElement | null = null;
   /**
    * The club in hand's aimable span, m (`clubRange`), which a drag's distance is a share of. The
    * match screen sets it before each `sample()`.
@@ -36,6 +43,15 @@ export class TouchSource implements InputSource {
     if (event.pointerType === "mouse") return;
     event.preventDefault();
     this.pad.down(event.pointerId, event.clientX, event.clientY);
+  };
+
+  /** A finger on one of the on-screen controls: that control, wherever it is. */
+  private readonly onControlDown = (event: PointerEvent): void => {
+    if (event.pointerType === "mouse") return;
+    const name = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-touch]")?.dataset.touch : undefined;
+    if (name === undefined || !CONTROLS.has(name)) return;
+    event.preventDefault();
+    this.pad.down(event.pointerId, event.clientX, event.clientY, name as TouchControl);
   };
 
   private readonly onMove = (event: PointerEvent): void => {
@@ -81,6 +97,26 @@ export class TouchSource implements InputSource {
     window.addEventListener("blur", this.onBlur);
   }
 
+  /** The on-screen controls' layer (`ui/touchControls.ts`): fingers on its `data-touch` elements are those controls. */
+  attach(controls: HTMLElement): void {
+    this.detach();
+    this.controls = controls;
+    controls.addEventListener("pointerdown", this.onControlDown);
+    controls.addEventListener("touchstart", this.onTouch, { passive: false });
+    controls.addEventListener("touchmove", this.onTouch, { passive: false });
+    controls.addEventListener("touchend", this.onTouch, { passive: false });
+  }
+
+  private detach(): void {
+    const controls = this.controls;
+    if (controls === null) return;
+    controls.removeEventListener("pointerdown", this.onControlDown);
+    controls.removeEventListener("touchstart", this.onTouch);
+    controls.removeEventListener("touchmove", this.onTouch);
+    controls.removeEventListener("touchend", this.onTouch);
+    this.controls = null;
+  }
+
   /** True while a finger is down or one moved this tick: touch is the input in use. */
   get active(): boolean {
     return this.pad.active;
@@ -104,6 +140,7 @@ export class TouchSource implements InputSource {
     this.canvas.removeEventListener("touchend", this.onTouch);
     window.removeEventListener("resize", this.onResize);
     window.removeEventListener("blur", this.onBlur);
+    this.detach();
     this.pad.clear();
   }
 }

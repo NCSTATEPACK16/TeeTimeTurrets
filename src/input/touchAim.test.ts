@@ -72,15 +72,16 @@ describe("the touch aim half", () => {
         tick();
       }
 
-      // The left half drives: a drag there leaves the aim alone.
-      const yaw = cart.turretYaw;
+      // The left half drives: a drag there leaves the aim alone. Read off the turret's angle on the hull
+      // and the ring, not the turret's world yaw, which turns with a hull the stick steers.
+      const offset = cart.turretOffset;
       const ring = cart.aimRange;
       pad.down(8, 200, 250);
       pad.move(8, 260, 190);
       tick();
       pad.up(8, 260, 190);
       tick();
-      expect(cart.turretYaw).toBe(yaw);
+      expect(cart.turretOffset).toBe(offset);
       expect(cart.aimRange).toBe(ring);
     } finally {
       sim.dispose();

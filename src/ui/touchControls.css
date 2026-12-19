@@ -1,0 +1,108 @@
+/*
+ * The touch controls (src/ui/touchControls.ts): the drive stick and the right thumb's buttons, in
+ * the HUD's Clubhouse Sunset stickers (src/ui/hud.css's --hud- tokens). Sizes follow the shooting
+ * spec (§5: a 124 px FIRE) and NN/g's work on children: about 2 cm for drive, FIRE and BRAKE, and
+ * never under Apple's 44 pt. CSS pixels are points on an iPhone or iPad.
+ */
+.touch-controls {
+  /* The right thumb's cluster is laid out from these. */
+  --t-edge: 12px;
+  --t-fire: 124px;
+  --t-brake: 104px;
+  --t-gap: 14px;
+  --t-safe-l: env(safe-area-inset-left, 0px);
+  --t-safe-r: env(safe-area-inset-right, 0px);
+  --t-safe-b: env(safe-area-inset-bottom, 0px);
+  --t-safe-t: env(safe-area-inset-top, 0px);
+  position: fixed;
+  inset: 0;
+  /* Over the HUD, under the pause menu and the results (#screens, 20). */
+  z-index: 15;
+  pointer-events: none;
+  /* No selection, no long-press callout, no grey tap flash, no browser pan or zoom. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  font-family: var(--hud-body);
+  color: var(--hud-ink);
+}
+.touch-controls[hidden],
+.touch-controls [hidden] {
+  display: none;
+}
+
+/* ---------- buttons ---------- */
+.touch-btn {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--hud-cream);
+  border: 4px solid var(--hud-ink);
+  box-shadow: var(--hud-shadow);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  transition:
+    transform 60ms ease-out,
+    box-shadow 60ms ease-out,
+    filter 60ms linear;
+}
+/* Pressed: pushed into the shadow. Set from the pad's state, not :active. */
+.touch-btn.is-down {
+  transform: translateY(3px) scale(0.96);
+  box-shadow: 0 1px 0 var(--hud-ink);
+  filter: brightness(0.9);
+}
+
+/* BRAKE: left of FIRE, the right thumb's second stop. */
+.touch-brake {
+  right: calc(var(--t-safe-r) + var(--t-edge) + var(--t-fire) + var(--t-gap));
+  bottom: calc(var(--t-safe-b) + var(--t-edge));
+  width: var(--t-brake);
+  height: var(--t-brake);
+  background: var(--hud-clay);
+  color: var(--hud-cream);
+  font-size: 15px;
+}
+
+/* ---------- the drive stick ---------- */
+/* At rest, a faint ring in the bottom-left corner says where driving is. Live, it is placed by
+   transform on the spot the thumb landed, and the knob follows the thumb. */
+.touch-stick {
+  position: absolute;
+  left: calc(var(--t-safe-l) + 28px);
+  bottom: calc(var(--t-safe-b) + 28px);
+  width: 136px;
+  height: 136px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 244, 220, 0.6);
+  background: rgba(20, 32, 24, 0.24);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.touch-stick.is-live {
+  left: 0;
+  top: 0;
+  bottom: auto;
+  opacity: 1;
+}
+.touch-stick__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--hud-cream);
+  border: 4px solid var(--hud-ink);
+  box-shadow: var(--hud-shadow);
+}
