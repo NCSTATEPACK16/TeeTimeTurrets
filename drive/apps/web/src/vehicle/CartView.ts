@@ -3,25 +3,39 @@ import { Group, type Mesh, Quaternion, Vector3 } from 'three/webgpu';
 // art/rider_kit.py). Built here with drive's own WebGPU builder; see cartGraph.ts.
 import cartJson from '../../../../../src/entities/graphs/cart.json';
 import driverJson from '../../../../../src/entities/graphs/driver.json';
+import cannonJson from '../../../../../src/entities/graphs/cannon.json';
 import { buildGraph, drawBySlot, type BuiltGraph, type PrimitiveGraph, type SlotDraw } from './cartGraph';
 import type { CartTuning } from './cartTuning';
 import type { Vec3, WheelState } from './VehicleModel';
 
 const CART_GRAPH = cartJson as unknown as PrimitiveGraph;
 const DRIVER_GRAPH = driverJson as unknown as PrimitiveGraph;
+const CANNON_GRAPH = cannonJson as unknown as PrimitiveGraph;
 
 /** The model's wheels (each with its rim as a child). Matched to drive's mounts by position, not name. */
 export const CART_WHEELS = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'] as const;
-/** Everything the turret is hangs under this node; free drive hides it. */
+/** The roof's yaw ring; the Range Cannon hangs under it at the ring's own origin, as in Turrets. */
 export const TURRET_NODE = 'turret_pivot';
+/**
+ * The Range Cannon as free drive shows it: for looks, never fired. One barrel kit (Big Dog, the
+ * long barrel) at that club's loft, the bucket full. Static, so the whole cannon merges into one
+ * draw per slot. Names and the loft come from art/shooting_rigs_kit.py's pose contract and
+ * Turrets' Ballistics.CLUB_STATS (driver loftDeg 7).
+ */
+export const CANNON_LOOK = {
+  pitchNode: 'cn_pitch',
+  shownKit: 'bar_driver',
+  hiddenKits: ['bar_putter', 'bar_iron'],
+  loftDeg: 7,
+} as const;
 /** Nodes CartView poses or hides at runtime; drawBySlot merges everything else into them. */
 export const CART_POSED: readonly string[] = [...CART_WHEELS, TURRET_NODE];
 
 const Y = new Vector3(0, 1, 0);
 
 /**
- * The Turrets cart without its turret: the cart and rider graphs, one draw per slot per posed part
- * (19 draws). The model faces +Z and drive's chassis faces -Z, so the model turns by π, and it is
+ * The Turrets cart with its Range Cannon, standing still on the roof: the cart, rider and cannon
+ * graphs, one draw per slot per posed part. The model faces +Z and drive's chassis faces -Z, so the model turns by π, and it is
  * offset so its wheel centres sit on drive's mounts at rest length. Each frame the wheels steer,
  * spin, and ride the suspension from the physics state.
  */
@@ -31,6 +45,7 @@ export class CartView {
   readonly model = new Group();
   private readonly cart: BuiltGraph;
   private readonly rider: BuiltGraph;
+  private readonly cannon: BuiltGraph;
   private readonly draws: SlotDraw[] = [];
   /** wheelFor[i] is the model wheel on drive's mount i (WHEEL_NAMES order: FL, FR, RL, RR). */
   readonly wheelFor: Mesh[] = [];
@@ -49,7 +64,14 @@ export class CartView {
     this.model.add(this.cart.root, this.rider.root);
     this.root.add(this.model);
     this.draws.push(drawBySlot(this.cart, CART_POSED), drawBySlot(this.rider, []));
-    this.node(TURRET_NODE).visible = false;
+    // Hung after the cart's merge, or the merge would fold a frozen copy of it into the ring's draws.
+    this.cannon = buildGraph(CANNON_GRAPH);
+    for (const name of CANNON_LOOK.hiddenKits) this.cannonNode(name).removeFromParent();
+    this.cannonNode(CANNON_LOOK.shownKit).visible = true;
+    // Negative X lifts the +Z-facing barrel (Turrets' GolfClub.applyLoft).
+    this.cannonNode(CANNON_LOOK.pitchNode).rotation.x = -(CANNON_LOOK.loftDeg * Math.PI) / 180;
+    this.node(TURRET_NODE).add(this.cannon.root);
+    this.draws.push(drawBySlot(this.cannon, []));
 
     // Turn, then place: the mean offset from each model wheel centre to its mount's rest centre.
     this.model.rotation.y = Math.PI;
@@ -84,6 +106,12 @@ export class CartView {
     this.root.updateMatrixWorld(true);
     const p = this.node(name).getWorldPosition(new Vector3());
     return this.root.worldToLocal(p);
+  }
+
+  private cannonNode(name: string): Mesh {
+    const n = this.cannon.named.get(name);
+    if (!n) throw new Error(`cannon graph is missing the node "${name}" free drive poses`);
+    return n;
   }
 
   private node(name: string): Mesh {
@@ -121,5 +149,6 @@ export class CartView {
     for (const d of this.draws) d.dispose();
     this.cart.dispose();
     this.rider.dispose();
+    this.cannon.dispose();
   }
 }

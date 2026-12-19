@@ -10,6 +10,7 @@ export const inputConfig = {
     reset: ['KeyR'],
     mode: ['KeyM'],
     honk: ['KeyH'],
+    map: ['KeyN'],
   },
   /** Standard Gamepad mapping indices (https://w3c.github.io/gamepad/#remapping). */
   gamepad: {
@@ -22,6 +23,8 @@ export const inputConfig = {
     modeButton: 8, // Back / Select
     // X / Square: the one face button neither driving (0, 3, 5, 6, 7, 8) nor the menus (0, 1, 9, 14, 15) use.
     honkButton: 2,
+    // D-pad up: free while driving, and the menus read only d-pad left and right (14, 15).
+    mapButton: 12,
     deadzone: 0.15,
     triggerDeadzone: 0.05,
   },

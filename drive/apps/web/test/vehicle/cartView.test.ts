@@ -29,7 +29,12 @@ describe('CartView', () => {
     });
     // The π turn puts Blender's left wheels on drive's right: drive's FL (−X, −Z) is the model's wheel_fr.
     expect(view.wheelFor.map((w) => w.name)).toEqual(['wheel_fr', 'wheel_fl', 'wheel_rr', 'wheel_rl']);
-    expect(view.model.getObjectByName(TURRET_NODE)!.visible).toBe(false);
+    // The Range Cannon rides the roof, as in Turrets: one barrel kit, drawn from merged meshes.
+    const turret = view.model.getObjectByName(TURRET_NODE)!;
+    expect(turret.visible).toBe(true);
+    expect(turret.getObjectByName('cn_ring')).toBeDefined();
+    expect(turret.getObjectByName('bar_putter')).toBeUndefined();
+    expect(turret.getObjectByName('bar_driver')).toBeDefined();
   });
 
   it('lifts a compressed wheel, steers left for positive steering, and rolls the top forward', () => {

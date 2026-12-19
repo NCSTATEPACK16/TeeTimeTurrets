@@ -1,4 +1,5 @@
 import type { MaterialName } from '@gcs/level-schema';
+import type { HoleInfo } from '../level/holeLocator';
 import type { WheelState } from '../vehicle/VehicleModel';
 import type { FrameStats } from './stats';
 import { MPH_PER_MPS, uiConfig } from './uiConfig';
@@ -9,6 +10,8 @@ export interface HudState {
   /** Boost meter 0..1, or null when the mode has no boost. */
   boost: number | null;
   resetOffered: boolean;
+  /** The hole the cart is on (level/holeLocator.ts), or null away from every hole. */
+  hole: HoleInfo | null;
 }
 
 /** The surface chip text: the material most wheels touch, or "Airborne!" with no wheel down. */
@@ -51,6 +54,9 @@ export class Hud {
   private readonly ring: HTMLElement;
   private readonly mode: HTMLElement;
   private readonly surface: HTMLElement;
+  private readonly hole: HTMLElement;
+  /** Where ui/courseMap.ts mounts the corner map: under the surface chip. */
+  readonly mapSlot: HTMLElement;
   private readonly dot: HTMLElement;
   private readonly boost: HTMLElement;
   private readonly boostFill: HTMLElement;
@@ -68,7 +74,7 @@ export class Hud {
   ) {
     root.innerHTML = `
       <div class="hud-corner hud-tl"><div class="hud-mode" data-mode></div></div>
-      <div class="hud-corner hud-tr"><div class="hud-surface mn-sticker"><span class="hud-dot" data-dot></span><span data-surface></span></div></div>
+      <div class="hud-corner hud-tr"><div class="hud-surface mn-sticker"><span class="hud-dot" data-dot></span><span class="hud-hole" data-hole hidden></span><span data-surface></span></div><div class="hud-map-slot" data-map-slot></div></div>
       <div class="hud-prompt mn-sticker" data-prompt hidden>Stuck? <span class="mn-key">R</span> puts you back on the cart path</div>
       <div class="hud-corner hud-bl">
         <div class="hud-speedo"><div class="hud-ring" data-ring></div><div class="hud-speed" data-speed>0</div><div class="hud-unit">MPH</div></div>
@@ -78,7 +84,7 @@ export class Hud {
         <div class="hud-keys mn-sticker">
           <div><span class="mn-key">W</span><span class="mn-key">S</span> Drive and brake</div>
           <div><span class="mn-key">Space</span> Handbrake drift <span class="mn-key">H</span> Honk</div>
-          <div><span class="mn-key">Shift</span> Boost <span class="mn-key">M</span> Ride <span class="mn-key">Esc</span> Pause</div>
+          <div><span class="mn-key">Shift</span> Boost <span class="mn-key">M</span> Ride <span class="mn-key">N</span> Map <span class="mn-key">Esc</span> Pause</div>
         </div>
       </div>
       <pre class="hud-stats" data-stats ${debug ? '' : 'hidden'}></pre>`;
@@ -87,6 +93,8 @@ export class Hud {
     this.ring = q('[data-ring]');
     this.mode = q('[data-mode]');
     this.surface = q('[data-surface]');
+    this.hole = q('[data-hole]');
+    this.mapSlot = q('[data-map-slot]');
     this.dot = q('[data-dot]');
     this.boost = q('[data-boost]');
     this.boostFill = q('[data-boost-fill]');
@@ -132,12 +140,15 @@ export class Hud {
       : `${this.backend}\n${stats.fps.toFixed(0)} fps  ${stats.frameMs.toFixed(1)} ms\n` +
         `physics ${stats.physicsMs.toFixed(2)} ms\ndraws ${stats.drawCalls}  tris ${(stats.triangles / 1000).toFixed(0)}k\n` +
         wheels.map((w) => `${w.name} ${w.inContact ? w.material : 'air'}`).join(' ');
-    const text = state.modeLabel + surface + statsText;
+    const holeText = state.hole ? uiConfig.holeLabel(state.hole.number, state.hole.par) : '';
+    const text = state.modeLabel + holeText + surface + statsText;
     if (text === this.lastText) return;
     this.lastText = text;
     this.mode.textContent = state.modeLabel;
     this.mode.dataset.mode = state.modeName;
     this.surface.textContent = surface;
+    this.hole.hidden = holeText === '';
+    this.hole.textContent = holeText;
     this.dot.style.background = SURFACE_DOT[surface] ?? '#fff4dc';
     this.stats.textContent = statsText;
   }
