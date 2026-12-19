@@ -310,11 +310,89 @@ what the game does:
   scoreboard worth. The other words in §8 are not built.
 - **Bots** wind their ring onto the target, stream the putter from 25 m in (`BOT_FIRE_RANGE`, where
   every putt is still live), and let go of a gauge at half, so they never flush.
-- **The ring** follows the turret and the aimed distance. It does not yet hold its spot on the
-  ground while the cart moves (§5); that comes with the assist.
+- **The ring** follows the turret and the aimed distance. Since step 3 (below) it holds its spot
+  on the ground during a shot (§5).
 - **The mortar** lands on the ring, so it comes down where the player aims.
 
 Refinement, and clubhouse specs and attachments for the cannon and the cart, are `BACKLOG.md` #16i.
+
+### Step 3, the aim help (19 Dec 2026)
+
+§9 step 3, with the HUD that step 4 lists brought forward for mouse and pad. The touch layer is
+still step 4. `docs/DECISIONS.md` "The aim help" has the reasons for the calls below.
+
+- **The setting.** AIM HELP is Scratch, Bogey or Beginner. It is in Settings and the pause menu and
+  saved as settings schema 4. The pause menu's copy changes the match being played. It is not on
+  **H**, which is the horn, and not on the pad's View, which is the map. A new player starts on
+  Bogey with a mouse or a pad, and on Beginner where touch is the main input (`(pointer: coarse)`).
+  `SimOptions.handicap` defaults to Scratch, so tests and the golden play unassisted.
+- **Scratch** aims as before. The pad's turn still slows on a visible enemy, and there is no lead,
+  draw or caddie. The ring hold applies to Scratch as well.
+- **The lead** (`src/sim/lead.ts`) reads sim state only, so a bot or a server can run it:
+  - A cart is predicted to keep its speed and its rate of turn (`Cart.turnRate`), on the arc from
+    half a tick's turn on.
+  - The arrival time is corrected five times against the range table's flight times, from where
+    the muzzle will be when the ball leaves. Each correction is a secant step. The prototype's
+    straight replacement does not settle for a cart driving at or away from the shooter.
+  - The putter is not aimed by distance, so its times come from a measured table, out to 38 m.
+  - Bots do not call it yet.
+- **The ring holds its spot** from the tick the gauge starts filling until the shot leaves or is
+  backed off. An aim input moves the spot. The shot re-aims at the spot as it leaves. The putter
+  fires on the press, so it never holds. A club change, a cancel, a death or a rematch drops the
+  hold.
+- **Bogey:**
+  - **The focus** is the enemy whose lead lies nearest the ring, within 9 m, among those within 45°
+    of the turret and in sight. For the putter it is the one nearest its line of fire.
+  - **Feel** (`src/input/aimAssist.ts`): on the lead the mouse turns at 70% and the pad at 45%,
+    easing back to full speed 2.5 m away. Within 8 m, a moving pad aim is pulled 0.07 of the way
+    to the lead each tick.
+    Touch's 50% and 0.12 are defined for step 4. This replaces Scratch's pad slowdown on Bogey; the
+    two are not multiplied.
+- **Beginner:**
+  - **The lock** takes the best target whose lead is in the device's cone of the turret (mouse
+    18°, pad 24°): least turn, plus 0.003 rad per metre of range. It is dropped when the target
+    dies, falls 60° off the turret, or has had no lead for 0.35 s.
+  - **Tab or R3** moves the lock to the next target to the right with a lead within 60°, wrapping
+    round to the leftmost. This is not the prototype's best-other target, which never reaches a
+    third.
+  - **During a shot** the turret turns onto the lead at 2.4 rad/s (mouse) or 3.0 (pad), and the
+    distance winds on at 70 m/s. A shot let go before it is lined up waits for it: within 0.8° and
+    1.5 m, for at most 0.4 s. It keeps its flush. The putter's stream waits the same way.
+  - **Spread** is up to 0.35 of the club's own aim cone (`spreadDeg`, the cone bots shoot with).
+    It comes from `Sim.assistRandom`, on its own channel (8), so it is seeded per match.
+- **The draw** (`src/sim/draw.ts`):
+  - a = 2e/T² toward where the target will be when the ball comes down to its ground, or for a putt
+    when it reaches it.
+  - It is capped at Bogey 2.0 m/s², Beginner 4.5 and Scratch 0. It follows the lock on Beginner, or
+    on Bogey the focus whose lead the ring is within 3 m of.
+  - It stops once the ball hurts someone, once an iron or driver lands, once a putt rolls below
+    live speed, or once the target is dead.
+- **The caddie:**
+  - It reads the lead: putter under 24 m, iron under 54, driver beyond. Each line moves 2 m away
+    from the club in hand, so a lead on a line keeps that club.
+  - It never hands a locked driver; the iron covers its band.
+  - Between shots, leads are solved for the club the caddie would hand, so a target at 80 m can be
+    locked with the iron in hand. Mid-shot they are for the club in hand.
+  - It picks only for a lead. The prototype's Bogey caddie also picked from the ring's distance,
+    which the putter does not have.
+  - **C** or **d-pad down** turns it on or off, and picking a club by hand turns it off. It starts
+    on for Beginner and off for Bogey; Scratch has none. Its toast reads "Caddie: iron, pitch".
+- **Buttons.** The spec's X and Y are the horn and the mortar here, so the caddie is on d-pad down
+  and the next target on R3. Tab is swallowed only while nothing on the page has focus, so it
+  still moves through the pause menu.
+- **HUD** (UI-SPEC H21–H24):
+  - A gold ring on the focus's lead, with six dots along the target's path to it. Both turn green
+    when a shot fired now would hit.
+  - The flight time over the lead ("1.7 s").
+  - Beginner's lock box ("BOT 3 · 45 m · IRON").
+  - The caddie's toast.
+- **No help in Target Range**, where nobody can be hurt. The gophers are not targets.
+- **The golden** did not move. The sim defaults to Scratch, and the golden's scripted player only
+  streams the putter, which never holds a ring. It was re-run on Linux x64 at every slice.
+- **Not built:** the touch layer and touch's numbers, which are step 4. Bots do not lead.
+  Handicaps are not shown by players' names, because there is no PvP yet.
+- **Smoke checks:** `lead.test.ts`, `ringHold.test.ts`, `app/settings.test.ts`, `draw.test.ts`,
+  `beginner.test.ts`, `caddie.test.ts` and `input/aimAssist.test.ts`.
 
 ### Sources
 

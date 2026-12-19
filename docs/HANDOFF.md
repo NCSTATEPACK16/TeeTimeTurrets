@@ -1,47 +1,106 @@
 # Handoff — next session
 
-## Pick up here (30 Nov 2026): Target Range, and the headless crash fixed
+## Pick up here (19 Dec 2026): the aim help (shooting step 3), and first to 8 in Target Range
 
-**Branch `claude/keen-bardeen-noeid7`, restarted from `main` after #106 (the modernise pass, with
-Stage 9) merged.** No PR is open for it yet.
+**Branch `claude/charming-sagan-73uk1y`, from `main` at `c3734c8` (#111). Draft PR #112 waits on
+the user's play-test. Do not merge it.**
 
-**1. The headless match crash is fixed** (`efb8f23`). Two overlapping `RAPIER.init()` calls (the
-title's prefetch and `Sim.create`) instantiated the WASM twice, and the world's first step trapped
-with "memory access out of bounds". Every caller now shares one promise (`sim/physicsInit.ts`), and
-`AGENTS.md` forbids `RAPIER.init()` in game code. `npm run smoke:match` plays a 15 s match headless
-to the results screen and fails on any page error. It is opt-in: 100 to 190 s of wall time here.
-It was seen to fail without the fix.
+Merged on `main` since the last handoff (30 Nov):
+- Target Range (#107).
+- The Range Cannon, shooting steps 1–2 (#108).
+- The iOS app icon and the pad notes (#109).
+- The title's cart firing the cannon, and the menu sounds (#110).
+- iOS free drive on the iPad (#111).
 
-**2. Target Range, a family mode with no enemy fire.** Spec:
-`docs/superpowers/specs/2026-11-30-target-range-design.md`. The user chose these on 30 Nov:
-Target Range first, bots racing for targets, pop-up gophers, and a fourth ride card.
+**This branch adds three things:**
 
-| Commit | What | Smoke check |
+1. **The aim help**, step 3 of the shooting redesign. The design is in
+   `docs/superpowers/specs/2026-12-14-shooting-rigs-design.md` §5–§6. What was built, and where it
+   differs from the design, is in §12, "Step 3". The reasons for the calls are in `DECISIONS.md`,
+   "The aim help".
+2. **Target Range ends when a cart reaches 8 gophers**, at the user's request on 19 Dec. See the
+   Target Range spec §6 and `DECISIONS.md`, "Target Range ends at 8 gophers".
+3. **The opt-in browser smoke (`npm run smoke`) brought up to date** (15 Dec, `29f2f94`). It
+   covers the clubhouse's texture leak, swatch to CONFIRM, the tyre purchase, the 3 key and the
+   turret camera.
+
+| Commit | What | Smoke check (red before green) |
 |---|---|---|
-| Slice 1 (sim) | `SimOptions.mode: "range"`. Nobody is hurt (`CombatContext.harmless`), there are no flags, and gophers score (`Match.scorePoints`, `topScorer`). `sim/gophers.ts`: 40 burrows in the zone. Pops are dealt round the carts in turn, near each. Up 4.5–7 s, 1 in 8 golden for 3 points. A ball within 1.2 m bonks. Bots target the nearest up gopher (`gopherTarget`). **The golden is unchanged.** | `sim/targetRange.test.ts` |
-| Slices 2–3a | `render/gophers.ts`: toy gophers springing out of mounds and tumbling when bonked, in 3 instanced draws. Hit markers `BONK! +1` and `GOLDEN! +3`, and the scoreboard `GOPHERS n · 2ND OF 8`. Gophers on both maps. Bonk and pop sounds. The fourth ride card, "Target Range" (the card row zooms to 0.78). | `render/gophers.test.ts`, `hudState.test.ts` |
-| Slice 3b | Results rank every cart by gophers (`YOU WIN!`, `TIED FOR 1ST`, `4TH PLACE`). Earnings: 40 a point, 15 a pickup, 250 for an outright win (`rangeEarnings`). | `scoring.test.ts` |
+| `29f2f94` | The browser smoke's five stale checks; the clubhouse's leak fixed. | `npm run smoke` (opt-in) |
+| `bf20fd4` | **The lead** (`sim/lead.ts`): speed and rate of turn from sim state, five secant steps against the range table's flight times, solved from where the muzzle will be at launch. The putter's times are a measured table. Nothing calls it yet for bots. | `sim/lead.test.ts`: straight misses 0.7–2.0 mm, turning 0.9–1.1 mm |
+| `1dc7a6c` | **The ring holds its spot** on the ground from the tick the gauge fills until the shot leaves; a nudge moves the spot. Every handicap. | `sim/ringHold.test.ts`: 12.2 m of driving, the ring stays within 8e-15 m |
+| `12b04fc` | **AIM HELP** in Settings and the pause menu, settings schema 4. Bogey for mouse and pad, Beginner on touch; the sim defaults to Scratch. | `app/settings.test.ts` |
+| `157b556` | **Bogey**: the focus (the enemy whose lead is nearest the ring, within 9 m), and **the draw** (`sim/draw.ts`), a = 2e/T², capped at 2.0 m/s² (Beginner 4.5). | `sim/draw.test.ts`: the hardest push is 2.0002 against a cap of 2 |
+| `ac813d3` | **Beginner**: lock-on (mouse 18°, pad 24°), next target to the right, a turret that lines up during a shot, a shot that waits up to 0.4 s for it, and spread of 0.35 × the club's wobble from a seeded stream (channel 8). | `sim/beginner.test.ts`: the same seed gives the same spread |
+| `6529067` | **The caddie**: putter under 24 m, iron under 54, driver beyond, 2 m of hysteresis, read from the lead; never a locked driver; a toast. | `sim/caddie.test.ts` |
+| `50dfda4` | **Feel, keys, pad and HUD**: Bogey slows the mouse to 70% and the pad to 45% near the lead, with a 0.07 pad pull, in place of the old pad slowdown. C or d-pad down for the caddie; Tab or R3 for the next target. HUD: the lead ring and path dots, the flight time, the lock box and the caddie toast (UI-SPEC H21–H24). | `input/aimAssist.test.ts` |
+| `d45d523` | **First to 8** in Target Range: `Match.pointsToWin` ends the match on the tick a cart gets there, with the clock left showing. `GOPHERS n/8` in the HUD, and `FIRST TO 8` at FORE!. | `sim/rangeFinish.test.ts`: over at 66.6 s of 180 |
+| docs | Spec §12, BACKLOG #16h and #20a, DECISIONS, this file. | — |
 
-Seen headless: the ride card, a gopher up close, and a full 15 s range match played to its results.
-No page errors. Not seen on a real GPU.
+**The golden is unchanged at `1406090233`** (Linux x64). The sim defaults to Scratch, the golden's
+scripted player only streams the putter (which never holds a ring), and it plays a battle.
+
+**Checks:** `tsc --noEmit` is clean. `npm test` passes: 158 files and 1202 tests, in
+50.9 s and 50.3 s. Timed back to back with `main` on the same container, main took 49.6 s and
+49.8 s for 152 files. Both are under the 60 s cap.
+
+**Seen in a browser** (headless Chromium, the dev server):
+- Beginner's lock box read "BOT 7 · 27 m · IRON".
+- A flight time of "1.7 s" was on the page.
+- Caddie toasts appeared.
+- Target Range showed `FIRST TO 8`, then `GOPHERS 0/8`, and ended early, 66.9 s into a 180 s
+  clock.
+- No console errors.
+- Nothing has been seen on a real GPU or by a person.
 
 **Play-test list (each 60 s or less, at `?match=60`):**
-- [ ] Ride select shows four cards. Pick Target Range with Bots: Family and tee off.
-- [ ] Gophers pop out of mounds near you and the bots; golden ones are gold. Bonk one: it flips and
-      spins down its hole, and you get `BONK! +1` (or `GOLDEN! +3`) and a boing.
-- [ ] Bots chase and bonk gophers too. Their balls and rams never hurt you; bumping still shoves.
-- [ ] The scoreboard shows your gophers and place, and up gophers show on the minimap.
-- [ ] At the end, the results rank everyone, your row is yellow, and a win rains confetti.
-- [ ] A normal Turrets match is unchanged.
+- [ ] **Scratch plays as today.** Set AIM HELP to SCRATCH in Settings. There is no lead ring, no
+      lock box and no caddie. With a pad, the turn still slows over an enemy.
+- [ ] **Bogey.** A gold ring sits ahead of a crossing cart. Put your ring on it (the aim slows as
+      you get close) and fire: shots land. The ring and its dots go green when a shot would hit.
+- [ ] **Beginner.** Point roughly at an enemy and a lock box appears ("BOT 3 · 45 m · IRON"). Tab
+      (or R3 on a pad) moves it to the next target to the right. Hold fire and the turret lines up
+      by itself.
+- [ ] **The caddie.** On Beginner, or Bogey with C pressed, let a cart drive away from you. The
+      toast names each club as it switches (putter, iron, driver).
+- [ ] **The draw.** On Bogey, fire at a crossing cart that then brakes or speeds up. A near miss
+      bends visibly toward it.
+- [ ] **The pad's slowdown still works.** On Scratch the stick slows over an enemy. On Bogey it
+      slows near the lead ring instead, and is pulled gently toward it.
+- [ ] **Target Range, first to 8.** `FIRST TO 8` shows at FORE!, and the HUD reads `GOPHERS n/8`.
+      When any cart reaches 8, the match ends at once with time left on the clock, and the results
+      come up. At `?match=60` the clock can win: in one browser run the bots reached 7, so bonk
+      gophers yourself to get there first.
 
-**Tuning to judge in play:** gopher count, up time, golden odds, the pop rate, and the bots' bonk
-rate. On the mini course, three bots bonked 6 in 50 s. All of these are constants at the top of
-`sim/gophers.ts`.
+**Open for the user** (built to these defaults; each is in the PR):
+- Beginner is allowed everywhere, because there is no PvP yet.
+- Damage stays 1/2/3 against 8 health.
+- Bots do not lead. **The first play-test question: does Bogey make Standard bots too easy?**
+- In Target Range, is 8 the right number? Earnings are unchanged, so a shorter match pays the
+  losers less per match.
 
 **Next.**
-1. Play-test, then open a PR for this branch.
-2. Stroke race (BACKLOG #20, UI-SPEC §5), the other no-combat mode, wants its own spec.
-3. Slice D (loblolly pines) and Stage 7 need a local Blender session; Stage 10 comes after them.
+1. The play-test, then the user's call on merging the draft PR.
+2. Step 4, the touch layer (#34d). Touch's numbers already sit beside the others:
+   - `BEGINNER_TUNING.touch` in `sim/handicap.ts`: 28°, 3.5 rad/s.
+   - `BOGEY_FEEL.touch` in `input/aimAssist.ts`: 50%, 0.12.
+   `PlayerIntent.aimDevice` already carries `"touch"`.
+3. If Bogey proves too easy, Tough bots could lead with `solveLead`. It reads only sim state.
+4. Range Cannon refinement (#16i).
+
+---
+
+## Earlier: Target Range and the headless crash fixed (30 Nov, merged as #107)
+
+- **The headless match crash** (`efb8f23`): two overlapping `RAPIER.init()` calls instantiated
+  the WASM twice. Every caller now shares one promise (`sim/physicsInit.ts`). `npm run smoke:match`
+  plays a 15 s match headless to its results; it is opt-in.
+- **Target Range** (`docs/superpowers/specs/2026-11-30-target-range-design.md`):
+  - The rules: no damage, no flags, and gophers to bonk (`sim/gophers.ts`).
+  - Bots race for the gophers.
+  - The look and the sounds, and a fourth ride card.
+  - Results ranked by gophers. Earnings: 40 a point, 15 a pickup, 250 for an outright win.
+  - Tuning constants are at the top of `sim/gophers.ts`.
 
 ---
 
