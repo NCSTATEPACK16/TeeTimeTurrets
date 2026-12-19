@@ -583,6 +583,7 @@ export class Sim {
     held.aimRangeDelta = intent.aimRangeDelta;
     held.selectClub = intent.selectClub;
     held.nextTarget = intent.nextTarget;
+    held.pickTarget = intent.pickTarget;
     held.toggleCaddie = intent.toggleCaddie;
     held.aimDevice = intent.aimDevice;
     return held;

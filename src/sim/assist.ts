@@ -19,7 +19,7 @@ import {
   DRAW_CAP,
   caddieClub,
 } from "./handicap";
-import { copyIntent, neutralIntent } from "./intent";
+import { NO_PICK, copyIntent, neutralIntent } from "./intent";
 import type { PlayerIntent } from "./intent";
 import { createLeadSolution, solveLead } from "./lead";
 import type { LeadSolution } from "./lead";
@@ -40,7 +40,8 @@ import type { Sim } from "./world";
  * - **Bogey**: the focus is the enemy whose lead lies nearest the ring, within `BOGEY_FOCUS_M`, of
  *   those within `BOGEY_CONE_RAD` of the turret and in sight. Its lead is what the HUD draws.
  * - **Beginner**: the focus is the lock. A target is locked by itself when its lead is within the
- *   device's cone of the turret, next target (Tab) moves the lock to the right, and the lock is let go
+ *   device's cone of the turret, next target (Tab) moves the lock to the right, a tap on a cart moves
+ *   it there if that cart could be locked (`PlayerIntent.pickTarget`), and the lock is let go
  *   when it dies, falls `BEGINNER_HOLD_RAD` off the turret, or has had no lead for `BEGINNER_LOST_S`.
  *   While a shot is in progress the turret turns itself onto the lock's lead, and a shot let go before
  *   it is lined up waits for it (`CartIntent.waitForAim`).
@@ -162,6 +163,7 @@ export class PlayerAssist {
       if (target.dead || Math.abs(offTurret(cart, target)) > BEGINNER_HOLD_RAD) this.lock = NO_KILLER;
     }
     if (intent.nextTarget) this.relock(this.nextToTheRight(sim, cart));
+    if (intent.pickTarget !== NO_PICK) this.relock(this.pickable(sim, cart, intent.pickTarget));
     if (this.lock === NO_KILLER && !this.busy) {
       this.relock(this.bestInCone(sim, cart, BEGINNER_TUNING[intent.aimDevice].coneRad));
     }
@@ -248,6 +250,20 @@ export class PlayerAssist {
       }
     }
     return right !== NO_KILLER ? right : leftmost;
+  }
+
+  /**
+   * The cart the player tapped, `i`, if it can be locked, or `NO_KILLER`: a rig that exists and is
+   * not the player, an enemy alive and in sight, no further off the turret than a lock is kept
+   * (`BEGINNER_HOLD_RAD`), and with a lead. Any cone, unlike Tab's: the player chose it. The index
+   * comes from the UI, so it is checked rather than trusted.
+   */
+  private pickable(sim: Sim, cart: Cart, i: number): number {
+    if (!Number.isInteger(i) || i < 1 || i >= sim.rigs.length) return NO_KILLER;
+    const target = sim.rigs[i]!.cart;
+    if (!isEnemyInSight(sim, cart, i, target)) return NO_KILLER;
+    if (Math.abs(offTurret(cart, target)) > BEGINNER_HOLD_RAD) return NO_KILLER;
+    return this.solveFor(cart, target, this.trial) ? i : NO_KILLER;
   }
 
   /** Rig `i` is an enemy in sight whose lead, solved into `trial`, is within `coneRad` of the turret. */

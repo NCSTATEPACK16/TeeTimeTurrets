@@ -1,5 +1,5 @@
 import { ClubType } from "../physics/Ballistics";
-import { neutralIntent } from "../sim/intent";
+import { NO_PICK, neutralIntent } from "../sim/intent";
 import type { PlayerIntent } from "../sim/intent";
 import type { PadMenuEdges } from "./gamepadMapping";
 
@@ -23,6 +23,10 @@ import type { PadMenuEdges } from "./gamepadMapping";
  *   spec's "drag off the button" would back off every shot whose ring was nudged by dragging, so it
  *   is a place to let go instead, far enough up and left of FIRE that no nudge reaches it.
  * - BRAKE is held like a pedal.
+ * - A tap on either half, a finger down and up again within `TAP_MAX_TICKS` having moved less than
+ *   `TAP_SLOP_PX`, names the cart under it, if any, for Beginner's lock (`pickTarget`; spec §5 "tap
+ *   the target"). The shell's `picker` says which cart is where; the sim decides whether it locks.
+ *   A tap fires nothing: only FIRE does.
  * - The chips stacked by FIRE act on the press: a club (putter, iron, driver; the cart refuses a locked
  *   driver), the caddie on or off, and a held Mulligan Mortar called in. The horn, the map and pause
  *   are the match screen's, as the pad's Y, Select and Start are, so they come out of `menuEdges`,
@@ -57,6 +61,12 @@ export const STICK_RADIUS_PX = 56;
  * `gamepadMapping.ts`'s `STICK_DEADZONE` does for a pad).
  */
 export const STICK_DEADZONE_PX = 8;
+
+/** A finger that moves less than this from where it landed, px, and lifts in time, is a tap. */
+export const TAP_SLOP_PX = 10;
+
+/** A tap lifts within this many ticks of landing: 0.3 s. Longer is a hold, on the stick or the aim pad. */
+export const TAP_MAX_TICKS = 18;
 
 /** The buttons laid over the halves, by the name the shell reads off the element a finger lands on. */
 export type TouchControl =
@@ -125,6 +135,22 @@ export class TouchPad {
   private cancelY = 0;
   private cancelW = 0;
   private cancelH = 0;
+  /** Where the aim finger and the stick's thumb landed, px, and the ticks each has been down: for a tap. */
+  private aimDownX = 0;
+  private aimDownY = 0;
+  private aimTicks = 0;
+  private stickDownX = 0;
+  private stickDownY = 0;
+  private stickTicks = 0;
+  /** A tap since the last tick, and where it lifted, px. */
+  private tapped = false;
+  private tapX = 0;
+  private tapY = 0;
+  /**
+   * The rig whose cart is at (`x`, `y`) on screen, or `NO_PICK`: set by the shell from where the
+   * nameplates put the carts (`ui/tapTargets.ts`). Until it is, a tap names nothing.
+   */
+  picker: (x: number, y: number) => number = () => NO_PICK;
   /** A touch event arrived since the last tick. */
   private touched = false;
   private readonly intent: PlayerIntent = neutralIntent();
@@ -172,14 +198,16 @@ export class TouchPad {
     if (x < this.width / 2) {
       if (this.stickId !== NONE) return;
       this.stickId = id;
-      this.stickOX = this.stickX = x;
-      this.stickOY = this.stickY = y;
+      this.stickOX = this.stickX = this.stickDownX = x;
+      this.stickOY = this.stickY = this.stickDownY = y;
+      this.stickTicks = 0;
       return;
     }
     if (this.aimId !== NONE) return;
     this.aimId = id;
-    this.aimX = x;
-    this.aimY = y;
+    this.aimX = this.aimDownX = x;
+    this.aimY = this.aimDownY = y;
+    this.aimTicks = 0;
   }
 
   /** A finger moved: the aim finger's movement counts as a delta from its last event. */
@@ -215,12 +243,22 @@ export class TouchPad {
 
   /**
    * A finger lifted. Its last movement still counts this tick; a lifted thumb leaves the stick at rest.
-   * The FIRE finger let go on CANCEL backs the shot off; let go anywhere else, it lets the shot go.
+   * The FIRE finger let go on CANCEL backs the shot off; let go anywhere else, it lets the shot go. A
+   * finger on either half that barely moved and lifted in time was a tap.
    */
   up(id: number, x: number, y: number): void {
     this.move(id, x, y);
     if (id === this.fireId && this.onCancel(x, y)) this.backOff = true;
+    if (id === this.aimId) this.tapIf(this.aimDownX, this.aimDownY, this.aimTicks, x, y);
+    if (id === this.stickId) this.tapIf(this.stickDownX, this.stickDownY, this.stickTicks, x, y);
     this.release(id);
+  }
+
+  private tapIf(fromX: number, fromY: number, ticks: number, x: number, y: number): void {
+    if (ticks > TAP_MAX_TICKS || Math.hypot(x - fromX, y - fromY) >= TAP_SLOP_PX) return;
+    this.tapped = true;
+    this.tapX = x;
+    this.tapY = y;
   }
 
   /**
@@ -244,6 +282,7 @@ export class TouchPad {
     this.firePressed = false;
     this.chipId = NONE;
     this.chip = null;
+    this.tapped = false;
     this.dragX = 0;
     this.dragY = 0;
   }
@@ -377,6 +416,7 @@ export class TouchPad {
     out.selectClub = this.club;
     out.callMortar = this.mortar;
     out.nextTarget = false;
+    out.pickTarget = this.tapped ? this.picker(this.tapX, this.tapY) : NO_PICK;
     out.toggleCaddie = this.caddie;
     out.aimDelta = this.dragX * TOUCH_TURN_RAD_PER_PX;
     // Screen Y grows downward, so a drag up is negative: farther. Never -0, as the throttle.
@@ -385,8 +425,11 @@ export class TouchPad {
     return out;
   }
 
-  /** After `sample()`: this tick's movement and presses are spent. */
+  /** After `sample()`: this tick's movement and presses are spent, and each finger down is a tick older. */
   endTick(): void {
+    if (this.aimId !== NONE) this.aimTicks++;
+    if (this.stickId !== NONE) this.stickTicks++;
+    this.tapped = false;
     this.dragX = 0;
     this.dragY = 0;
     this.touched = false;

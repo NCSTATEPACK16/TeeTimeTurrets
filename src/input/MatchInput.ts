@@ -1,6 +1,6 @@
 import type { ClubType } from "../physics/Ballistics";
 import { clubRange } from "../sim/cannon";
-import { neutralIntent } from "../sim/intent";
+import { NO_PICK, neutralIntent } from "../sim/intent";
 import type { PlayerIntent } from "../sim/intent";
 import type { InputSource } from "./InputSource";
 import { createAimFeel } from "./aimAssist";
@@ -103,6 +103,7 @@ export class MatchInput implements InputSource {
  * - aim, turn and distance both: the sum, since a mouse, a stick and a finger are all deltas, each
  *   shaped by the aim help for its own device (`feel`);
  * - a club choice: the keyboard's, then touch's, then the pad's, if more than one made one this tick;
+ * - a cart picked for Beginner's lock: touch's, the only source that names one;
  * - the device the help is tuned for: the one in use (`active`).
  *
  * Pure, so node can test it; `MatchInput.sample` is its one caller.
@@ -122,6 +123,7 @@ export function mergeIntents(
   out.cancelCharge = k.cancelCharge || p.cancelCharge || t.cancelCharge;
   out.callMortar = k.callMortar || p.callMortar || t.callMortar;
   out.nextTarget = k.nextTarget || p.nextTarget || t.nextTarget;
+  out.pickTarget = t.pickTarget !== NO_PICK ? t.pickTarget : k.pickTarget !== NO_PICK ? k.pickTarget : p.pickTarget;
   out.toggleCaddie = k.toggleCaddie || p.toggleCaddie || t.toggleCaddie;
   // Bogey's pull acts only on a tick the stick or the finger is moving the aim: it helps a moving aim
   // settle, and never drags one the player has stopped.

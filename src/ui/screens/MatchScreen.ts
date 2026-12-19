@@ -45,7 +45,9 @@ import type { Settings } from "../../app/settings";
 import { buildSettingsPanel } from "../settingsPanel";
 import { el } from "../dom";
 import { Nameplates } from "../nameplates";
-import { plateTeamOf } from "../plateState";
+import { NAMEPLATE_HEIGHT, plateTeamOf } from "../plateState";
+import { TapTargets } from "../tapTargets";
+import type { ProjectToScreen } from "../tapTargets";
 import type { PlateTeam } from "../plateState";
 import type { HeightSampler } from "../../sim/lineOfSight";
 import { Sightlines } from "../sightlines";
@@ -91,6 +93,11 @@ export class MatchScreen implements Screen {
   private render: RenderScene | null = null;
   private input: MatchInput | null = null;
   private nameplates: Nameplates | null = null;
+  /** Where each bot's cart is on screen, from the nameplate pass, for a tap to name (`tapTargets.ts`). */
+  private tapTargets: TapTargets | null = null;
+  /** The render's projection, made once: the nameplate pass hands it to `tapTargets` every frame. */
+  private readonly projectOnScreen: ProjectToScreen = (x, y, z, out) =>
+    this.render !== null && this.render.projectToScreen(x, y, z, out);
   private hud: Hud | null = null;
   /** UI-SPEC H12. Optional: if index.html has no #event-banner the match still runs without it. */
   private banner: BannerDom | null = null;
@@ -300,6 +307,9 @@ export class MatchScreen implements Screen {
     for (let i = 0; i < sim.bots.length; i++) this.assistTargets.push({ x: 0, z: 0, eligible: false });
     this.sightlines = new Sightlines(sim.bots.length, sim.obstacles);
     this.input = new MatchInput(renderer.domElement, { touchFirst: touchFirst() });
+    const tapTargets = new TapTargets(sim.bots.length);
+    this.tapTargets = tapTargets;
+    this.input.touch.pad.picker = (x, y) => tapTargets.pick(x, y);
     this.touchControls = new TouchControls(document.body);
     this.input.touch.attach(this.touchControls.root);
     this.settings = { ...this.options.settings };
@@ -520,6 +530,7 @@ export class MatchScreen implements Screen {
     document.body.classList.remove("touch-play");
     this.nameplates?.dispose();
     this.nameplates = null;
+    this.tapTargets = null;
     this.render?.dispose();
     this.render = null;
     this.view = null;
@@ -943,9 +954,15 @@ export class MatchScreen implements Screen {
     const view = this.view;
     if (!view || !this.render || !this.nameplates) return;
     const now = performance.now();
+    const taps = this.tapTargets;
     for (let i = 0; i < view.botCarts.length; i++) {
       const bot = sim.bots[i];
       if (bot === undefined) continue;
+      if (taps !== null) {
+        const at = view.botCarts[i]!.position;
+        if (bot.dead) taps.hide(i);
+        else taps.place(i, this.projectOnScreen, at.x, at.y, at.z, NAMEPLATE_HEIGHT);
+      }
       placeNameplate(
         this.render,
         this.nameplates,
@@ -998,9 +1015,6 @@ const BEEP = { cue: "beep", gain: 1, pan: 0 } as const;
 const FORE = { cue: "go", gain: 1, pan: 0 } as const;
 const STINGER = { cue: "stinger", gain: 0.8, pan: 0 } as const;
 const HONK = { cue: "honk", gain: 0.9, pan: 0 } as const;
-
-/** Metres above a cart's capsule centre that its plate floats. Clears the turret's club head. */
-const NAMEPLATE_HEIGHT = 2.6;
 
 /** Metres a hit marker is lifted above the impact point, so it reads over a cart, not at its wheels. */
 const HIT_MARKER_LIFT = 1.5;
