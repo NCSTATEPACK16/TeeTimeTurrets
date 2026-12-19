@@ -3,7 +3,7 @@ import { TouchPad } from "./touchPad";
 import type { TouchControl } from "./touchPad";
 
 /** The controls `TouchPad` knows, as `data-touch` names them. */
-const CONTROLS: ReadonlySet<string> = new Set<TouchControl>(["brake"]);
+const CONTROLS: ReadonlySet<string> = new Set<TouchControl>(["brake", "fire", "cancel"]);
 
 /**
  * Whether a touch screen is the device's main input (`(pointer: coarse)`): a phone or a tablet, where
@@ -56,11 +56,13 @@ export class TouchSource implements InputSource {
 
   private readonly onMove = (event: PointerEvent): void => {
     if (event.pointerType === "mouse") return;
+    if (this.pad.isFire(event.pointerId)) this.measureCancel();
     this.pad.move(event.pointerId, event.clientX, event.clientY);
   };
 
   private readonly onUp = (event: PointerEvent): void => {
     if (event.pointerType === "mouse") return;
+    if (this.pad.isFire(event.pointerId)) this.measureCancel();
     this.pad.up(event.pointerId, event.clientX, event.clientY);
   };
 
@@ -105,6 +107,17 @@ export class TouchSource implements InputSource {
     controls.addEventListener("touchstart", this.onTouch, { passive: false });
     controls.addEventListener("touchmove", this.onTouch, { passive: false });
     controls.addEventListener("touchend", this.onTouch, { passive: false });
+  }
+
+  /** Where CANCEL is now, for the FIRE finger: it shows and goes with the gauge, so it is read as the finger moves. */
+  private measureCancel(): void {
+    const cancel = this.controls?.querySelector<HTMLElement>('[data-touch="cancel"]') ?? null;
+    if (cancel === null || cancel.hidden || cancel.closest("[hidden]") !== null) {
+      this.pad.setCancelZone(0, 0, 0, 0);
+      return;
+    }
+    const r = cancel.getBoundingClientRect();
+    this.pad.setCancelZone(r.left, r.top, r.width, r.height);
   }
 
   private detach(): void {

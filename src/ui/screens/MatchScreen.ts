@@ -256,7 +256,7 @@ export class MatchScreen implements Screen {
   private assistHud: AssistHud | null = null;
   /** The touch stick and buttons (`touchControls.ts`), drawn while touch is the input in use. */
   private touchControls: TouchControls | null = null;
-  private readonly touchView: TouchView = { shown: false, canDrive: false };
+  private readonly touchView: TouchView = { shown: false, canDrive: false, charge01: 0, flush: false, reloadS: 0 };
   /** When each enemy plate walks its sight line, and what it found: see `sightlines.ts`. */
   private sightlines = new Sightlines(0);
   /** Wall-clock time of the last drawn frame, for `FrameView.frameSeconds`. */
@@ -454,6 +454,9 @@ export class MatchScreen implements Screen {
     const view = this.touchView;
     view.shown = this.input.active === "touch" && !sim.matchOver;
     view.canDrive = !sim.cart.dead && sim.match.phase === "live";
+    view.charge01 = sim.cart.charge;
+    view.flush = sim.cart.flushReady;
+    view.reloadS = sim.cart.reloadRemaining;
     this.touchControls.draw(this.input.touch.pad, view);
     const body = document.body.classList;
     if (body.contains("touch-play") !== view.shown) body.toggle("touch-play", view.shown);

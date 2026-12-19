@@ -12,7 +12,15 @@ import type { PlayerIntent } from "../sim/intent";
  * - The aim half is a relative touchpad, like a mouse under pointer lock: a finger dragged sideways
  *   turns the cannon, and dragged up or down moves the landing ring farther or closer. Where the
  *   finger lands does not matter, only how far it moves.
- * Buttons on top of the halves (BRAKE) are named by the shell when a finger lands on one.
+ * Buttons on top of the halves are named by the shell when a finger lands on one:
+ * - FIRE (the spec's SWING): a tap fires; held, the putter streams and the iron and driver fill the
+ *   gauge and fire on release, as the mouse button and R2 do. A finger dragged while it holds FIRE
+ *   aims as the aim half does, so one thumb can hold a shot and nudge its ring (Apple's
+ *   hold-and-drag-to-aim).
+ * - CANCEL appears while a gauge fills: letting the FIRE finger go on it backs the shot off. The
+ *   spec's "drag off the button" would back off every shot whose ring was nudged by dragging, so it
+ *   is a place to let go instead, far enough up and left of FIRE that no nudge reaches it.
+ * - BRAKE is held like a pedal.
  *
  * Pixels are CSS pixels, which are points on an iPhone or iPad.
  */
@@ -45,7 +53,7 @@ export const STICK_RADIUS_PX = 56;
 export const STICK_DEADZONE_PX = 8;
 
 /** The buttons laid over the halves, by the name the shell reads off the element a finger lands on. */
-export type TouchControl = "brake";
+export type TouchControl = "brake" | "fire" | "cancel";
 
 /** No pointer: the id a slot holds while no finger is on it. Pointer ids are never negative. */
 const NONE = -1;
@@ -72,6 +80,19 @@ export class TouchPad {
   private stickY = 0;
   /** The finger on BRAKE, or `NONE`. */
   private brakeId = NONE;
+  /** The finger holding FIRE, or `NONE`, and where it was at its last event: it aims as it drags. */
+  private fireId = NONE;
+  private fireX = 0;
+  private fireY = 0;
+  /** FIRE went down since the last tick: a tap shorter than a tick still fires. */
+  private firePressed = false;
+  /** Back off this tick: the FIRE finger let go on CANCEL, CANCEL was tapped, or the browser took the finger. */
+  private backOff = false;
+  /** Where CANCEL is on screen while it shows, px; `cancelW` 0 while it does not. */
+  private cancelX = 0;
+  private cancelY = 0;
+  private cancelW = 0;
+  private cancelH = 0;
   /** A touch event arrived since the last tick. */
   private touched = false;
   private readonly intent: PlayerIntent = neutralIntent();
@@ -90,6 +111,18 @@ export class TouchPad {
     this.touched = true;
     if (control === "brake") {
       if (this.brakeId === NONE) this.brakeId = id;
+      return;
+    }
+    if (control === "fire") {
+      if (this.fireId !== NONE) return;
+      this.fireId = id;
+      this.fireX = x;
+      this.fireY = y;
+      this.firePressed = true;
+      return;
+    }
+    if (control === "cancel") {
+      this.backOff = true;
       return;
     }
     if (x < this.width / 2) {
@@ -122,6 +155,13 @@ export class TouchPad {
       }
       return;
     }
+    if (id === this.fireId) {
+      this.dragX += x - this.fireX;
+      this.dragY += y - this.fireY;
+      this.fireX = x;
+      this.fireY = y;
+      return;
+    }
     if (id !== this.aimId) return;
     this.dragX += x - this.aimX;
     this.dragY += y - this.aimY;
@@ -129,33 +169,68 @@ export class TouchPad {
     this.aimY = y;
   }
 
-  /** A finger lifted. Its last movement still counts this tick; a lifted thumb leaves the stick at rest. */
+  /**
+   * A finger lifted. Its last movement still counts this tick; a lifted thumb leaves the stick at rest.
+   * The FIRE finger let go on CANCEL backs the shot off; let go anywhere else, it lets the shot go.
+   */
   up(id: number, x: number, y: number): void {
     this.move(id, x, y);
+    if (id === this.fireId && this.onCancel(x, y)) this.backOff = true;
     this.release(id);
   }
 
   /**
    * The browser took a finger back (`pointercancel`: a system gesture, an alert). It is let go with
-   * no last movement, since its position is not reliable.
+   * no last movement, since its position is not reliable. A shot it held is backed off: the player
+   * did not choose to let it go.
    */
   cancel(id: number): void {
     this.touched = true;
+    if (id === this.fireId) this.backOff = true;
     this.release(id);
   }
 
-  /** Every finger up, and nothing banked: the window lost focus mid-touch. */
+  /** Every finger up, and nothing banked: the window lost focus mid-touch. A held shot backs off. */
   clear(): void {
+    if (this.fireId !== NONE) this.backOff = true;
     this.aimId = NONE;
     this.stickId = NONE;
     this.brakeId = NONE;
+    this.fireId = NONE;
+    this.firePressed = false;
     this.dragX = 0;
     this.dragY = 0;
   }
 
+  /**
+   * Where CANCEL is on screen, px, while it shows; `width` 0 when it does not. The shell reads it off
+   * the element as the FIRE finger moves.
+   */
+  setCancelZone(x: number, y: number, width: number, height: number): void {
+    this.cancelX = x;
+    this.cancelY = y;
+    this.cancelW = width;
+    this.cancelH = height;
+  }
+
   /** True while a finger is down or one moved this tick: touch is the input in use. */
   get active(): boolean {
-    return this.touched || this.aimId !== NONE || this.stickId !== NONE || this.brakeId !== NONE;
+    return this.touched || this.aimId !== NONE || this.stickId !== NONE || this.brakeId !== NONE || this.fireId !== NONE;
+  }
+
+  /** A finger holds FIRE: its pressed state, and while a gauge fills, CANCEL shows. */
+  get fireDown(): boolean {
+    return this.fireId !== NONE;
+  }
+
+  /** `id` is the finger holding FIRE. The shell refreshes CANCEL's zone for it. */
+  isFire(id: number): boolean {
+    return id !== NONE && id === this.fireId;
+  }
+
+  /** The FIRE finger is over CANCEL now: letting go would back off. CANCEL shows it. */
+  get overCancel(): boolean {
+    return this.fireId !== NONE && this.onCancel(this.fireX, this.fireY);
   }
 
   /** A thumb is on the stick: draw it, centred on (`stickCentreX`, `stickCentreY`), its knob `knobX`, `knobY` off it. */
@@ -189,6 +264,11 @@ export class TouchPad {
     if (id === this.aimId) this.aimId = NONE;
     if (id === this.stickId) this.stickId = NONE;
     if (id === this.brakeId) this.brakeId = NONE;
+    if (id === this.fireId) this.fireId = NONE;
+  }
+
+  private onCancel(x: number, y: number): boolean {
+    return this.cancelW > 0 && x >= this.cancelX && x <= this.cancelX + this.cancelW && y >= this.cancelY && y <= this.cancelY + this.cancelH;
   }
 
   /**
@@ -212,8 +292,12 @@ export class TouchPad {
       }
     }
     out.brake = this.brakeId !== NONE;
-    out.fire = false;
-    out.cancelCharge = false;
+    // Held, or pressed since the last tick: a tap down and up between two ticks is still a press, and
+    // a tick later a release. A FIRE finger let go on CANCEL is let go in the same tick as the back
+    // off, so nothing fires. One still down when CANCEL is tapped holds on: the cart's back off then
+    // waits for it to lift (`CartIntent.cancelCharge`) rather than starting a fresh shot.
+    out.fire = this.fireId !== NONE || (this.firePressed && !this.backOff);
+    out.cancelCharge = this.backOff;
     out.selectClub = null;
     out.callMortar = false;
     out.nextTarget = false;
@@ -225,10 +309,12 @@ export class TouchPad {
     return out;
   }
 
-  /** After `sample()`: this tick's movement is spent. */
+  /** After `sample()`: this tick's movement and presses are spent. */
   endTick(): void {
     this.dragX = 0;
     this.dragY = 0;
     this.touched = false;
+    this.firePressed = false;
+    this.backOff = false;
   }
 }

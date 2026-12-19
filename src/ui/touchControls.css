@@ -71,6 +71,77 @@
   font-size: 15px;
 }
 
+/* FIRE (the spec's SWING): the right thumb's home, in the bottom-right corner, sunset orange. A ring
+   round the rim fills with the gauge and goes green while letting go would FLUSH; a shade drains off
+   it as the reload counts down. The club dock that shows these to a mouse player is hidden on touch. */
+.touch-fire {
+  --gauge: 0;
+  --reload: 0%;
+  right: calc(var(--t-safe-r) + var(--t-edge));
+  bottom: calc(var(--t-safe-b) + var(--t-edge));
+  width: var(--t-fire);
+  height: var(--t-fire);
+  overflow: hidden;
+  background: var(--hud-sunset);
+}
+.touch-fire__label {
+  position: relative;
+  font-family: var(--hud-display);
+  font-size: 28px;
+  letter-spacing: 0.02em;
+  color: var(--hud-cream);
+  -webkit-text-stroke: 5px var(--hud-ink);
+  paint-order: stroke fill;
+}
+.touch-fire__gauge {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: conic-gradient(var(--hud-sun) calc(var(--gauge) * 1turn), transparent 0);
+  -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+  mask: radial-gradient(circle closest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+  pointer-events: none;
+}
+.touch-fire.is-flush .touch-fire__gauge {
+  background: var(--hud-leaf);
+}
+.touch-fire.is-flush {
+  border-color: var(--hud-cream);
+}
+.touch-fire__reload {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--reload);
+  background: rgba(20, 32, 24, 0.5);
+  pointer-events: none;
+}
+
+/* CANCEL: while a held shot's gauge fills, up and left of FIRE, out of reach of a nudge (a 200 px
+   slide: 66° of turn). Let the FIRE finger go on it to back off. Red when the finger is over it. */
+.touch-cancel {
+  right: calc(var(--t-safe-r) + var(--t-edge) + var(--t-fire) / 2 + 130px - 36px);
+  bottom: calc(var(--t-safe-b) + var(--t-edge) + var(--t-fire) / 2 + 166px - 36px);
+  width: 72px;
+  height: 72px;
+  flex-direction: column;
+  gap: 0;
+  background: var(--hud-cream);
+  border-style: dashed;
+  font-size: 10px;
+}
+.touch-cancel__x {
+  font-size: 24px;
+  line-height: 1;
+}
+.touch-cancel.is-armed {
+  background: var(--hud-clay);
+  color: var(--hud-cream);
+  border-style: solid;
+  transform: scale(1.15);
+}
+
 /* ---------- the drive stick ---------- */
 /* At rest, a faint ring in the bottom-left corner says where driving is. Live, it is placed by
    transform on the spot the thumb landed, and the knob follows the thumb. */
