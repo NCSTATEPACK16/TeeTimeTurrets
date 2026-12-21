@@ -2,7 +2,7 @@
 
 ## Pick up here (21 Dec 2026): touch controls (shooting step 4)
 
-**Branch `claude/charming-sagan-73uk1y`, from `main` at `6448eda` (#112). A draft PR waits on
+**Branch `claude/charming-sagan-73uk1y`, from `main` at `6448eda` (#112). Draft PR #113 waits on
 the user's play-test. Do not merge it.**
 
 Merged on `main` since the last handoff: the aim help (shooting step 3) and first to 8 in Target
