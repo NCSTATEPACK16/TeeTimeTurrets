@@ -40,33 +40,38 @@ describe("aim assist", () => {
 describe("the aim help's feel", () => {
   const deadOn = aimAssistScale(0, 0, 0, [at(0, 30)], 1);
   const lead = (miss: number, has = true): FeelLead => ({ has, miss, turn: 0.1, range: 2 });
-  const read = (f: AimFeel): number[] => [f.mouseScale, f.padTurnScale, f.padRangeScale, f.padPull];
+  const read = (f: AimFeel): number[] => [f.mouseScale, f.padTurnScale, f.padRangeScale, f.padPull, f.touchScale, f.touchPull];
 
   it("keeps Scratch's pad slowdown, replaces it on Bogey near the lead, and leaves Beginner alone", () => {
     const f = createAimFeel();
     // The premise: the Scratch slowdown is fully on here.
     expect(deadOn).toBeCloseTo(ASSIST_MIN_SCALE, 12);
 
-    // Scratch: the pad's turn slows on the enemy, as it always has; the mouse and distance never do.
-    expect(read(aimFeel("scratch", deadOn, lead(0), f))).toEqual([1, ASSIST_MIN_SCALE, 1, 0]);
+    // Scratch: the pad's turn slows on the enemy, as it always has; the mouse, a finger and distance
+    // never do.
+    expect(read(aimFeel("scratch", deadOn, lead(0), f))).toEqual([1, ASSIST_MIN_SCALE, 1, 0, 1, 0]);
 
-    // Bogey on the lead: mouse 70%, pad 45% on turn and distance, and the pad's 7% pull to the lead.
-    // Not 45% of the 40% the Scratch slowdown would give: one help, not two stacked.
+    // Bogey on the lead: mouse 70%, pad 45% on turn and distance, touch 50%, and the pad's 7% and a
+    // finger's 12% pull to the lead. Not 45% of the 40% the Scratch slowdown would give: one help,
+    // not two stacked.
     const on = read(aimFeel("bogey", deadOn, lead(0), f));
     expect(on[0]).toBeCloseTo(0.7, 12);
     expect(on[1]).toBeCloseTo(0.45, 12);
     expect(on[2]).toBeCloseTo(0.45, 12);
     expect(on[3]).toBe(0.07);
+    expect(on[4]).toBeCloseTo(0.5, 12);
+    expect(on[5]).toBe(0.12);
     expect([f.turnToLead, f.rangeToLead]).toEqual([0.1, 2]);
     // Halfway to 2.5 m the slowdown is halfway gone; at 2.5 m all of it; the pull reaches to 8 m.
     expect(read(aimFeel("bogey", deadOn, lead(1.25), f))[1]).toBeCloseTo(0.725, 12);
-    expect(read(aimFeel("bogey", deadOn, lead(2.5), f))).toEqual([1, 1, 1, 0.07]);
-    expect(read(aimFeel("bogey", deadOn, lead(8), f))).toEqual([1, 1, 1, 0]);
+    expect(read(aimFeel("bogey", deadOn, lead(1.25), f))[4]).toBeCloseTo(0.75, 12);
+    expect(read(aimFeel("bogey", deadOn, lead(2.5), f))).toEqual([1, 1, 1, 0.07, 1, 0.12]);
+    expect(read(aimFeel("bogey", deadOn, lead(8), f))).toEqual([1, 1, 1, 0, 1, 0]);
     // No lead: nothing, and the Scratch slowdown does not come back on Bogey.
-    expect(read(aimFeel("bogey", deadOn, lead(0, false), f))).toEqual([1, 1, 1, 0]);
+    expect(read(aimFeel("bogey", deadOn, lead(0, false), f))).toEqual([1, 1, 1, 0, 1, 0]);
 
     // Beginner: none. Its turret lines the shot up in the sim.
-    expect(read(aimFeel("beginner", deadOn, lead(0), f))).toEqual([1, 1, 1, 0]);
+    expect(read(aimFeel("beginner", deadOn, lead(0), f))).toEqual([1, 1, 1, 0, 1, 0]);
     expect([f.turnToLead, f.rangeToLead]).toEqual([0, 0]);
   });
 });

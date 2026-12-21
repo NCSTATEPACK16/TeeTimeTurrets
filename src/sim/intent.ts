@@ -2,6 +2,9 @@ import type { ClubType } from "../physics/Ballistics";
 import type { CartIntent } from "./entities/Cart";
 import type { AimDevice } from "./handicap";
 
+/** `PlayerIntent.pickTarget` naming no cart: the field's default, which changes nothing. */
+export const NO_PICK = -1;
+
 /**
  * One tick of what a cart's driver wants: the cart's own controls plus a club choice.
  *
@@ -20,6 +23,13 @@ export interface PlayerIntent extends CartIntent {
   callMortar: boolean;
   /** Beginner's lock moves to the next target to the right this tick (Tab): an edge. */
   nextTarget: boolean;
+  /**
+   * Beginner's lock moves to this rig this tick, or `NO_PICK` for none: the cart the player tapped,
+   * named by the UI from where the carts are on screen (shooting spec §5, "tap the target"). An edge.
+   * The UI only names a cart; the help decides whether it can be locked (`assist.ts`): alive, an
+   * enemy in sight, near enough the turret, with a lead. Every other handicap ignores it.
+   */
+  pickTarget: number;
   /** Turn the caddie on or off this tick (C): an edge. Scratch has no caddie and ignores it. */
   toggleCaddie: boolean;
   /** What the player is aiming with: it sets how much the handicap helps (`handicap.ts`). */
@@ -40,6 +50,7 @@ export function neutralIntent(): PlayerIntent {
     selectClub: null,
     callMortar: false,
     nextTarget: false,
+    pickTarget: NO_PICK,
     toggleCaddie: false,
     aimDevice: "mouse",
   };
@@ -58,6 +69,7 @@ export function copyIntent(from: PlayerIntent, to: PlayerIntent): PlayerIntent {
   to.selectClub = from.selectClub;
   to.callMortar = from.callMortar;
   to.nextTarget = from.nextTarget;
+  to.pickTarget = from.pickTarget;
   to.toggleCaddie = from.toggleCaddie;
   to.aimDevice = from.aimDevice;
   return to;

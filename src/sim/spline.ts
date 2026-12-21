@@ -50,7 +50,21 @@ const MIN_SAMPLES_PER_SEGMENT = 16;
 /** Guards the knot spacing so duplicated control points cannot divide by zero. */
 const MIN_KNOT_DELTA = 1e-6;
 
-export function createSpline(control: readonly Vec2[], alpha = 0.5): Spline {
+/** Segments to a chunk in nearestInto's pruning: 16 m of a hole's centreline at 1 m spacing. */
+const CHUNK_SEGMENTS = 16;
+
+/**
+ * How far past the distance found a chunk's box may lie and still be scanned: relative, plus an
+ * absolute floor for points on the curve. Rounding in a squared distance on a course a few km
+ * across is around 1e-12 of it, so this only ever scans more, never less.
+ */
+const PRUNE_MARGIN = 1e-9;
+
+/**
+ * `chunkSegments` is nearestInto's pruning grain. Leave it be: a test passes one chunk for the whole
+ * polyline, which is the scan of every segment, to check the pruned scan against.
+ */
+export function createSpline(control: readonly Vec2[], alpha = 0.5, chunkSegments = CHUNK_SEGMENTS): Spline {
   if (control.length < 2) throw new Error("createSpline needs at least two control points");
 
   // Duplicate the endpoints so the first and last segments have the neighbours Catmull-Rom
@@ -137,16 +151,50 @@ export function createSpline(control: readonly Vec2[], alpha = 0.5): Spline {
     return out;
   }
 
+  // The polyline in chunks of `chunkSegments` segments, each with the box round its points, for
+  // nearestInto's pruning. A segment's nearest point lies in its chunk's box, so a chunk whose box is
+  // farther away than a distance already found cannot hold the nearest point.
+  const segmentCount = xs.length - 1;
+  const chunkCount = Math.ceil(segmentCount / chunkSegments);
+  const boxMinX = new Float64Array(chunkCount);
+  const boxMaxX = new Float64Array(chunkCount);
+  const boxMinZ = new Float64Array(chunkCount);
+  const boxMaxZ = new Float64Array(chunkCount);
+  /** Each chunk's squared distance from the point nearestInto is asked about. Scratch, reused. */
+  const chunkBoundSq = new Float64Array(chunkCount);
+  for (let c = 0; c < chunkCount; c++) {
+    const last = Math.min(segmentCount, (c + 1) * chunkSegments);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    // Segments first..last-1 run through points first..last.
+    for (let i = c * chunkSegments; i <= last; i++) {
+      minX = Math.min(minX, xs[i]);
+      maxX = Math.max(maxX, xs[i]);
+      minZ = Math.min(minZ, zs[i]);
+      maxZ = Math.max(maxZ, zs[i]);
+    }
+    boxMinX[c] = minX;
+    boxMaxX[c] = maxX;
+    boxMinZ[c] = minZ;
+    boxMaxZ[c] = maxZ;
+  }
+
+  // nearestInto's running nearest, kept out here so that a query allocates nothing.
+  let runSq = Infinity;
+  let runArc = 0;
+
   /**
-   * Brute-force scan of every segment. No acceleration structure: the polyline is ~200
-   * segments and buildHeightfield is the only caller that runs it in bulk, at load time. If
-   * that ever becomes the bottleneck the fix is a uniform-grid cache of nearest-t, but that is
-   * speculative until measured.
+   * Chunk c's segments, in order, against the running nearest: a strictly nearer segment replaces
+   * it, so the first of any tie stays. The arithmetic of the full scan this replaced, unchanged.
    */
-  function nearestInto(x: number, z: number, out: NearestPoint): void {
-    let bestSq = Infinity;
-    let bestArc = 0;
-    for (let i = 0; i < xs.length - 1; i++) {
+  function scanChunk(c: number, x: number, z: number): void {
+    // Locals in the loop: a closure variable read every segment is measurably slower.
+    let bestSq = runSq;
+    let bestArc = runArc;
+    const last = Math.min(segmentCount, (c + 1) * chunkSegments);
+    for (let i = c * chunkSegments; i < last; i++) {
       const ax = xs[i];
       const az = zs[i];
       const bx = xs[i + 1] - ax;
@@ -164,8 +212,58 @@ export function createSpline(control: readonly Vec2[], alpha = 0.5): Spline {
         bestArc = cumulative[i] + f * Math.sqrt(lengthSq);
       }
     }
-    out.distance = Math.sqrt(bestSq);
-    out.t = total < MIN_KNOT_DELTA ? 0 : bestArc / total;
+    runSq = bestSq;
+    runArc = bestArc;
+  }
+
+  /**
+   * The nearest point on the polyline: a scan of every segment, in order, keeping the first
+   * nearest, with the chunks that cannot hold it skipped. The terrain asks this of every hole near
+   * every vertex it builds, so at load it ran millions of times: the brute-force scan was 8 of the
+   * 17 s a match took to start in headless Chromium (December 2026).
+   *
+   * Skipping changes no result, to the bit. The chunk whose box is nearest is scanned first, and
+   * gives a distance the nearest point is no farther than. Then every chunk whose box is within that
+   * (plus a margin far wider than rounding) is scanned in order, with the full scan's arithmetic.
+   * Every segment that ties for nearest is in one of them, so the first of them wins, as before. The
+   * first chunk's own nearest joins the run in its place in the order rather than being scanned
+   * twice. `spline.test.ts` checks all of it against the full scan.
+   */
+  function nearestInto(x: number, z: number, out: NearestPoint): void {
+    let guess = 0;
+    let guessBoundSq = Infinity;
+    for (let c = 0; c < chunkCount; c++) {
+      const ex = Math.max(boxMinX[c] - x, 0, x - boxMaxX[c]);
+      const ez = Math.max(boxMinZ[c] - z, 0, z - boxMaxZ[c]);
+      const boundSq = ex * ex + ez * ez;
+      chunkBoundSq[c] = boundSq;
+      if (boundSq < guessBoundSq) {
+        guessBoundSq = boundSq;
+        guess = c;
+      }
+    }
+    runSq = Infinity;
+    runArc = 0;
+    scanChunk(guess, x, z);
+    const guessSq = runSq;
+    const guessArc = runArc;
+    const reachSq = guessSq * (1 + PRUNE_MARGIN) + PRUNE_MARGIN;
+
+    runSq = Infinity;
+    runArc = 0;
+    for (let c = 0; c < chunkCount; c++) {
+      if (c === guess) {
+        // Scanned from nothing, its first nearest: met here in order, it replaces only a farther one.
+        if (guessSq < runSq) {
+          runSq = guessSq;
+          runArc = guessArc;
+        }
+      } else if (chunkBoundSq[c] <= reachSq) {
+        scanChunk(c, x, z);
+      }
+    }
+    out.distance = Math.sqrt(runSq);
+    out.t = total < MIN_KNOT_DELTA ? 0 : runArc / total;
   }
 
   function nearest(x: number, z: number): NearestPoint {

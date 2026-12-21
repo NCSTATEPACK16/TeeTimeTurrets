@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PauseState } from "./pauseState";
+import { PauseState, controlsCardInput } from "./pauseState";
 
 describe("PauseState", () => {
   it("runs a match that has been seen before straight away", () => {
@@ -59,5 +59,17 @@ describe("PauseState", () => {
     p.escape(false);
     p.resume();
     expect(p.paused).toBe(false);
+  });
+
+  it("lists the controls of the input used last: a pad on the menus beats a touch-first device's guess", () => {
+    // An iPad (the match input starts at touch) whose player drove the menus with a pad: the pad's.
+    expect(controlsCardInput("touch", "pad")).toBe("pad");
+    // A tap on PLAY: touch, even where the match input would start at the keyboard (a touch laptop).
+    expect(controlsCardInput("keyboard", "touch")).toBe("touch");
+    // A trackpad click on an iPad: keys and mouse.
+    expect(controlsCardInput("touch", "keyboard")).toBe("keyboard");
+    // Nothing heard yet on the page: the match input's own guess.
+    expect(controlsCardInput("touch", undefined)).toBe("touch");
+    expect(controlsCardInput("keyboard", undefined)).toBe("keyboard");
   });
 });

@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import type { QualityPreset } from "../../render/quality";
 import { MatchInput } from "../../input/MatchInput";
+import { touchFirst } from "../../input/TouchSource";
+import { TouchControls } from "../touchControls";
+import type { TouchView } from "../touchControls";
+import { createTouchChips, touchChips } from "../touchChips";
 import { aimAssistScale, aimFeel } from "../../input/aimAssist";
 import type { AssistTarget, FeelLead } from "../../input/aimAssist";
 import { createLeadView } from "../../render/leadView";
@@ -27,7 +31,7 @@ import { KillFeed, drawKillFeed } from "../killFeed";
 import { DamageIndicators, FLUSH_LABEL, damageScreenAngle, hitLabel, killLabel, lowHpIntensity } from "../hitFeedback";
 import { gameAudio } from "../../audio/audioEngine";
 import { cueFor, heartbeatInterval } from "../../audio/audioDirector";
-import { PauseState } from "../pauseState";
+import { PauseState, controlsCardInput } from "../pauseState";
 import { CourseMap } from "../courseMap";
 import type { MapMarker } from "../courseMap";
 import { MiniMap } from "../miniMap";
@@ -41,7 +45,9 @@ import type { Settings } from "../../app/settings";
 import { buildSettingsPanel } from "../settingsPanel";
 import { el } from "../dom";
 import { Nameplates } from "../nameplates";
-import { plateTeamOf } from "../plateState";
+import { NAMEPLATE_HEIGHT, plateTeamOf } from "../plateState";
+import { TapTargets } from "../tapTargets";
+import type { ProjectToScreen } from "../tapTargets";
 import type { PlateTeam } from "../plateState";
 import type { HeightSampler } from "../../sim/lineOfSight";
 import { Sightlines } from "../sightlines";
@@ -87,6 +93,11 @@ export class MatchScreen implements Screen {
   private render: RenderScene | null = null;
   private input: MatchInput | null = null;
   private nameplates: Nameplates | null = null;
+  /** Where each bot's cart is on screen, from the nameplate pass, for a tap to name (`tapTargets.ts`). */
+  private tapTargets: TapTargets | null = null;
+  /** The render's projection, made once: the nameplate pass hands it to `tapTargets` every frame. */
+  private readonly projectOnScreen: ProjectToScreen = (x, y, z, out) =>
+    this.render !== null && this.render.projectToScreen(x, y, z, out);
   private hud: Hud | null = null;
   /** UI-SPEC H12. Optional: if index.html has no #event-banner the match still runs without it. */
   private banner: BannerDom | null = null;
@@ -251,6 +262,16 @@ export class MatchScreen implements Screen {
   private readonly feelLead: FeelLead = { has: false, miss: 0, turn: 0, range: 0 };
   /** The aim help's tag, lock box and caddie toast (`assistHud.ts`). */
   private assistHud: AssistHud | null = null;
+  /** The touch stick and buttons (`touchControls.ts`), drawn while touch is the input in use. */
+  private touchControls: TouchControls | null = null;
+  private readonly touchView: TouchView = {
+    shown: false,
+    canDrive: false,
+    charge01: 0,
+    flush: false,
+    reloadS: 0,
+    chips: createTouchChips(Club.Putter),
+  };
   /** When each enemy plate walks its sight line, and what it found: see `sightlines.ts`. */
   private sightlines = new Sightlines(0);
   /** Wall-clock time of the last drawn frame, for `FrameView.frameSeconds`. */
@@ -285,7 +306,14 @@ export class MatchScreen implements Screen {
     this.assistTargets.length = 0;
     for (let i = 0; i < sim.bots.length; i++) this.assistTargets.push({ x: 0, z: 0, eligible: false });
     this.sightlines = new Sightlines(sim.bots.length, sim.obstacles);
-    this.input = new MatchInput(renderer.domElement);
+    this.input = new MatchInput(renderer.domElement, { touchFirst: touchFirst() });
+    const tapTargets = new TapTargets(sim.bots.length);
+    this.tapTargets = tapTargets;
+    this.input.touch.pad.picker = (x, y) => tapTargets.pick(x, y);
+    this.touchControls = new TouchControls(document.body);
+    this.input.touch.attach(this.touchControls.root);
+    // No selection or long-press callout while the match is up (index.html's body.in-match).
+    document.body.classList.add("in-match");
     this.settings = { ...this.options.settings };
     this.input.sensitivity = this.settings.sensitivity;
     this.pause = new PauseState({ showControls: !this.settings.seenControls });
@@ -433,7 +461,26 @@ export class MatchScreen implements Screen {
     this.drainEvents(sim);
     this.drawCourseMap();
     drawHud(this.hud, sim);
+    this.drawTouch(sim);
     this.updateBanner(sim);
+  }
+
+  /**
+   * The touch controls, while touch is the input in use. `body.touch-play` says so to the HUD's
+   * stylesheet too, which moves what the controls would otherwise cover.
+   */
+  private drawTouch(sim: Sim): void {
+    if (!this.touchControls || !this.input) return;
+    const view = this.touchView;
+    view.shown = this.input.active === "touch" && !sim.matchOver;
+    view.canDrive = !sim.cart.dead && sim.match.phase === "live";
+    view.charge01 = sim.cart.charge;
+    view.flush = sim.cart.flushReady;
+    view.reloadS = sim.cart.reloadRemaining;
+    touchChips(sim, view.chips);
+    this.touchControls.draw(this.input.touch.pad, view);
+    const body = document.body.classList;
+    if (body.contains("touch-play") !== view.shown) body.toggle("touch-play", view.shown);
   }
 
   /** The live scene, for the dev console hook and the smoke harness. */
@@ -480,8 +527,12 @@ export class MatchScreen implements Screen {
     this.hitMarkers = null;
     this.input?.dispose();
     this.input = null;
+    this.touchControls?.dispose();
+    this.touchControls = null;
+    document.body.classList.remove("touch-play", "in-match");
     this.nameplates?.dispose();
     this.nameplates = null;
+    this.tapTargets = null;
     this.render?.dispose();
     this.render = null;
     this.view = null;
@@ -555,7 +606,7 @@ export class MatchScreen implements Screen {
         const earned = next !== null && next.kind === "mortarEarned" && next.actor === 0;
         this.onKillPacing(e.actor, e.target, e.tick, earned);
       }
-      if (e.kind === "caddie" && e.actor === 0) this.assistHud?.caddie(e, this.elapsedSeconds, this.input?.active === "pad");
+      if (e.kind === "caddie" && e.actor === 0) this.assistHud?.caddie(e, this.elapsedSeconds, this.input?.active ?? "keyboard");
       if (e.kind === "mortarCalled") {
         this.render?.mortarRings.show(e.x, e.y, e.z, this.elapsedSeconds);
         const slot = this.incoming[this.incomingNext]!;
@@ -806,15 +857,31 @@ export class MatchScreen implements Screen {
     const row = (keys: string, action: string): HTMLElement =>
       el("div", { class: "controls__row" }, [el("span", { class: "controls__keys", text: keys }), el("span", { text: action })]);
     return el("div", { class: "screen screen--scrim match-overlay" }, [
-      el("div", { class: "panel match-overlay__panel" }, [
+      el("div", { class: "panel match-overlay__panel match-overlay__panel--controls" }, [
         el("h1", { class: "match-overlay__title", text: "CONTROLS" }),
         // The labels of whichever input was used last: key names, or the SN30 Pro's own letters.
         el(
           "div",
           { class: "controls" },
-          // The match input starts at the keyboard and has heard nothing when the card first shows,
-          // so the page's last input (`body[data-input]`, kept by `padMenuNavigator.ts`) counts too.
-          this.input?.active === "pad" || document.body.dataset.input === "pad"
+          // The match input starts at the keyboard, or at touch on a touch-first device, and has heard
+          // nothing when the card first shows, so the page's last input (`body[data-input]`, kept by
+          // `padMenuNavigator.ts`) counts too.
+          controlsCardInput(this.input?.active ?? "keyboard", document.body.dataset.input) === "touch"
+            ? [
+                row("LEFT THUMB", "Drive: put it down anywhere on the left half and push"),
+                row("RIGHT THUMB", "Drag on the right half: sideways turns the cannon · up and down sets how far"),
+                row("FIRE", "Tap to fire · hold the putter to stream · hold the iron or driver to fill the gauge, let go when full: FLUSH! · drag while holding to nudge the ring"),
+                row("✕ CANCEL", "Let go of FIRE on it to back off a shot"),
+                row("CLUB CHIPS", "Putter · iron · driver"),
+                row("BRAKE", "Hold to brake"),
+                row("MAP", "Course map"),
+                row("MORTAR", "Call in a Mulligan Mortar (earned at 3 kills)"),
+                row("CADDIE", "Caddie on or off: it hands you the club for the target"),
+                row("TAP A CART", "Lock onto it (Beginner aim help)"),
+                row("HORN", "Honk the horn"),
+                row("❚❚", "Pause"),
+              ]
+            : controlsCardInput(this.input?.active ?? "keyboard", document.body.dataset.input) === "pad"
             ? [
                 row("LEFT STICK", "Drive"),
                 row("RIGHT STICK", "Turn the cannon · up and down sets how far"),
@@ -905,9 +972,15 @@ export class MatchScreen implements Screen {
     const view = this.view;
     if (!view || !this.render || !this.nameplates) return;
     const now = performance.now();
+    const taps = this.tapTargets;
     for (let i = 0; i < view.botCarts.length; i++) {
       const bot = sim.bots[i];
       if (bot === undefined) continue;
+      if (taps !== null) {
+        const at = view.botCarts[i]!.position;
+        if (bot.dead) taps.hide(i);
+        else taps.place(i, this.projectOnScreen, at.x, at.y, at.z, NAMEPLATE_HEIGHT);
+      }
       placeNameplate(
         this.render,
         this.nameplates,
@@ -960,9 +1033,6 @@ const BEEP = { cue: "beep", gain: 1, pan: 0 } as const;
 const FORE = { cue: "go", gain: 1, pan: 0 } as const;
 const STINGER = { cue: "stinger", gain: 0.8, pan: 0 } as const;
 const HONK = { cue: "honk", gain: 0.9, pan: 0 } as const;
-
-/** Metres above a cart's capsule centre that its plate floats. Clears the turret's club head. */
-const NAMEPLATE_HEIGHT = 2.6;
 
 /** Metres a hit marker is lifted above the impact point, so it reads over a cart, not at its wheels. */
 const HIT_MARKER_LIFT = 1.5;

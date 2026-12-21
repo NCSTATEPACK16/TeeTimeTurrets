@@ -90,13 +90,17 @@ export interface AimFeel {
   padRangeScale: number;
   /** The share of `turnToLead` and `rangeToLead` added on a tick the pad is aiming: Bogey's pull. */
   padPull: number;
+  /** Multiplies a finger's turn and distance on the touch aim half. */
+  touchScale: number;
+  /** As `padPull`, on a tick a finger is aiming. */
+  touchPull: number;
   /** From the aim to the lead: the turn, rad, and the distance, m. */
   turnToLead: number;
   rangeToLead: number;
 }
 
 export function createAimFeel(): AimFeel {
-  return { mouseScale: 1, padTurnScale: 1, padRangeScale: 1, padPull: 0, turnToLead: 0, rangeToLead: 0 };
+  return { mouseScale: 1, padTurnScale: 1, padRangeScale: 1, padPull: 0, touchScale: 1, touchPull: 0, turnToLead: 0, rangeToLead: 0 };
 }
 
 /** The focus's lead as the aim feel reads it. */
@@ -115,23 +119,30 @@ export interface FeelLead {
  * - Scratch: the pad's slowdown on a visible enemy, as it has always been (`padScale`, from
  *   `aimAssistScale`), on the turn only. Nothing else.
  * - Bogey: with the ring within `BOGEY_SLOW_M` of the focus's lead, every device's turn and distance
- *   slow toward its friction; within `BOGEY_PULL_M`, a moving pad aim is pulled toward the lead. This
- *   replaces the Scratch slowdown, which never applies on Bogey.
+ *   slow toward its friction; within `BOGEY_PULL_M`, a moving pad or finger aim is pulled toward the
+ *   lead. This replaces the Scratch slowdown, which never applies on Bogey.
  * - Beginner: none. The turret lines the shot up itself (`assist.ts`).
+ *
+ * Touch on Scratch is a finger's own, as the mouse is: the Scratch slowdown is the pad's, from before
+ * the handicap, and touch did not exist then.
  */
 export function aimFeel(handicap: Handicap, padScale: number, lead: FeelLead, out: AimFeel): AimFeel {
   out.mouseScale = 1;
   out.padTurnScale = handicap === "scratch" ? padScale : 1;
   out.padRangeScale = 1;
   out.padPull = 0;
+  out.touchScale = 1;
+  out.touchPull = 0;
   out.turnToLead = 0;
   out.rangeToLead = 0;
   if (handicap !== "bogey" || !lead.has) return out;
   out.mouseScale = slowed(BOGEY_FEEL.mouse.friction, lead.miss);
   out.padTurnScale = slowed(BOGEY_FEEL.pad.friction, lead.miss);
   out.padRangeScale = out.padTurnScale;
+  out.touchScale = slowed(BOGEY_FEEL.touch.friction, lead.miss);
   if (lead.miss < BOGEY_PULL_M) {
     out.padPull = BOGEY_FEEL.pad.pull;
+    out.touchPull = BOGEY_FEEL.touch.pull;
     out.turnToLead = lead.turn;
     out.rangeToLead = lead.range;
   }

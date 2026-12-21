@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { BallSwarm } from "../entities/BallSwarm";
 import { AimArc } from "../entities/AimArc";
 import { LeadMarks } from "../entities/LeadMarks";
+import { projectPoint } from "./projectPoint";
 import type { LeadView } from "./leadView";
 import { EffectsLayer } from "./effects";
 import { MotionTrails } from "./trails";
@@ -600,13 +601,8 @@ export class RenderScene {
    * import three. Writes into `out`: this runs once per cart per frame.
    */
   projectToScreen(x: number, y: number, z: number, out: { x: number; y: number }): boolean {
-    this.projectScratch.set(x, y, z).project(this.camera);
-    if (this.projectScratch.z > 1) return false;
-    if (Math.abs(this.projectScratch.x) > 1 || Math.abs(this.projectScratch.y) > 1) return false;
     const size = this.renderer.getSize(this.sizeScratch);
-    out.x = (this.projectScratch.x * 0.5 + 0.5) * size.x;
-    out.y = (1 - (this.projectScratch.y * 0.5 + 0.5)) * size.y;
-    return true;
+    return projectPoint(this.camera, size.x, size.y, x, y, z, this.projectScratch, out);
   }
 
   /** Chassis placement lives in `GolfClub.placeCart`; what is left here is the per-frame state. */

@@ -149,14 +149,10 @@ export class AssistHud {
     this.expireToast(nowS);
   }
 
-  /** A caddie event from the log: its toast. `pad` picks the key the off toast names. */
-  caddie(e: SimEvent, nowS: number, pad: boolean): void {
-    const text =
-      e.club !== null
-        ? `Caddie: ${e.club}, ${SHOT[e.club]}`
-        : e.amount > 0
-          ? "Caddie on"
-          : `Caddie off · ${pad ? "D-pad ↓" : "C"} brings it back`;
+  /** A caddie event from the log: its toast. `input`, the one in use, picks the control the off toast names. */
+  caddie(e: SimEvent, nowS: number, input: "keyboard" | "pad" | "touch"): void {
+    const back = input === "pad" ? "D-pad ↓" : input === "touch" ? "The CADDIE chip" : "C";
+    const text = e.club !== null ? `Caddie: ${e.club}, ${SHOT[e.club]}` : e.amount > 0 ? "Caddie on" : `Caddie off · ${back} brings it back`;
     this.toast.textContent = text;
     this.toast.hidden = false;
     // Restarted, so a pick straight after another pops again.

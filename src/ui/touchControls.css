@@ -1,0 +1,386 @@
+/*
+ * The touch controls (src/ui/touchControls.ts): the drive stick and the right thumb's buttons, in
+ * the HUD's Clubhouse Sunset stickers (src/ui/hud.css's --hud- tokens). Sizes follow the shooting
+ * spec (§5: a 124 px FIRE) and NN/g's work on children: about 2 cm for drive, FIRE and BRAKE, and
+ * never under Apple's 44 pt. CSS pixels are points on an iPhone or iPad.
+ */
+.touch-controls {
+  /* The right thumb's cluster is laid out from these. */
+  --t-edge: 12px;
+  --t-fire: 124px;
+  --t-brake: 104px;
+  --t-gap: 14px;
+  /* The chips: 48 px, over Apple's 44 pt, in a row 12 px above FIRE. */
+  --t-chip: 48px;
+  --t-chip-gap: 8px;
+  /* The minimap's outer size (hud.css: 176 px and a 4 px rim; 120 px on a phone): MAP sits beside it. */
+  --t-mini: 184px;
+  --t-safe-l: env(safe-area-inset-left, 0px);
+  --t-safe-r: env(safe-area-inset-right, 0px);
+  --t-safe-b: env(safe-area-inset-bottom, 0px);
+  --t-safe-t: env(safe-area-inset-top, 0px);
+  position: fixed;
+  inset: 0;
+  /* Over the HUD, under the pause menu and the results (#screens, 20). */
+  z-index: 15;
+  pointer-events: none;
+  /* No selection, no long-press callout, no grey tap flash, no browser pan or zoom. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  font-family: var(--hud-body);
+  color: var(--hud-ink);
+}
+.touch-controls[hidden],
+.touch-controls [hidden] {
+  display: none;
+}
+
+/* ---------- buttons ---------- */
+.touch-btn {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--hud-cream);
+  border: 4px solid var(--hud-ink);
+  box-shadow: var(--hud-shadow);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  transition:
+    transform 60ms ease-out,
+    box-shadow 60ms ease-out,
+    filter 60ms linear;
+}
+/* Pressed: pushed into the shadow. Set from the pad's state, not :active. */
+.touch-btn.is-down {
+  transform: translateY(3px) scale(0.96);
+  box-shadow: 0 1px 0 var(--hud-ink);
+  filter: brightness(0.9);
+}
+
+/* BRAKE: left of FIRE, the right thumb's second stop. */
+.touch-brake {
+  right: calc(var(--t-safe-r) + var(--t-edge) + var(--t-fire) + var(--t-gap));
+  bottom: calc(var(--t-safe-b) + var(--t-edge));
+  width: var(--t-brake);
+  height: var(--t-brake);
+  background: var(--hud-clay);
+  color: var(--hud-cream);
+  font-size: 15px;
+}
+
+/* FIRE (the spec's SWING): the right thumb's home, in the bottom-right corner, sunset orange. A ring
+   round the rim fills with the gauge and goes green while letting go would FLUSH; a shade drains off
+   it as the reload counts down. The club dock that shows these to a mouse player is hidden on touch. */
+.touch-fire {
+  --gauge: 0;
+  --reload: 0%;
+  right: calc(var(--t-safe-r) + var(--t-edge));
+  bottom: calc(var(--t-safe-b) + var(--t-edge));
+  width: var(--t-fire);
+  height: var(--t-fire);
+  overflow: hidden;
+  background: var(--hud-sunset);
+}
+.touch-fire__label {
+  position: relative;
+  font-family: var(--hud-display);
+  font-size: 28px;
+  letter-spacing: 0.02em;
+  color: var(--hud-cream);
+  -webkit-text-stroke: 5px var(--hud-ink);
+  paint-order: stroke fill;
+}
+.touch-fire__gauge {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: conic-gradient(var(--hud-sun) calc(var(--gauge) * 1turn), transparent 0);
+  -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+  mask: radial-gradient(circle closest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+  pointer-events: none;
+}
+.touch-fire.is-flush .touch-fire__gauge {
+  background: var(--hud-leaf);
+}
+.touch-fire.is-flush {
+  border-color: var(--hud-cream);
+}
+.touch-fire__reload {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--reload);
+  background: rgba(20, 32, 24, 0.5);
+  pointer-events: none;
+}
+
+/* CANCEL: while a held shot's gauge fills, up and left of FIRE, out of reach of a nudge (a 200 px
+   slide: 66° of turn). Let the FIRE finger go on it to back off. Red when the finger is over it. */
+.touch-cancel {
+  right: calc(var(--t-safe-r) + var(--t-edge) + var(--t-fire) / 2 + 130px - 36px);
+  bottom: calc(var(--t-safe-b) + var(--t-edge) + var(--t-fire) / 2 + 166px - 36px);
+  width: 72px;
+  height: 72px;
+  flex-direction: column;
+  gap: 0;
+  background: var(--hud-cream);
+  border-style: dashed;
+  font-size: 10px;
+}
+.touch-cancel__x {
+  font-size: 24px;
+  line-height: 1;
+}
+.touch-cancel.is-armed {
+  background: var(--hud-clay);
+  color: var(--hud-cream);
+  border-style: solid;
+  transform: scale(1.15);
+}
+
+/* ---------- the chips ---------- */
+/* Above FIRE, right-aligned with it: the clubs at the right end, where they never move, then the
+   caddie (Bogey and Beginner), then the mortar while one is held. A hidden chip takes no room. */
+.touch-chips {
+  position: absolute;
+  right: calc(var(--t-safe-r) + var(--t-edge));
+  bottom: calc(var(--t-safe-b) + var(--t-edge) + var(--t-fire) + 12px);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--t-chip-gap);
+  pointer-events: none;
+}
+.touch-chip {
+  position: relative;
+  pointer-events: auto;
+  touch-action: none;
+  width: var(--t-chip);
+  height: var(--t-chip);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--hud-cream);
+  border: 3px solid var(--hud-ink);
+  box-shadow: 0 3px 0 var(--hud-ink);
+  transition:
+    transform 60ms ease-out,
+    box-shadow 60ms ease-out,
+    filter 60ms linear;
+}
+.touch-chip__icon {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+.touch-chip__icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.touch-chip__label {
+  margin-top: 1px;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+/* The club in hand, or the caddie on: raised and lit. */
+.touch-chip.is-on {
+  background: var(--hud-sun);
+  transform: translateY(-3px);
+  box-shadow: 0 6px 0 var(--hud-ink);
+}
+.touch-chip--caddie.is-on {
+  background: var(--hud-leaf);
+  color: var(--hud-cream);
+}
+/* The driver until level 2: greyed, with a lock over the head. The cart refuses it. */
+.touch-chip.is-locked {
+  background: #cdc5b1;
+}
+.touch-chip.is-locked .touch-chip__icon {
+  opacity: 0.4;
+}
+.touch-chip__lock {
+  display: none;
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 15px;
+  height: 15px;
+}
+.touch-chip__lock svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.touch-chip.is-locked .touch-chip__lock {
+  display: block;
+}
+/* A Mulligan Mortar in hand: round, clay red, and breathing, since it is there to be spent. The row's
+   48 px, so the row's top stays 8 px clear of CANCEL above it. */
+.touch-chip--mortar {
+  border-radius: 50%;
+  background: var(--hud-clay);
+  color: var(--hud-cream);
+  animation: touch-mortar 1.2s ease-in-out infinite;
+}
+@keyframes touch-mortar {
+  50% {
+    box-shadow:
+      0 3px 0 var(--hud-ink),
+      0 0 0 6px rgba(200, 75, 49, 0.35);
+  }
+}
+/* Pressed: pushed into the shadow. Last, so it wins over a raised chip. */
+.touch-chip.is-down {
+  transform: translateY(2px) scale(0.95);
+  box-shadow: 0 1px 0 var(--hud-ink);
+  filter: brightness(0.9);
+}
+
+/* The screen's own buttons, out of the thumbs' way: pause and the horn top-left, the map beside the
+   minimap. 44 px, Apple's least. */
+.touch-chip--screen {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.touch-chip--screen .touch-chip__icon {
+  width: 24px;
+  height: 24px;
+}
+.touch-pause {
+  left: calc(var(--t-safe-l) + var(--t-edge));
+  top: calc(var(--t-safe-t) + var(--t-edge));
+}
+.touch-horn {
+  left: calc(var(--t-safe-l) + var(--t-edge) + 44px + 10px);
+  top: calc(var(--t-safe-t) + var(--t-edge));
+}
+.touch-map {
+  right: calc(var(--t-safe-r) + 18px + var(--t-mini) + 10px);
+  top: calc(var(--t-safe-t) + 16px);
+}
+@media (max-width: 760px), (max-height: 480px) {
+  .touch-controls {
+    --t-mini: 128px;
+  }
+}
+
+/* ---------- the HUD while touch is the input ---------- */
+/* body.touch-play (MatchScreen, while touch is the input in use): the HUD steps out of the thumbs'
+   way. The thumbs own the bottom corners and the right edge, so:
+   - health and balls go top-left, under pause and the horn, and the kill feed under them, left-aligned;
+   - the club dock goes: the chips and FIRE carry its clubs, gauge and reload. Its status line (READY,
+     RESPAWNING) moves to the bottom centre, between the thumbs;
+   - the mortar card goes (the MORTAR chip is it), and so does the key help.
+   On a phone the cards are 80%, the feed keeps its newest two lines, and the status line and the
+   caddie's toast wrap rather than run under BRAKE or the chips. */
+body.touch-play #hud-help,
+body.touch-play #hud-clubdock-row,
+body.touch-play #hud-mortar {
+  display: none;
+}
+body.touch-play #hud-combat {
+  left: calc(env(safe-area-inset-left, 0px) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + 66px);
+  bottom: auto;
+}
+body.touch-play #hud-clubdock {
+  left: 50%;
+  right: auto;
+  bottom: 12px;
+  transform: translateX(-50%);
+  align-items: center;
+}
+body.touch-play #kill-feed {
+  left: calc(env(safe-area-inset-left, 0px) + 12px);
+  right: auto;
+  top: calc(env(safe-area-inset-top, 0px) + 178px);
+  align-items: flex-start;
+}
+@media (max-width: 760px), (max-height: 480px) {
+  body.touch-play #hud-combat {
+    transform: scale(0.8);
+    transform-origin: top left;
+  }
+  body.touch-play #kill-feed {
+    top: calc(env(safe-area-inset-top, 0px) + 156px);
+  }
+  body.touch-play #kill-feed .kill-feed__line:nth-child(n + 3) {
+    display: none;
+  }
+  /* The out-of-bounds warning is the longest status: two lines between the stick and BRAKE. */
+  body.touch-play #hud-status {
+    box-sizing: border-box;
+    max-width: 300px;
+    white-space: normal;
+    text-align: center;
+  }
+  /* The longest toast ("Caddie off · The CADDIE chip brings it back") on two lines, clear of the chips. */
+  body.touch-play .caddie-toast {
+    box-sizing: border-box;
+    max-width: 250px;
+    white-space: normal;
+    text-align: center;
+    border-radius: 16px;
+  }
+}
+
+/* ---------- the drive stick ---------- */
+/* At rest, a faint ring in the bottom-left corner says where driving is. Live, it is placed by
+   transform on the spot the thumb landed, and the knob follows the thumb. */
+.touch-stick {
+  position: absolute;
+  left: calc(var(--t-safe-l) + 28px);
+  bottom: calc(var(--t-safe-b) + 28px);
+  width: 136px;
+  height: 136px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 244, 220, 0.6);
+  background: rgba(20, 32, 24, 0.24);
+  opacity: 0.45;
+  pointer-events: none;
+}
+/* On a phone the resting ring sits lower, clear of the kill feed above it. (After the rule above, so
+   it wins; .is-live below still places a live stick.) */
+@media (max-width: 760px), (max-height: 480px) {
+  .touch-stick {
+    left: calc(var(--t-safe-l) + 16px);
+    bottom: calc(var(--t-safe-b) + 12px);
+  }
+}
+.touch-stick.is-live {
+  left: 0;
+  top: 0;
+  bottom: auto;
+  opacity: 1;
+}
+.touch-stick__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--hud-cream);
+  border: 4px solid var(--hud-ink);
+  box-shadow: var(--hud-shadow);
+}

@@ -1,5 +1,6 @@
 import { GamepadSource } from "../input/GamepadSource";
 import { PAD } from "../input/gamepadMapping";
+import { touchScreen } from "../input/TouchSource";
 import { nextFocus } from "./focusNav";
 import type { FocusDirection, FocusRect } from "./focusNav";
 
@@ -17,8 +18,9 @@ import type { FocusDirection, FocusRect } from "./focusNav";
  * then. It runs on its own animation frame, reading its own `GamepadSource`, so it needs no hook
  * in any screen.
  *
- * It also keeps `document.body.dataset.input` at "pad" or "keyboard", whichever was used last,
- * for the focus ring and the glyphs (`index.html`'s `[data-input="pad"]` rules).
+ * It also keeps `document.body.dataset.input` at "pad", "keyboard" or "touch", whichever was used
+ * last, for the focus ring, the glyphs (`index.html`'s `[data-input="pad"]` rules) and the match's
+ * controls card. A finger is "touch"; a mouse button is "keyboard".
  */
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]';
@@ -30,13 +32,15 @@ const REPEAT_DELAY_S = 0.4;
 const REPEAT_EVERY_S = 0.15;
 
 /**
- * Whether this build needs a pad to play: the iOS app (Capacitor), which has no keyboard and, in
- * v1, no touch controls (spec §1). `?pad=required` asks for the same on the web, to try it.
+ * Whether this build needs a pad to play: the iOS app (Capacitor), which has no keyboard, on a device
+ * with no touch screen to play the touch controls on (shooting step 4). An iPhone or iPad plays by
+ * touch, in the app and in Safari, and a pad that speaks still takes over. `?pad=required` asks for
+ * the card anywhere, to try it.
  */
 export function padRequired(): boolean {
+  if (new URLSearchParams(window.location.search).get("pad") === "required") return true;
   const capacitor = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  if (capacitor?.isNativePlatform?.() === true) return true;
-  return new URLSearchParams(window.location.search).get("pad") === "required";
+  return capacitor?.isNativePlatform?.() === true && !touchScreen();
 }
 
 /** A button went down this frame. */
@@ -69,7 +73,9 @@ export class PadMenuNavigator {
 
   private readonly onKeyboard = (event: Event): void => {
     // Our own synthetic Esc is the pad, not the keyboard.
-    if (event.isTrusted) this.setInput("keyboard");
+    if (!event.isTrusted) return;
+    const finger = event instanceof PointerEvent && (event.pointerType === "touch" || event.pointerType === "pen");
+    this.setInput(finger ? "touch" : "keyboard");
   };
 
   start(): void {
@@ -102,7 +108,7 @@ export class PadMenuNavigator {
     if (show) this.setInput("pad");
   }
 
-  private setInput(input: "pad" | "keyboard"): void {
+  private setInput(input: "pad" | "keyboard" | "touch"): void {
     if (document.body.dataset.input !== input) document.body.dataset.input = input;
   }
 

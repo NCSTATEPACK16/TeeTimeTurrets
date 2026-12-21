@@ -24,6 +24,9 @@ import { teamOf } from "../sim/matchConfig";
  */
 
 /** Whose plate this is. Allies ignore line of sight; enemies do not. */
+/** Metres above a cart's capsule centre that its plate floats. Clears the turret's club head. */
+export const NAMEPLATE_HEIGHT = 2.6;
+
 export type PlateTeam = "ally" | "enemy";
 
 /** Which way `rig`'s plate reads to the player at `viewer`: the only friend-or-foe rule. */

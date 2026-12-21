@@ -31,7 +31,10 @@
 }
 #hud {
   position: fixed;
-  inset: 0;
+  /* Inside the screen's safe area: with viewport-fit=cover (index.html) the canvas runs under a
+     landscape iPhone's notch and home bar, and the HUD must not. Every inset is 0 on a desktop. */
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
   pointer-events: none;
   font-family: var(--hud-body);
   color: var(--hud-ink);
@@ -219,8 +222,8 @@
 /* ---------- bottom left: health, ammo, mortar ---------- */
 #hud-combat {
   position: fixed;
-  left: 20px;
-  bottom: 20px;
+  left: calc(20px + env(safe-area-inset-left, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -617,8 +620,8 @@
 /* ---------- kill feed: under the minimap, newest first ---------- */
 #kill-feed {
   position: fixed;
-  top: 214px;
-  right: 18px;
+  top: calc(214px + env(safe-area-inset-top, 0px));
+  right: calc(18px + env(safe-area-inset-right, 0px));
   pointer-events: none;
   display: flex;
   flex-direction: column;
@@ -745,8 +748,8 @@
 /* ---------- H8 minimap: top right, turns with the cart (src/ui/miniMap.ts) ---------- */
 .mini-map {
   position: fixed;
-  top: 16px;
-  right: 18px;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: calc(18px + env(safe-area-inset-right, 0px));
   width: 176px;
   height: 176px;
   border-radius: 28px;
@@ -784,7 +787,7 @@
     border-radius: 20px;
   }
   #kill-feed {
-    top: 150px;
+    top: calc(150px + env(safe-area-inset-top, 0px));
   }
 }
 
@@ -891,7 +894,7 @@
 .caddie-toast {
   position: absolute;
   left: 50%;
-  bottom: 120px;
+  bottom: calc(120px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   padding: 4px 14px 5px;
   border-radius: 999px;

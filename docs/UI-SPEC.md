@@ -79,7 +79,7 @@ and the second owns the presentation.
 | H12b | Streak and stretch callouts | none (Stage 3.5a) | 3.5 | `kill` events, clock | Through H12's banner (`BannerFeed.push`): BIRDIE/EAGLE/ALBATROSS for 2/3/4 kills within 4 s; ON THE GREEN/CLUB CHAMPION/GREEN JACKET for 3/5/8 without dying; FINAL 30 at 30 s left, when the clock also pulses orange. |
 | H14 | Team score strip | 07, 09 | 3.5 / 5 | mode scoring, `Sim.captures` | Top-centre. **Built (3.5c):** `US n — THEM m` (deaths plus strokes bled to flags), then a row of three capture-flag chips A B C (`#hud-flags`, built by `hud.ts`, empty in markup). A chip is filled in its owner's colour, grey when neutral; a fill rising from the bottom shows how far a capture leans and toward whom; it pulses while contested. Under it, `WE BLEED −1 IN 12s` / `THEY BLEED −1 IN 12s` while a side holds two. Rules in `hudState.ts`. Four dots with counts for free-for-all (09) is still Phase 5's. |
 | H18 | Capture flags on the greens | none (3.5c) | 3.5 | `captureSites`, `CaptureField.owner` | **Built.** `render/captureFlags.ts`: a `Flagstick` at three times true scale on holes 14, 10 and 9's cups, its cloth in the owner's team colour (white when neutral), a lettered card above it, and a ring on the grass at the 12 m capture radius in the same colour. |
-| H15 | Touch controls | 14 | 2 / 4 | `InputSource` | Left thumbstick ring; right cluster of BRAKE, mode toggle, CLUBSWAP, and a large FIRE. See §4. |
+| H15 | Touch controls | 14 | step 4 | `InputSource` (`TouchSource`) | **Built** (shooting step 4, 21 Dec 2026): `ui/touchControls.ts` and `.css`, a layer over the HUD and under the pause menu, drawn from `TouchPad`'s state while touch is the input. A floating stick on the left half (a faint 136 px ring at rest); in the bottom-right corner FIRE (124 px, sunset orange, the gauge round its rim and the reload as a shade), BRAKE (104 px) left of it, and CANCEL (72 px, up and left) while a gauge fills; a row of 48 px chips above FIRE (MORTAR while held, CADDIE, putter, iron, driver with its lock); ❚❚ and the horn top-left and MAP by the minimap, 44 px. Every control shows a pressed state, and a control that cannot be used now is hidden. While touch is the input the HUD moves out of the thumbs' way (`body.touch-play`). See §4. |
 | H16 | Coin balance | 11 | 3.5 | player wallet | Clubhouse only, not on-course. |
 | H19 | Mortar chip | none (3.5c) | 3.5 | `Cart.mortars` | **Built.** `#hud-mortar`, under the ammo card: `MORTAR [G]` on a pulsing red card while one is held. Ships `hidden`, so only `hud.ts` can show it; hidden again when it is spent or the cart is dead. |
 | H20 | Mortar telegraph | none (3.5c) | 3.5 | `mortarCalled` | **Built.** `render/mortarRings.ts`: a red ring of the 8 m spread where the barrage lands, with a disc that fills it over the 2 s before the first ball, seen by everyone. A falling whistle, heard from the ring (centred for the caller). A red ring on the M map for the 3 s. `INCOMING! / MOVE` through H12, once, when the player's cart is inside a ring. When the kill that earns a mortar also earns a streak callout, its second line reads `MORTAR READY [G]`. |
@@ -87,7 +87,7 @@ and the second owns the presentation.
 | H21 | Lead ring and path dots | none (shooting spec §6) | step 3 | `Sim.assist.lead`, `assist.onTarget` | **Built.** `entities/LeadMarks.ts`: on Bogey and Beginner, a gold ring on the course where the shot should land to meet the focus (Bogey: the enemy whose lead is nearest the landing ring, within 9 m; Beginner: the lock), breathing slightly, and six dots along that cart's predicted path to it (none for a cart standing still). Both turn green when a shot fired now would hit. Nothing on Scratch. Filled each frame by `ui/assistHud.ts` into `FrameView.lead`. |
 | H22 | Flight time | none (shooting spec §6) | step 3 | `Sim.assist.lead.time` | **Built.** `.lead-tag`, a gold pill over the lead ring: how long the shot takes to get there, `1.2 s`, green when it would hit. |
 | H23 | Lock marker | none (shooting spec §6) | step 3 | `Sim.assist.lock`, `.aligned` | **Built.** `.lock-marker`, Beginner only: four gold corner brackets round the locked cart, sized by distance, closing in over 0.25 s as it locks, with a pill below: `BOT 3 · 45 m · IRON` (the lead's range and the club). Green when the turret has the shot lined up. Tab or R3 moves it to the next target to the right. |
-| H24 | Caddie toast | none (shooting spec §6) | step 3 | `caddie` event | **Built.** `.caddie-toast`, low in the middle for 1.4 s: the club the caddie handed and its shot (`Caddie: iron, pitch`), or `Caddie on` / `Caddie off · C brings it back` (`D-pad ↓` on a pad). |
+| H24 | Caddie toast | none (shooting spec §6) | step 3 | `caddie` event | **Built.** `.caddie-toast`, low in the middle for 1.4 s: the club the caddie handed and its shot (`Caddie: iron, pitch`), or `Caddie on` / `Caddie off · C brings it back` (`D-pad ↓` on a pad, `The CADDIE chip` on touch). On a phone with touch it wraps onto two lines, clear of the chips. |
 
 ## 3. Screen inventory
 
@@ -101,19 +101,38 @@ and the second owns the presentation.
 
 ## 4. Input inventory
 
-Image 14 is the complete control surface, and it is the requirement list for Phase 2's
-`InputSource` interface. The touch layer arrives in Phase 4, but the interface must be written
-in Phase 2 against this list rather than against a keyboard, or the touch layer becomes a
-refactor of every input path instead of a new implementation.
+Image 14 was the requirement list for Phase 2's `InputSource` interface, and it held: the touch
+layer (shooting step 4, `BACKLOG.md` #34d) is one new class, `TouchSource`, with no change to the
+interface. Its one addition is an action, Beginner's tap on a cart (`PlayerIntent.pickTarget`).
+The control surface as built, with the shooting spec's §5 in place of image 14's mode toggle and
+CLUBSWAP (there is no swing HUD to toggle to, and the clubs are three chips):
 
-| Intent | Desktop | Touch (14) | Notes |
+| Intent | Keyboard and mouse | Touch | Pad (SN30 Pro) |
 |---|---|---|---|
-| Throttle / steer | keys | left thumbstick ring | Analogue on touch, digital on keys — the interface takes a normalised vector, not key states. |
-| Brake | key | `BRAKE` button | |
-| Turret aim | mouse | drag / auto-aim | Independent of chassis heading (`GolfClub.ts` already models this). |
-| Fire | click | large orange `FIRE` | Gated by H5. |
-| Club select | number keys | `CLUBSWAP` | |
-| Mode toggle | key | `DRIVER` button | Swing HUD ↔ Cart HUD. |
+| Drive | W A S D | floating stick, anywhere on the left half | left stick |
+| Brake | Shift | `BRAKE`, held | L2 |
+| Turn the cannon | mouse x (pointer lock) | drag on the right half, 0.0055 rad/px | right stick x |
+| Landing distance | mouse y, wheel, R / V | drag up and down on the right half, span/300 per px | right stick y |
+| Fire, hold, flush | left click, Space or F | `FIRE` (124 px): tap, or hold and let go; drag while held to nudge | R2 |
+| Back off a shot | right click | let go of `FIRE` on `✕ CANCEL`, or tap it | B |
+| Clubs | 1 2 3 | putter, iron, driver chips | d-pad ← ↑ →, L1 / R1 |
+| Caddie | C | `CADDIE` chip | d-pad ↓ |
+| Next target (Beginner) | Tab | tap the cart; Tab and R3 still cycle | R3 |
+| Mortar | G | `MORTAR` chip, while one is held | X |
+| Horn, map, pause | H, M, Esc | the horn and ❚❚ top-left, `MAP` by the minimap | Y, Select, Start |
+
+- **Which input is in use** is the one that last spoke. A touch-first device starts on touch;
+  a pad that speaks takes over, and the next touch takes back. The controls card lists the input
+  used last (`body[data-input]`).
+- **While touch is the input** (`body.touch-play`) health and balls go top-left under ❚❚ and the
+  horn, the kill feed under them, and the status line to the bottom centre; the club row, the
+  gauge and the mortar card go, since the chips and FIRE carry them. On a phone (≤ 480 px tall or
+  ≤ 760 px wide) the cards are 80%, the feed keeps two lines, and the status line and the caddie's
+  toast wrap. `npm run smoke:touch` checks that no two controls overlap and none sits under the HUD,
+  at 844×390 and 1180×820.
+- **The screen**: `viewport-fit=cover`, with the HUD, the controls and the screens inside
+  `env(safe-area-inset-*)`. During a match no pinch zoom, scroll, text selection or long-press
+  callout. Overlays taller than the screen scroll.
 
 ## 5. Modes
 

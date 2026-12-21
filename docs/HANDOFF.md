@@ -1,92 +1,96 @@
 # Handoff — next session
 
-## Pick up here (19 Dec 2026): the aim help (shooting step 3), and first to 8 in Target Range
+## Pick up here (21 Dec 2026): touch controls (shooting step 4)
 
-**Branch `claude/charming-sagan-73uk1y`, from `main` at `c3734c8` (#111). Draft PR #112 waits on
+**Branch `claude/charming-sagan-73uk1y`, from `main` at `6448eda` (#112). Draft PR #113 waits on
 the user's play-test. Do not merge it.**
 
-Merged on `main` since the last handoff (30 Nov):
-- Target Range (#107).
-- The Range Cannon, shooting steps 1–2 (#108).
-- The iOS app icon and the pad notes (#109).
-- The title's cart firing the cannon, and the menu sounds (#110).
-- iOS free drive on the iPad (#111).
+Merged on `main` since the last handoff: the aim help (shooting step 3) and first to 8 in Target
+Range (#112).
 
-**This branch adds three things:**
-
-1. **The aim help**, step 3 of the shooting redesign. The design is in
-   `docs/superpowers/specs/2026-12-14-shooting-rigs-design.md` §5–§6. What was built, and where it
-   differs from the design, is in §12, "Step 3". The reasons for the calls are in `DECISIONS.md`,
-   "The aim help".
-2. **Target Range ends when a cart reaches 8 gophers**, at the user's request on 19 Dec. See the
-   Target Range spec §6 and `DECISIONS.md`, "Target Range ends at 8 gophers".
-3. **The opt-in browser smoke (`npm run smoke`) brought up to date** (15 Dec, `29f2f94`). It
-   covers the clubhouse's texture leak, swatch to CONFIRM, the tyre purchase, the 3 key and the
-   turret camera.
+**This branch adds touch controls**, step 4 of the shooting redesign (`BACKLOG.md` #34d and #16h),
+so the game plays on an iPhone or iPad with no controller, in Safari and in the app. The design is
+`docs/superpowers/specs/2026-12-14-shooting-rigs-design.md` §5; what was built, and where it
+differs, is §12 "Step 4". The reasons for the calls are in `DECISIONS.md`, "Touch controls". The
+control surface is UI-SPEC §4 and H15, and the phone side is `docs/IOS.md` "Playing by touch".
 
 | Commit | What | Smoke check (red before green) |
 |---|---|---|
-| `29f2f94` | The browser smoke's five stale checks; the clubhouse's leak fixed. | `npm run smoke` (opt-in) |
-| `bf20fd4` | **The lead** (`sim/lead.ts`): speed and rate of turn from sim state, five secant steps against the range table's flight times, solved from where the muzzle will be at launch. The putter's times are a measured table. Nothing calls it yet for bots. | `sim/lead.test.ts`: straight misses 0.7–2.0 mm, turning 0.9–1.1 mm |
-| `1dc7a6c` | **The ring holds its spot** on the ground from the tick the gauge fills until the shot leaves; a nudge moves the spot. Every handicap. | `sim/ringHold.test.ts`: 12.2 m of driving, the ring stays within 8e-15 m |
-| `12b04fc` | **AIM HELP** in Settings and the pause menu, settings schema 4. Bogey for mouse and pad, Beginner on touch; the sim defaults to Scratch. | `app/settings.test.ts` |
-| `157b556` | **Bogey**: the focus (the enemy whose lead is nearest the ring, within 9 m), and **the draw** (`sim/draw.ts`), a = 2e/T², capped at 2.0 m/s² (Beginner 4.5). | `sim/draw.test.ts`: the hardest push is 2.0002 against a cap of 2 |
-| `ac813d3` | **Beginner**: lock-on (mouse 18°, pad 24°), next target to the right, a turret that lines up during a shot, a shot that waits up to 0.4 s for it, and spread of 0.35 × the club's wobble from a seeded stream (channel 8). | `sim/beginner.test.ts`: the same seed gives the same spread |
-| `6529067` | **The caddie**: putter under 24 m, iron under 54, driver beyond, 2 m of hysteresis, read from the lead; never a locked driver; a toast. | `sim/caddie.test.ts` |
-| `50dfda4` | **Feel, keys, pad and HUD**: Bogey slows the mouse to 70% and the pad to 45% near the lead, with a 0.07 pad pull, in place of the old pad slowdown. C or d-pad down for the caddie; Tab or R3 for the next target. HUD: the lead ring and path dots, the flight time, the lock box and the caddie toast (UI-SPEC H21–H24). | `input/aimAssist.test.ts` |
-| `d45d523` | **First to 8** in Target Range: `Match.pointsToWin` ends the match on the tick a cart gets there, with the clock left showing. `GOPHERS n/8` in the HUD, and `FIRST TO 8` at FORE!. | `sim/rangeFinish.test.ts`: over at 66.6 s of 180 |
-| docs | Spec §12, BACKLOG #16h and #20a, DECISIONS, this file. | — |
+| `18c26da` | **Aim**: `TouchSource` (an `InputSource`, `aimDevice` "touch") over the DOM-free `TouchPad`; the right half is a relative touchpad, 0.0055 rad/px and span/300 per px (iron 0.153 m, driver 0.228 m). `MatchInput` folds three sources with `mergeIntents`. Bogey's touch feel (50%, 0.12) through `aimFeel`. | `input/touchAim.test.ts` |
+| `ac8800e` | **Drive**: a floating stick on the left half, 56 px to full, 0 within 8 px, the centre trailing a thumb past the rim; BRAKE held. | `input/touchStick.test.ts` |
+| `e803e68` | **FIRE** (124 px): a tap fires; held, the putter streams and the iron and driver fill and flush on release; a drag while held nudges the ring; let go on CANCEL to back off. | `input/touchFire.test.ts` |
+| `8480b22` | **Chips** above FIRE (clubs, the locked driver shown, CADDIE, MORTAR) and the screen's buttons (❚❚, horn, MAP), each hidden when it cannot be used. | `ui/touchChips.test.ts` |
+| `ef0fdff` | **Tap a cart to lock it** on Beginner: `PlayerIntent.pickTarget`, through `copyIntent` and `holdIntent`; the sim decides. Tab and R3 still cycle. | `ui/tapTargets.test.ts` |
+| `a843da5` | **Layout**: the HUD moves for the thumbs; safe areas, `viewport-fit=cover`; no zoom, scroll, selection or callout in a match; overlays scroll; no controller needed on a touch screen; the controls card shows the input used last. | `npm run smoke:touch` (`tools/touchLayout.mjs`, opt-in) and `ui/pauseState.test.ts` |
+| `8b3cbf4` | **The course build's nearest-point scan** (`sim/spline.ts`) skips the parts of a hole that cannot be nearest, identical to the bit. A headless match start went from 17.5 s to 13 s and `npm test` from about 68 s to about 50 s. | `sim/spline.test.ts`: against the full scan on every hole |
+| `b6b9f43` | The layout smoke starts the browser while its server starts. | `npm run smoke:touch`: 13.9–15.0 s |
+| docs | Spec §12 "Step 4", BACKLOG #16h, #34d and #34f (haptics, next), UI-SPEC §4, H15 and H24, DECISIONS, IOS.md, this file. | — |
 
-**The golden is unchanged at `1406090233`** (Linux x64). The sim defaults to Scratch, the golden's
-scripted player only streams the putter (which never holds a ring), and it plays a battle.
+**The golden is unchanged at `1406090233`** (Linux x64). Touch is input and UI; the one sim field,
+`pickTarget`, defaults to no pick and only Beginner reads it; and the course's terrain is the same
+to the bit after the scan change.
 
-**Checks:** `tsc --noEmit` is clean. `npm test` passes: 158 files and 1202 tests, in
-50.9 s and 50.3 s. Timed back to back with `main` on the same container, main took 49.6 s and
-49.8 s for 152 files. Both are under the 60 s cap.
+**Checks:** `tsc --noEmit` is clean. `npm test` passes: 163 files and 1216 tests, in 46.7 s and
+50.8 s. Run back to back with `main` in the same container, `main` took 68.3 s and 68.5 s for 158
+files (and 62.7 s an hour earlier). Both branch runs are under the 60 s cap; `main` is over it
+here because this container is slower than the one that measured it at 50 s on 19 Dec, and the
+scan change is what brings it back under.
 
-**Seen in a browser** (headless Chromium, the dev server):
-- Beginner's lock box read "BOT 7 · 27 m · IRON".
-- A flight time of "1.7 s" was on the page.
-- Caddie toasts appeared.
-- Target Range showed `FIRST TO 8`, then `GOPHERS 0/8`, and ended early, 66.9 s into a 180 s
-  clock.
-- No console errors.
-- Nothing has been seen on a real GPU or by a person.
+**Seen in a browser** (headless Chromium with emulated touch, the dev server and the build):
+- Every chip worked: clubs equipped, the caddie toggled with its toast, a mortar called in and
+  its chip hid, MAP cycled, ❚❚ opened the pause menu; the pressed state showed while held.
+- A tap on a parked enemy on the drive half locked it by the next frame, and the lock held into
+  play. (Through in-page pointer events: CDP's touch events took about 135 ticks to arrive in a
+  headless run, which turns a tap into a hold.)
+- The layout at 844×390 and 1180×820, the first match's controls card listing the touch rows, and
+  the pause menu, scrolled on a phone. No console errors.
+- Nothing has been seen on a real phone, a real GPU or by a person.
 
-**Play-test list (each 60 s or less, at `?match=60`):**
-- [ ] **Scratch plays as today.** Set AIM HELP to SCRATCH in Settings. There is no lead ring, no
-      lock box and no caddie. With a pad, the turn still slows over an enemy.
-- [ ] **Bogey.** A gold ring sits ahead of a crossing cart. Put your ring on it (the aim slows as
-      you get close) and fire: shots land. The ring and its dots go green when a shot would hit.
-- [ ] **Beginner.** Point roughly at an enemy and a lock box appears ("BOT 3 · 45 m · IRON"). Tab
-      (or R3 on a pad) moves it to the next target to the right. Hold fire and the turret lines up
-      by itself.
-- [ ] **The caddie.** On Beginner, or Bogey with C pressed, let a cart drive away from you. The
-      toast names each club as it switches (putter, iron, driver).
-- [ ] **The draw.** On Bogey, fire at a crossing cart that then brakes or speeds up. A near miss
-      bends visibly toward it.
-- [ ] **The pad's slowdown still works.** On Scratch the stick slows over an enemy. On Bogey it
-      slows near the lead ring instead, and is pulled gently toward it.
-- [ ] **Target Range, first to 8.** `FIRST TO 8` shows at FORE!, and the HUD reads `GOPHERS n/8`.
-      When any cart reaches 8, the match ends at once with time left on the clock, and the results
-      come up. At `?match=60` the clock can win: in one browser run the bots reached 7, so bonk
-      gophers yourself to get there first.
+**Play-test list (each 60 s or less, at `?match=60`; Safari on the Netlify deploy preview):**
+- [ ] **Drive and aim.** Left thumb anywhere on the left half drives (the stick appears under it);
+      right thumb dragged on the right half turns the cannon, and up and down moves the ring.
+- [ ] **Tap and hold.** A tap on FIRE fires one ball. With the iron, hold FIRE: the ring round it
+      fills; let go as it turns green for `FLUSH! +1`. The putter streams while held.
+- [ ] **Cancel.** Hold FIRE with the iron, slide to ✕ CANCEL (it turns red under the finger) and
+      let go there: nothing fires, and FIRE's ring empties. The next tap fires.
+- [ ] **Chips.** Tap iron, then putter: the club changes. The driver shows a lock below level 2.
+      CADDIE turns the caddie on and off (a toast says so). ❚❚ pauses; MAP opens the map.
+- [ ] **Beginner: tap a cart.** On Beginner aim help, tap an enemy cart: the lock box jumps to it.
+- [ ] **Nothing zooms, scrolls or pops up.** Pinch, double-tap, long-press and swipe during a
+      match: the page stays put, with no magnifier or text selection.
+- [ ] **A pad still takes over.** With a pad connected, press a button mid-match: the touch
+      controls hide and the pad drives. Touch the screen: they come back.
+- [ ] **Mouse and keyboard as before** (on a computer): WASD, click to take the mouse, fire,
+      wheel, 1 2 3, C, Tab, H, M, Esc. The touch controls never show.
+- [ ] **The app from Xcode** (`npm run ios:sync`, then Run): a first match opens on CONTROLS with
+      the touch rows; GOT IT, then drive, aim and fire by touch with no controller.
 
 **Open for the user** (built to these defaults; each is in the PR):
-- Beginner is allowed everywhere, because there is no PvP yet.
-- Damage stays 1/2/3 against 8 health.
-- Bots do not lead. **The first play-test question: does Bogey make Standard bots too easy?**
-- In Target Range, is 8 the right number? Earnings are unchanged, so a shorter match pays the
-  losers less per match.
+- The cancel gesture: let go on CANCEL (the spec's drag off would back off every nudged shot).
+- A tap on the right half picks a cart on Beginner and never fires; only FIRE fires.
+- Sizes on small phones: FIRE 124 pt (2.1 cm on an iPhone), BRAKE 104 pt (1.7 cm), chips 48 pt,
+  edge buttons 44 pt; laid out for 844×390 and up.
+- Is Beginner the right touch default for older players?
 
 **Next.**
 1. The play-test, then the user's call on merging the draft PR.
-2. Step 4, the touch layer (#34d). Touch's numbers already sit beside the others:
-   - `BEGINNER_TUNING.touch` in `sim/handicap.ts`: 28°, 3.5 rad/s.
-   - `BOGEY_FEEL.touch` in `input/aimAssist.ts`: 50%, 0.12.
-   `PlayerIntent.aimDevice` already carries `"touch"`.
-3. If Bogey proves too easy, Tough bots could lead with `solveLead`. It reads only sim state.
-4. Range Cannon refinement (#16i).
+2. Haptics (#34f): the app only, through Capacitor Haptics; Safari on iOS has no Vibration API.
+3. The device questions in `docs/IOS.md`, now with two for touch.
+4. If Bogey proves too easy, Tough bots could lead with `solveLead`.
+5. Range Cannon refinement (#16i).
+
+---
+
+## Earlier: the aim help and first to 8 (19 Dec, merged as #112)
+
+- **The aim help**, shooting step 3: AIM HELP (Scratch, Bogey, Beginner) in Settings and the pause
+  menu; the lead solved in the sim (`sim/lead.ts`); the ring holding its spot during a shot;
+  Bogey's focus, slowdown and draw (`sim/draw.ts`); Beginner's lock-on, Tab or R3, a turret that
+  lines up and seeded spread; the caddie on C or d-pad down; the HUD (UI-SPEC H21–H24). Spec §12
+  "Step 3"; DECISIONS "The aim help". Bots do not lead.
+- **Target Range ends when a cart reaches 8 gophers**, with the clock left showing.
+- **The opt-in browser smoke (`npm run smoke`)** brought up to date, and the clubhouse's texture
+  leak fixed.
 
 ---
 
