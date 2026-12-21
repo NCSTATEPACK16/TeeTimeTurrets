@@ -389,10 +389,77 @@ still step 4. `docs/DECISIONS.md` "The aim help" has the reasons for the calls b
 - **No help in Target Range**, where nobody can be hurt. The gophers are not targets.
 - **The golden** did not move. The sim defaults to Scratch, and the golden's scripted player only
   streams the putter, which never holds a ring. It was re-run on Linux x64 at every slice.
-- **Not built:** the touch layer and touch's numbers, which are step 4. Bots do not lead.
-  Handicaps are not shown by players' names, because there is no PvP yet.
+- **Not built:** the touch layer and touch's numbers, which are step 4 (built since: below). Bots
+  do not lead. Handicaps are not shown by players' names, because there is no PvP yet.
 - **Smoke checks:** `lead.test.ts`, `ringHold.test.ts`, `app/settings.test.ts`, `draw.test.ts`,
   `beginner.test.ts`, `caddie.test.ts` and `input/aimAssist.test.ts`.
+
+### Step 4, touch (21 Dec 2026)
+
+§9 step 4: an iPhone or iPad plays with no controller, in Safari and in the app. Touch is input
+and UI only: the sim gained one intent field, for Beginner's tap on a cart. `docs/DECISIONS.md`
+"Touch controls" has the reasons for the calls below, and UI-SPEC §4 the control surface.
+
+- **The source.** `TouchSource` (`src/input/TouchSource.ts`) is a third `InputSource`, beside the
+  keyboard and mouse and the pad, with `aimDevice` "touch". It forwards pointer events to
+  `TouchPad` (`src/input/touchPad.ts`), which holds the state and is DOM-free, so node tests drive
+  it. `MatchInput` folds the three with `mergeIntents`, a pure function. With touch idle, keys and
+  the pad come out exactly as before. A touch-first device (`(pointer: coarse)`) starts on touch,
+  and a pad that speaks takes over, as the pad already did from the keyboard.
+- **Drive** is a floating stick on the left half. It is centred where the thumb lands: full at
+  56 px, and exactly 0 within 8 px, since a resting thumb rolls and the cart's throttle spool
+  restarts whenever the throttle touches 0. A thumb pushed past the rim drags the centre behind it.
+  **BRAKE** (104 px) is held, left of FIRE.
+- **Aim** is the right half, a relative touchpad: 0.0055 rad a pixel sideways, and up farther by
+  the club's aimable span / 300 a pixel. The span is `clubRange(club).max - min`, which is the
+  prototype's `hi - lo`: 46 m for the iron (0.153 m a pixel) and 68.4 m for the driver (0.228 m).
+  On Bogey a finger slows to 50% on the lead and is pulled 0.12 toward it (`aimFeel`). Scratch is
+  the finger's own, as the mouse is.
+- **FIRE** is 124 px, sunset orange, in the bottom-right corner. A tap fires, even a press and
+  lift inside one tick. Held, the putter streams, and the iron and driver fill the gauge and fire
+  on release, with FLUSH. A ring round FIRE's rim carries the gauge (green while letting go would
+  flush), and a shade drains off it with the reload. A drag while holding nudges the held ring at
+  the aim half's rates.
+- **CANCEL** is not §5's drag off the button: that would back off every shot whose ring was nudged.
+  It is a 72 px target up and left of FIRE, shown while a gauge fills: let the FIRE finger go on
+  it, or tap it with another finger. The browser taking the finger back, or the window losing
+  focus, backs a held shot off rather than firing it.
+- **Chips**, in a row above FIRE: putter, iron and driver (the driver shown with a lock below level
+  2, which the cart refuses, as it refuses the 3 key); CADDIE on Bogey and Beginner, outside Target
+  Range; MORTAR only while one is held in a live match. Pause and the horn sit top-left and MAP
+  beside the minimap, at 44 px. Every control shows a pressed state, from the pad's state rather
+  than `:active`. A control that cannot be used now is hidden: the stick, BRAKE and FIRE in the
+  countdown and while the cart is out.
+- **Tap a cart to lock it**, on Beginner (§5's "tap the target"). `PlayerIntent.pickTarget` names
+  the rig a tap landed on, or `NO_PICK`; it goes through `copyIntent` and the countdown's
+  `holdIntent`. The sim decides: an enemy, alive, in sight, within the 60° a lock is held, with a
+  lead. The UI only names the cart (`src/ui/tapTargets.ts`: a capsule from the cart up to its
+  nameplate, 1.4 m round and never under 28 px). A tap counts on either half; only FIRE fires.
+  Tab and R3 still cycle.
+- **Layout.** The HUD steps out of the thumbs' way while touch is the input (`body.touch-play`):
+  health and balls go top-left under pause and the horn, the kill feed under them, and the club
+  dock's status line to the bottom centre. The chips and FIRE carry the club row, the gauge and the
+  mortar card, which go. On a phone the cards are 80%, the feed keeps two lines, and the longest
+  status line and caddie toast wrap. `viewport-fit=cover`, and the HUD, the controls and the
+  screens keep to `env(safe-area-inset-*)`. During a match nothing zooms (Safari's gesture events
+  are cancelled, since iOS ignores `user-scalable`), scrolls, selects or pops a long-press callout.
+  The overlays scroll when taller than the screen, which a landscape phone made the controls card
+  and the pause menu.
+- **The controller card** shows only in the app on a device without a touch screen, or with
+  `?pad=required`. The controls card lists the touch controls when touch was used last; the
+  page's last input (`body[data-input]`, now "touch" after a finger) decides.
+- **Sizes**, as built: FIRE 124 pt (2.1 cm on an iPhone, 2.4 cm on an iPad), the stick's ring
+  136 pt (2.3 cm) and the whole left half to drive on, BRAKE 104 pt (1.7 cm; 2.0 cm on an iPad),
+  chips 48 pt, the screen buttons 44 pt.
+- **Also in this step:** the course build's nearest-point scan (`src/sim/spline.ts`) skips the
+  parts of a hole that cannot be nearest, with results identical to the bit. It was 8 of the 17 s a
+  headless match took to start; a match now starts in about 13 s headless, and `npm test` fell
+  from about 68 s to about 50 s in the same container.
+- **Not built:** haptics (next), gyro aim (§11). The handicap numbers did not change.
+- **Smoke checks:** `input/touchAim.test.ts`, `input/touchStick.test.ts`, `input/touchFire.test.ts`,
+  `ui/touchChips.test.ts`, `ui/tapTargets.test.ts`, `ui/pauseState.test.ts`, `sim/spline.test.ts`,
+  and `npm run smoke:touch` (`tools/touchLayout.mjs`, opt-in): a headless load at 844×390 and
+  1180×820 with no two controls overlapping and none under the HUD.
 
 ### Sources
 

@@ -728,7 +728,7 @@ Rendering cost is controlled by Low, Medium and High presets, and each is plain 
 
 ### iOS and gamepad (user, 2026-11-07)
 
-The iOS build is a Capacitor wrapper around the same Vite build, aimed at Pro iPhones and M-series iPads. v1 needs a controller, and the test pad is an 8BitDo SN30 Pro. Aim on the pad is twin-stick rate aim with aim assist. The assist lives in the input layer and only scales `aimDelta`, so the sim, the bots and the golden never see it. Rendering is uncapped at 120 Hz on ProMotion, and a governor drops to 60 when frames run long. This refines "Quality presets, desktop first" above: the phone target is no longer "later". It is Stage 4b. Of the user's cross-game asset-pipeline note, this repo adopts KTX2 textures, a CI size budget, a headless Blender CLI and one menu HDRI, and does not adopt GIS terrain or PBR-realism props. Detail: `docs/superpowers/specs/2026-11-07-ios-gamepad-and-asset-adoption-design.md`.
+The iOS build is a Capacitor wrapper around the same Vite build, aimed at Pro iPhones and M-series iPads. v1 needs a controller (no longer, since 21 Dec 2026: a touch screen plays with the touch controls; see "Touch controls" below), and the test pad is an 8BitDo SN30 Pro. Aim on the pad is twin-stick rate aim with aim assist. The assist lives in the input layer and only scales `aimDelta`, so the sim, the bots and the golden never see it. Rendering is uncapped at 120 Hz on ProMotion, and a governor drops to 60 when frames run long. This refines "Quality presets, desktop first" above: the phone target is no longer "later". It is Stage 4b. Of the user's cross-game asset-pipeline note, this repo adopts KTX2 textures, a CI size budget, a headless Blender CLI and one menu HDRI, and does not adopt GIS terrain or PBR-realism props. Detail: `docs/superpowers/specs/2026-11-07-ios-gamepad-and-asset-adoption-design.md`.
 
 ### Claude of Tanks: what came in, and the rule for anything more
 
@@ -1005,3 +1005,70 @@ three minutes, so it plays faster. Spec: `superpowers/specs/2026-11-30-target-ra
   the time showing, so a finish at 1:52 reads as a finish and not as time running out.
 - **Said on screen**: `GOPHERS n/8` in the HUD, and `FIRST TO 8` on the banner at FORE!.
 
+
+## Touch controls: shooting step 4 (21 Dec 2026)
+
+The user's goal for step 4 (`superpowers/specs/2026-12-14-shooting-rigs-design.md` §5, §9; the
+build is §12 "Step 4") set the numbers: 0.0055 rad a pixel, range/300 a pixel, a 124 px FIRE in
+sunset orange, targets of at least 44 pt and about 2 cm for drive, FIRE and brake. The calls made
+in building it:
+
+- **"Range/300" is the club's aimable span over 300.** The prototype adds −dy/300 to a distance
+  counted in fractions of the range, then multiplies by `hi - lo`. Here that span is
+  `clubRange(club).max - min`: 0.153 m a pixel for the iron and 0.228 m for the driver.
+- **Cancel is a place to let go, not a drag off the button.** §5 says drag off. But FIRE held and
+  dragged nudges the ring, so a drag off would back off every nudged shot. CANCEL sits about 210 px
+  from FIRE's centre, a slide worth 66° of turn that no nudge reaches, shows only while a gauge
+  fills, and turns red under the finger. A second finger's tap on it backs off too.
+- **Only FIRE fires.** A tap on either half picks a cart on Beginner and does nothing else. The
+  prototype's question, whether a tap on the right half fires, is open below with this default.
+- **The stick floats and trails.** It is centred where the thumb lands, so there is no ring to find
+  by feel. It is full at 56 px and exactly 0 within 8 px: a resting thumb rolls, and the cart's
+  throttle spool restarts whenever the throttle touches 0. A thumb past the rim drags the centre
+  along, so turning back answers within one rim.
+- **Scratch touch is the finger's own**, as Scratch's mouse is. Bogey's touch feel is the step-3
+  numbers already defined for it (50% on the lead, a 0.12 pull) through `aimFeel`. Beginner's touch
+  cone and turret speed (28°, 3.5 rad/s) were defined in step 3 and now take effect. No handicap
+  number changed.
+- **The sim decides a tap's lock.** The UI names the cart under the finger: a capsule from the cart
+  up to its nameplate, 1.4 m round and never under 28 px, so the cart and its plate are both the
+  target. The sim accepts it only for an enemy, alive, in sight, within the 60° a lock is held,
+  with a lead. The index is checked, not trusted, so a server can run the same rule.
+- **Hidden when unusable, except the locked driver.** The stick, BRAKE and FIRE hide in the
+  countdown and while the cart is out; CADDIE on Scratch and in Target Range; MORTAR unless one is
+  held in a live match. The driver chip stays, greyed with a lock, below level 2, so the player
+  knows it is coming. The cart refuses it, as it refuses the 3 key.
+- **Pause, the horn and the map are the screen's, not the cart's.** They act dead or alive, so
+  they are menu edges, like the pad's Start, Y and Select, not intent fields.
+- **A touch screen is enough to play.** The "Connect a controller" card shows only in the app on
+  a device without one, or with `?pad=required`. A pad that speaks takes over; the next touch
+  takes back.
+- **The card lists the input used last.** It shows as a first match starts, before the match's own
+  input has heard anything, so the page's record decides (`body[data-input]`, now "touch" after a
+  finger's pointerdown). Only when the page has heard nothing does the device's guess count: an
+  iPad driven by a pad on the menus gets the pad's card.
+- **The HUD moves for the thumbs rather than shrinking under them.** Health and balls go top-left,
+  the feed under them, the status line to the bottom centre; the club row, the gauge and the
+  mortar card go, since the chips and FIRE carry them. A layout smoke (`npm run smoke:touch`)
+  holds it: no two controls overlap and none sits under the HUD, at 844×390 and 1180×820, with
+  the HUD at its fullest. Red on the old layout with 20 collisions.
+- **Overlays scroll.** On a landscape phone the first match's controls card was taller than the
+  screen, centred off both ends with GOT IT out of reach, and the pause menu the same. Auto
+  margins now centre a panel that fits and let one that does not start at the top.
+- **Safari's pinch is cancelled through its gesture events**, since iOS ignores `user-scalable`
+  for access. With `touch-action: none` on the canvas and the controls, `user-select` and
+  `-webkit-touch-callout` off in a match, and no overscroll, nothing zooms, scrolls, selects or
+  pops a callout during play. The menus outside a match keep pinch zoom.
+- **The course build's nearest-point scan prunes, with identical results.** Measured, it was 8 of
+  the 17 s a headless match took to start, the biggest single cost in the slowest tests, and the
+  reason the layout smoke ran 22 s against a 15 s budget. It now skips the parts of a hole that
+  cannot be nearest and scans the rest in the old order with the old arithmetic: 2.4 million
+  values matched the old code to the bit, and the golden did not move. `npm test` went from about
+  68 s to about 50 s in the same container. Not touch, but it is what a phone waits on at PLAY.
+- **Open, built to these defaults for the user to judge:**
+  - The cancel gesture: let go on CANCEL.
+  - A tap on the right half: picks a cart on Beginner, never fires.
+  - Sizes and placement on small phones: FIRE 124 pt (2.1 cm on an iPhone), BRAKE 104 pt
+    (1.7 cm), chips 48 pt, the edge buttons 44 pt, laid out for 844×390 and up.
+  - Beginner as the touch default for older players.
+  - Haptics are next (`BACKLOG.md` #34f).

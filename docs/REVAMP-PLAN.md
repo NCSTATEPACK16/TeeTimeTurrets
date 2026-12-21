@@ -209,7 +209,7 @@ Stage 4 follows 3.5c. Stage 5 keeps whatever 3.5b does not absorb.
 The full spec is `docs/superpowers/specs/2026-11-07-ios-gamepad-and-asset-adoption-design.md`. It is a set of user decisions; do not relitigate them. In short:
 - **`GamepadSource`**, using the "shooter" layout on the 8BitDo SN30 Pro: R2 fires, L2 brakes, B cancels, L1/R1 cycle clubs, the D-pad picks a club directly, Select opens the map and Start pauses. The right stick aims at a rate with aim assist, and the assist only scales `aimDelta` in the input layer.
 - **Full controller navigation on every DOM screen**, with glyphs that follow the last input used. Pointer-lock pause applies to keyboard and mouse only.
-- **Capacitor iOS shell** for TestFlight (Pro iPhones and M-series iPads). It needs a controller in v1. Rendering is uncapped at 120 Hz, with a governor that drops to 60.
+- **Capacitor iOS shell** for TestFlight (Pro iPhones and M-series iPads). It needed a controller in v1; since shooting step 4 (21 Dec 2026) a touch screen plays without one. Rendering is uncapped at 120 Hz, with a governor that drops to 60.
 - **Assets:** KTX2 terrain textures (before Stage 5 wires them), a CI size budget (`docs/ASSET_BUDGETS.md`), then a headless Blender CLI and one CC0 HDRI for the menus.
 
 ### Stage 5: environment

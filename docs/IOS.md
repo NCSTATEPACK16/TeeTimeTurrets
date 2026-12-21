@@ -5,8 +5,10 @@ project is `ios/`, generated on 28 Nov 2026 by `cap add ios` with Capacitor 8.6.
 Package Manager, so CocoaPods is not needed. The web build is copied into it by `cap sync` and is
 not committed (`ios/.gitignore`).
 
-v1 needs a game controller: there are no touch controls yet (`BACKLOG.md` #34d). With none
-connected, the app shows a "Connect a controller" card until a pad sends input.
+An iPhone or iPad plays by touch, in the app as in Safari (shooting step 4, `BACKLOG.md` #34d):
+no controller is needed. A paired pad still works, and takes over as soon as it sends input; the
+next touch takes back. The "Connect a controller" card now shows only in the app on a device with
+no touch screen (or on the web with `?pad=required`, to try it).
 
 ## What was built here, and what was not checked
 
@@ -46,13 +48,33 @@ signed into Xcode, and for TestFlight a paid Apple Developer Program membership.
 5. Plug in the iPhone (or pick it over Wi-Fi), choose it as the run destination, and press Run.
    The first run asks you to trust the developer profile on the phone: **Settings › General ›
    VPN & Device Management**.
-6. Pair the 8BitDo SN30 Pro in **Settings › Bluetooth**, using the pairing mode its manual gives
-   for Apple devices. 8BitDo lists Apple support from iOS and iPadOS 16.3. Open the game and press
-   any button: a page sees a controller only after one of its buttons is pressed.
+6. Optional, for the pad: pair the 8BitDo SN30 Pro in **Settings › Bluetooth**, using the pairing
+   mode its manual gives for Apple devices. 8BitDo lists Apple support from iOS and iPadOS 16.3.
+   Open the game and press any button: a page sees a controller only after one of its buttons is
+   pressed. Without one, play by touch.
 
 After any change to the game: `npm run ios:sync`, then Run again in Xcode. The app keeps the build
 it was last synced with, so a change on `main`, the Range Cannon included, reaches it on the
 first sync after the pull.
+
+## Playing by touch
+
+The game shows its touch controls from the start on an iPhone or iPad. A first match opens on a
+CONTROLS card listing them; GOT IT dismisses it.
+
+| Control | In a match |
+|---|---|
+| Left thumb, anywhere on the left half | Drive: the stick is centred where the thumb lands. Push up for throttle, sideways to steer. |
+| BRAKE (right thumb, left of FIRE) | Hold to brake. |
+| Right thumb, dragged on the right half | Side to side turns the cannon. Up and down moves the landing ring farther or closer. |
+| FIRE (orange, bottom right) | A tap is one shot. Held, the putter streams, and the iron and driver fill the gauge round FIRE's rim: let go as it turns green for a FLUSH (+1 damage). Drag while holding to nudge the ring. |
+| ✕ CANCEL (up and left of FIRE, while a gauge fills) | Let go of FIRE on it to back off the shot. |
+| Chips above FIRE | Putter, iron, driver (locked until level 2); CADDIE on or off; MORTAR when one is earned (3 kills). |
+| Tap a cart | On Beginner aim help, locks onto it. |
+| ❚❚ and the horn (top left), MAP (by the minimap) | Pause, horn, course map. |
+
+Nothing zooms, scrolls or pops a callout during a match; the menus scroll where they are taller
+than the screen.
 
 ## Playing on the controller
 
@@ -141,8 +163,8 @@ One more setting matters for the controller, and it is Capacitor's default rathe
 key. The bridge focuses the web view when it appears: `CAPBridgeViewController.viewDidAppear`
 makes it first responder unless `initialFocus` is set to false. A WKWebView app can get no pad
 input until its web view is first responder: WebKit bug 269292 reports exactly that, and Safari
-avoids it by focusing its tab. Leave `initialFocus` alone. Turned off, a player with only a pad
-would see the "Connect a controller" card until they touched the screen.
+avoids it by focusing its tab. Leave `initialFocus` alone. Turned off, a paired pad would do
+nothing until the player touched the screen.
 
 ## To verify on the device (spec §6)
 
@@ -157,6 +179,8 @@ Fill these in on the first run. They decide whether a native controller plugin i
 | Range Cannon on the pad: does a tap of R2 fire at once, does holding R2 fill the gauge with the iron and driver, and does the right stick's up and down move the landing ring? | Open. |
 | Does the game reach 120 Hz on a Pro iPhone, and when does the governor drop to 60 in a 3-minute match? The app has no URL bar, so measure in Safari on the same phone with `?perf&match=180`: the overlay's `frame` line and its `rate` line (`uncapped` or `locked60`). | Open. |
 | Does `toktx` install on the Mac? | Open (Stage 4b slice 5). |
+| Touch in the app: does the left thumb drive, the right thumb aim, FIRE fire and flush, CANCEL back off, and every chip work, with no zoom, scroll or callout? | Open (step 4; seen only in headless Chromium). |
+| Touch with the notch and the home bar: does every control and the HUD sit inside the safe area in landscape, both ways round? | Open. |
 
 One thing to know about 120 Hz: whether WKWebView's `requestAnimationFrame` runs at 120 Hz inside
 an app also depends on iOS. If the perf overlay's frame time never drops below 16.7 ms on a Pro
