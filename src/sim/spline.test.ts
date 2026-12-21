@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createNearestPoint, createSpline } from "./spline";
+import { authoredCourse } from "./authoredCourse";
+import { fixedHoleSpec } from "./course";
 import type { Vec2 } from "./course";
+import { mulberry32 } from "./rng";
 
 /**
  * Unevenly spaced on purpose: a tight cluster followed by a long run is exactly the
@@ -159,5 +162,48 @@ describe("createSpline", () => {
       expect(Number.isFinite(p.x)).toBe(true);
       expect(Number.isFinite(p.z)).toBe(true);
     }
+  });
+
+  /**
+   * nearestInto skips the chunks of the polyline that cannot hold the nearest point. One chunk the
+   * length of the whole polyline skips nothing: that is the scan of every segment, which the pruned
+   * scan must match to the bit, ties and all, or the terrain built on it moves.
+   */
+  it("finds what a scan of every segment finds, to the bit, on every hole of the course", () => {
+    const random = mulberry32(7);
+    const pruned = createNearestPoint();
+    const full = createNearestPoint();
+    let compared = 0;
+    for (const spec of [...authoredCourse(2026).holes, fixedHoleSpec(), { control: ADVERSARIAL }]) {
+      const fast = createSpline(spec.control);
+      const every = createSpline(spec.control, 0.5, Number.MAX_SAFE_INTEGER);
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (const p of spec.control) {
+        minX = Math.min(minX, p.x);
+        maxX = Math.max(maxX, p.x);
+        minZ = Math.min(minZ, p.z);
+        maxZ = Math.max(maxZ, p.z);
+      }
+      const probes: Vec2[] = [...spec.control];
+      // On the curve, where the nearest is a tie between two segments' shared end.
+      for (let i = 0; i <= 200; i++) probes.push(every.pointAt(i / 200));
+      // Round it, out to 300 m, where the terrain blends one hole into the next.
+      for (let i = 0; i < 3000; i++) {
+        probes.push({ x: minX - 300 + random() * (maxX - minX + 600), z: minZ - 300 + random() * (maxZ - minZ + 600) });
+      }
+      for (const p of probes) {
+        fast.nearestInto(p.x, p.z, pruned);
+        every.nearestInto(p.x, p.z, full);
+        if (!Object.is(pruned.distance, full.distance) || !Object.is(pruned.t, full.t)) {
+          expect({ at: p, pruned: { ...pruned } }).toEqual({ at: p, pruned: { ...full } });
+        }
+        compared++;
+      }
+    }
+    // 18 holes, the fixed hole and the adversarial curve.
+    expect(compared).toBeGreaterThan(20 * 3000);
   });
 });
