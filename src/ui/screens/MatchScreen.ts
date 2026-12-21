@@ -31,7 +31,7 @@ import { KillFeed, drawKillFeed } from "../killFeed";
 import { DamageIndicators, FLUSH_LABEL, damageScreenAngle, hitLabel, killLabel, lowHpIntensity } from "../hitFeedback";
 import { gameAudio } from "../../audio/audioEngine";
 import { cueFor, heartbeatInterval } from "../../audio/audioDirector";
-import { PauseState } from "../pauseState";
+import { PauseState, controlsCardInput } from "../pauseState";
 import { CourseMap } from "../courseMap";
 import type { MapMarker } from "../courseMap";
 import { MiniMap } from "../miniMap";
@@ -312,6 +312,8 @@ export class MatchScreen implements Screen {
     this.input.touch.pad.picker = (x, y) => tapTargets.pick(x, y);
     this.touchControls = new TouchControls(document.body);
     this.input.touch.attach(this.touchControls.root);
+    // No selection or long-press callout while the match is up (index.html's body.in-match).
+    document.body.classList.add("in-match");
     this.settings = { ...this.options.settings };
     this.input.sensitivity = this.settings.sensitivity;
     this.pause = new PauseState({ showControls: !this.settings.seenControls });
@@ -527,7 +529,7 @@ export class MatchScreen implements Screen {
     this.input = null;
     this.touchControls?.dispose();
     this.touchControls = null;
-    document.body.classList.remove("touch-play");
+    document.body.classList.remove("touch-play", "in-match");
     this.nameplates?.dispose();
     this.nameplates = null;
     this.tapTargets = null;
@@ -855,15 +857,31 @@ export class MatchScreen implements Screen {
     const row = (keys: string, action: string): HTMLElement =>
       el("div", { class: "controls__row" }, [el("span", { class: "controls__keys", text: keys }), el("span", { text: action })]);
     return el("div", { class: "screen screen--scrim match-overlay" }, [
-      el("div", { class: "panel match-overlay__panel" }, [
+      el("div", { class: "panel match-overlay__panel match-overlay__panel--controls" }, [
         el("h1", { class: "match-overlay__title", text: "CONTROLS" }),
         // The labels of whichever input was used last: key names, or the SN30 Pro's own letters.
         el(
           "div",
           { class: "controls" },
-          // The match input starts at the keyboard and has heard nothing when the card first shows,
-          // so the page's last input (`body[data-input]`, kept by `padMenuNavigator.ts`) counts too.
-          this.input?.active === "pad" || document.body.dataset.input === "pad"
+          // The match input starts at the keyboard, or at touch on a touch-first device, and has heard
+          // nothing when the card first shows, so the page's last input (`body[data-input]`, kept by
+          // `padMenuNavigator.ts`) counts too.
+          controlsCardInput(this.input?.active ?? "keyboard", document.body.dataset.input) === "touch"
+            ? [
+                row("LEFT THUMB", "Drive: put it down anywhere on the left half and push"),
+                row("RIGHT THUMB", "Drag on the right half: sideways turns the cannon · up and down sets how far"),
+                row("FIRE", "Tap to fire · hold the putter to stream · hold the iron or driver to fill the gauge, let go when full: FLUSH! · drag while holding to nudge the ring"),
+                row("✕ CANCEL", "Let go of FIRE on it to back off a shot"),
+                row("CLUB CHIPS", "Putter · iron · driver"),
+                row("BRAKE", "Hold to brake"),
+                row("MAP", "Course map"),
+                row("MORTAR", "Call in a Mulligan Mortar (earned at 3 kills)"),
+                row("CADDIE", "Caddie on or off: it hands you the club for the target"),
+                row("TAP A CART", "Lock onto it (Beginner aim help)"),
+                row("HORN", "Honk the horn"),
+                row("❚❚", "Pause"),
+              ]
+            : controlsCardInput(this.input?.active ?? "keyboard", document.body.dataset.input) === "pad"
             ? [
                 row("LEFT STICK", "Drive"),
                 row("RIGHT STICK", "Turn the cannon · up and down sets how far"),

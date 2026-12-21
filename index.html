@@ -2,7 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: the game runs under a landscape iPhone's notch and home bar; the HUD, the
+         touch controls and the screens keep to env(safe-area-inset-*). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>TeeTimeTurrets</title>
     <!-- Inline so there is no asset to fetch (and no 404 in the console): a golf ball over the
          tee-green of the course. Data URI keeps the zero-external-asset rule intact. -->
@@ -40,7 +42,12 @@
         --track-letter: 0.06em;
       }
 
-      html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+      html, body { margin: 0; height: 100%; background: #111; overflow: hidden; overscroll-behavior: none; }
+      /* iOS Safari inflates text in landscape unless told not to: the HUD is laid out in px. */
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      /* During a match (MatchScreen, body.in-match): a long press selects nothing and shows no callout,
+         whatever it lands on. The pause menu has sliders and dropdowns only, which still work. */
+      body.in-match { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       #app { position: fixed; inset: 0; }
       /* No browser pan or zoom on the game's canvas: a finger on it is the touch controls' (TouchSource). */
       canvas { display: block; touch-action: none; }
@@ -49,7 +56,11 @@
          markup has the same lifetime as its scene. That is the Phase 1.75 disposal rule applied
          to the DOM as well as to GPU resources -- markup parked in index.html would outlive the
          screen that owns it and quietly accumulate listeners. */
-      #screens { position: fixed; inset: 0; z-index: 20; }
+      /* Inside the safe area, so no menu sits under a notch; the canvas behind runs edge to edge. */
+      #screens {
+        position: fixed; z-index: 20;
+        inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      }
       #screens:empty { pointer-events: none; }
       
       #connect-controller {
@@ -115,7 +126,12 @@
         color: inherit; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2);
         border-radius: 4px;
       }
-      .settings-screen, .match-overlay { align-items: center; justify-content: center; z-index: 30; }
+      /* Taller than the screen (a landscape phone): the overlay scrolls, and the panel's auto margins
+         centre it when it fits and give way to the top when it does not. align-items: center alone
+         would push the panel's top, and its bottom's buttons, off the screen and out of reach. */
+      .settings-screen, .match-overlay {
+        align-items: center; justify-content: center; z-index: 30; overflow-y: auto; overscroll-behavior: contain;
+      }
       /* statusCard.ts: loading and failure, over everything, the connect card included. */
       .status-card { position: fixed; z-index: 2100; }
       .status-card__detail {
@@ -123,7 +139,7 @@
         background: rgba(0, 0, 0, 0.35); font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap;
         word-break: break-word; letter-spacing: 0;
       }
-      .settings-screen__panel, .match-overlay__panel { width: min(440px, calc(100vw - 32px)); }
+      .settings-screen__panel, .match-overlay__panel { width: min(440px, calc(100vw - 32px)); margin: auto; }
       .settings-screen__title, .match-overlay__title { margin: 0 0 4px; font-size: 26px; letter-spacing: 0.12em; }
       .match-overlay__actions { display: flex; gap: 10px; }
       .match-overlay__actions .btn { flex: 1; }
@@ -132,6 +148,14 @@
       .controls { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; font-size: 14px; }
       .controls__row { display: grid; grid-template-columns: 120px 1fr; gap: 12px; }
       .controls__keys { color: var(--accent); font-weight: 700; }
+      /* A landscape phone: the controls card goes wide and tight, and GOT IT stays in reach while the
+         rest scrolls under it. */
+      @media (max-height: 480px) {
+        .match-overlay__panel--controls { width: min(640px, calc(100vw - 32px)); padding: 14px 20px; }
+        .match-overlay__panel--controls .controls { gap: 4px; margin-top: 8px; font-size: 13px; }
+        .match-overlay__panel--controls .match-overlay__note { margin: 8px 0 10px; }
+        .match-overlay__panel--controls > .btn--wide { position: sticky; bottom: 8px; }
+      }
       
 
       /* H8, the course map. Centred rather than full-bleed: the round keeps running underneath and
@@ -466,7 +490,8 @@
         B cancel &middot; Start pause</span>
       </div>
     </div>
-    <!-- Stage 4b: the iOS app needs a controller. padMenuNavigator.ts shows this until a pad sends input. -->
+    <!-- Shown only where a pad is needed to play (padMenuNavigator.ts's padRequired): ?pad=required, or the
+         app on a device with no touch screen. A touch screen plays with the touch controls. -->
     <div id="connect-controller" hidden>
       <div class="connect-controller__panel">
         <h1>Connect a controller</h1>

@@ -44,3 +44,15 @@ export class PauseState {
     if (this.panel === "controls") this.panel = "none";
   }
 }
+
+/**
+ * Which input's controls the controls card lists: whichever was used last. The card shows as a first
+ * match starts, before the match's own input has heard anything, so the page's last input
+ * (`body[data-input]`, kept by `padMenuNavigator.ts` from every key, pointer and pad button) decides.
+ * Only when the page has heard nothing does the match input's starting guess count: touch on a
+ * touch-first device, the keyboard elsewhere.
+ */
+export function controlsCardInput(matchInput: "keyboard" | "pad" | "touch", pageInput: string | undefined): "keyboard" | "pad" | "touch" {
+  if (pageInput === "touch" || pageInput === "pad" || pageInput === "keyboard") return pageInput;
+  return matchInput;
+}

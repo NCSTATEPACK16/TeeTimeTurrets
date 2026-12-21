@@ -229,10 +229,9 @@
 .touch-chip.is-locked .touch-chip__lock {
   display: block;
 }
-/* A Mulligan Mortar in hand: bigger, clay red, and breathing, since it is there to be spent. */
+/* A Mulligan Mortar in hand: round, clay red, and breathing, since it is there to be spent. The row's
+   48 px, so the row's top stays 8 px clear of CANCEL above it. */
 .touch-chip--mortar {
-  width: 56px;
-  height: 56px;
   border-radius: 50%;
   background: var(--hud-clay);
   color: var(--hud-cream);
@@ -282,6 +281,66 @@
   }
 }
 
+/* ---------- the HUD while touch is the input ---------- */
+/* body.touch-play (MatchScreen, while touch is the input in use): the HUD steps out of the thumbs'
+   way. The thumbs own the bottom corners and the right edge, so:
+   - health and balls go top-left, under pause and the horn, and the kill feed under them, left-aligned;
+   - the club dock goes: the chips and FIRE carry its clubs, gauge and reload. Its status line (READY,
+     RESPAWNING) moves to the bottom centre, between the thumbs;
+   - the mortar card goes (the MORTAR chip is it), and so does the key help.
+   On a phone the cards are 80%, the feed keeps its newest two lines, and the status line and the
+   caddie's toast wrap rather than run under BRAKE or the chips. */
+body.touch-play #hud-help,
+body.touch-play #hud-clubdock-row,
+body.touch-play #hud-mortar {
+  display: none;
+}
+body.touch-play #hud-combat {
+  left: calc(env(safe-area-inset-left, 0px) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + 66px);
+  bottom: auto;
+}
+body.touch-play #hud-clubdock {
+  left: 50%;
+  right: auto;
+  bottom: 12px;
+  transform: translateX(-50%);
+  align-items: center;
+}
+body.touch-play #kill-feed {
+  left: calc(env(safe-area-inset-left, 0px) + 12px);
+  right: auto;
+  top: calc(env(safe-area-inset-top, 0px) + 178px);
+  align-items: flex-start;
+}
+@media (max-width: 760px), (max-height: 480px) {
+  body.touch-play #hud-combat {
+    transform: scale(0.8);
+    transform-origin: top left;
+  }
+  body.touch-play #kill-feed {
+    top: calc(env(safe-area-inset-top, 0px) + 156px);
+  }
+  body.touch-play #kill-feed .kill-feed__line:nth-child(n + 3) {
+    display: none;
+  }
+  /* The out-of-bounds warning is the longest status: two lines between the stick and BRAKE. */
+  body.touch-play #hud-status {
+    box-sizing: border-box;
+    max-width: 300px;
+    white-space: normal;
+    text-align: center;
+  }
+  /* The longest toast ("Caddie off · The CADDIE chip brings it back") on two lines, clear of the chips. */
+  body.touch-play .caddie-toast {
+    box-sizing: border-box;
+    max-width: 250px;
+    white-space: normal;
+    text-align: center;
+    border-radius: 16px;
+  }
+}
+
 /* ---------- the drive stick ---------- */
 /* At rest, a faint ring in the bottom-left corner says where driving is. Live, it is placed by
    transform on the spot the thumb landed, and the knob follows the thumb. */
@@ -297,6 +356,14 @@
   background: rgba(20, 32, 24, 0.24);
   opacity: 0.45;
   pointer-events: none;
+}
+/* On a phone the resting ring sits lower, clear of the kill feed above it. (After the rule above, so
+   it wins; .is-live below still places a live stick.) */
+@media (max-width: 760px), (max-height: 480px) {
+  .touch-stick {
+    left: calc(var(--t-safe-l) + 16px);
+    bottom: calc(var(--t-safe-b) + 12px);
+  }
 }
 .touch-stick.is-live {
   left: 0;
