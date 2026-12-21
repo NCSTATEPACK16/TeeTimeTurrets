@@ -286,11 +286,14 @@ describe("what a cart costs to draw", () => {
    * 14 and the cannon up to 20, its eleven colours over seven posed parts (ring, pitch, recoil,
    * needle, hopper and the kit). About 270 for eight carts. Folding the cannon's fixed colours
    * into fewer slots is the next saving (docs/BACKLOG.md).
+   *
+   * 36 with cart v5 (2026-12-21): its head and tail lights are two fixed-colour slots, so two
+   * draws a cart (`docs/art/specs/cart-v5.md`).
    */
-  it.each(CLUBS)("draws a riding cart with the %s kit, loaded, in at most 34 meshes", (club) => {
+  it.each(CLUBS)("draws a riding cart with the %s kit, loaded, in at most 36 meshes", (club) => {
     const cart = new GolfClub(club);
     cart.setBallLoaded(true);
-    expect(drawn(cart).length).toBeLessThanOrEqual(34);
+    expect(drawn(cart).length).toBeLessThanOrEqual(36);
     cart.dispose();
   });
 

@@ -1,4 +1,5 @@
 import { colToX, rowToZ, type CourseJson, type GridInfo } from '@gcs/level-schema';
+import type { ClubhouseSite } from '../level/clubhouseSite';
 import type { HoleInfo } from '../level/holeLocator';
 import { uiConfig } from './uiConfig';
 
@@ -9,6 +10,8 @@ export interface CourseMapSource {
   material: Uint8Array;
   materials: CourseJson['materials'];
   holes: readonly HoleInfo[];
+  /** The level's clubhouse, drawn as a house icon; null when it has none. */
+  clubhouse?: ClubhouseSite | null;
 }
 
 /** Where the cart is and which way it points, for one map frame. */
@@ -179,7 +182,7 @@ export class CourseMap {
     drawArrow(ctx, cx, cy, Math.atan2(pose.forwardZ, pose.forwardX), dpr * 1.3);
   }
 
-  /** Tee discs with the hole number, flags on the greens, and the current hole's tee-to-green line. */
+  /** The clubhouse icon, tee discs with the hole number, flags on the greens, and the current hole's line. */
   private drawHoles(
     ctx: CanvasRenderingContext2D,
     project: (x: number, z: number) => [number, number],
@@ -188,6 +191,8 @@ export class CourseMap {
     all: boolean,
   ): void {
     const r = (uiConfig.map.teePx / 2) * unit * (all ? 1.7 : 1);
+    const site = this.source.clubhouse;
+    if (site) drawHouse(ctx, ...project(site.x, site.z), uiConfig.map.clubhousePx * unit * (all ? 1.5 : 1));
     if (current) {
       const [ax, ay] = project(current.tee.x, current.tee.z);
       const [bx, by] = project(current.pin.x, current.pin.z);
@@ -279,6 +284,31 @@ function drawArrow(ctx: CanvasRenderingContext2D, x: number, y: number, angle: n
 }
 
 /** A pin flag planted at (x, y). */
+/** A little clubhouse, upright on screen whichever way the map turns: walls, roof and a door. */
+function drawHouse(ctx: CanvasRenderingContext2D, x: number, y: number, width: number): void {
+  const w = width / 2;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = width * 0.12;
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = CREAM;
+  ctx.beginPath();
+  ctx.rect(x - w * 0.8, y - w * 0.2, w * 1.6, w * 1.1);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = CLAY;
+  ctx.beginPath();
+  ctx.moveTo(x - w, y - w * 0.15);
+  ctx.lineTo(x, y - w);
+  ctx.lineTo(x + w, y - w * 0.15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.fillRect(x - w * 0.18, y + w * 0.3, w * 0.36, w * 0.6);
+  ctx.restore();
+}
+
 function drawFlag(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number): void {
   ctx.save();
   ctx.lineWidth = 1.6 * unit;

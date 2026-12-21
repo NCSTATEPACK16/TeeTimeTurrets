@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Pose } from '@gcs/level-schema';
+import { clubhouseSite } from '../level/clubhouseSite';
 import { HeightSampler } from '../level/heightSampler';
 import type { Level } from '../level/loadLevel';
 import { PathSampler } from '../level/pathSampler';
@@ -8,6 +9,7 @@ import { treeConfig, trunkFor } from '../level/treeConfig';
 import { WaterSampler } from '../level/waterSampler';
 import { MODES, type ModeConfig, type ModeName } from '../modes/modes';
 import { createBoundaryColliders } from '../physics/boundaryColliders';
+import { createClubhouseColliders } from '../physics/clubhouseColliders';
 import { createHeightfieldCollider } from '../physics/heightfieldCollider';
 import { FIXED_DT } from '../physics/physicsConfig';
 import { createWorld, initRapier, type Rapier } from '../physics/world';
@@ -57,6 +59,8 @@ export class Simulation {
     const water = new WaterSampler(level.course.water, heights);
     const paths = new PathSampler(level.paths.paths);
     const trunks = addTrunkColliders(R, world, level, heights);
+    const site = clubhouseSite(level.course.id);
+    if (site) createClubhouseColliders(R, world, site, heights.heightAt(site.x, site.z));
     const cart = new RapierCart(R, world, heights, surfaces, MODES[mode].cart, water);
     const sim = new Simulation(level, world, terrain, trunks, cart, { heights, surfaces, water, paths }, mode);
     sim.reset();

@@ -19,6 +19,8 @@ export const physicsConfig = {
     friction: 0.1,
     restitution: 0,
   },
+  /** The clubhouse's walls (physics/clubhouseColliders.ts): slide along them like the boundary. */
+  clubhouse: { friction: 0.1, restitution: 0 },
 } as const;
 
 export const FIXED_DT = 1 / physicsConfig.fixedHz;

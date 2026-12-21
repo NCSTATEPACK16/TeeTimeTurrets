@@ -1,8 +1,8 @@
 """Clubhouse v2: a two-storey clubhouse for free drive and the Turrets arena, for review.
 
 Builds art/clubhouse-v2.blend and exports art/exports/clubhouse_v2.json. Nothing in the game reads
-that file until the design is approved; then it replaces the `clubhouse` piece of
-src/entities/graphs/clubhouse.json and free drive builds the same graph.
+that file directly: `splice_into_set` puts it in place of the `clubhouse` piece of
+src/entities/graphs/clubhouse.json (approved 19 Dec 2026), and free drive builds the same piece.
 
 Run headless (bpy 5.2 as a module, or `blender -b`):
 
@@ -10,6 +10,7 @@ Run headless (bpy 5.2 as a module, or `blender -b`):
     exec(open(REPO + '/art/ttt_authoring.py').read(), globals())
     exec(open(REPO + '/art/clubhouse_v2_kit.py').read(), globals())
     build_clubhouse_v2(); export_clubhouse_v2(REPO)
+    splice_into_set(REPO)   # into the arena's set; needs no Blender, so it can run on its own
 
 Every position and rotation is in **Three space** (Y up, +Z out of the front door), as in
 stage7_kit.py, whose clubhouse this replaces and whose roof maths this reuses.
@@ -359,3 +360,29 @@ def export_clubhouse_v2(repo):
     bpy.context.view_layer.update()
     os.makedirs(repo + '/art/exports', exist_ok=True)
     export('cb_plinth', repo + '/art/exports/clubhouse_v2.json', graph_name='clubhouse')
+
+
+def splice_into_set(repo):
+    """Puts v2 into the arena's clubhouse set, `src/entities/graphs/clubhouse.json`, in place of v1.
+
+    The set is written by `stage7_kit.export_all` from `clubhouse-exterior.blend`, which still holds
+    v1; v2 lives in its own file (`clubhouse-v2.blend`). This replaces the `clubhouse` prop with v2's
+    root and adds v2's slots, leaving the other props as they are. Pure JSON, no Blender: run it
+    after any re-export of the set, or the arena goes back to v1.
+    """
+    import json
+    set_path = repo + '/src/entities/graphs/clubhouse.json'
+    with open(set_path) as f:
+        kit = json.load(f)
+    with open(repo + '/art/exports/clubhouse_v2.json') as f:
+        v2 = json.load(f)
+    kit['props']['clubhouse'] = v2['root']
+    for name, spec in v2['slots'].items():
+        if name in kit['slots'] and kit['slots'][name] != spec:
+            raise ValueError('slot %s differs between the set and v2' % name)
+        kit['slots'][name] = spec
+    kit['slots'] = dict(sorted(kit['slots'].items()))
+    with open(set_path, 'w') as f:
+        json.dump(kit, f, indent=2)
+        f.write('\n')
+

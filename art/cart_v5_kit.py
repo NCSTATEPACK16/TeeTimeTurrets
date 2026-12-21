@@ -1,14 +1,15 @@
 """Cart v5: cart v4 with a detail pass, for review.
 
 Opens art/cart-v4.blend, adds the parts below as children of the existing nodes, and exports
-art/exports/cart_v5.json. Nothing in the game reads that file until the design is approved; then it
-becomes src/entities/graphs/cart.json for every mode (Turrets, Target Range, Chill, Joyride).
+art/exports/cart_v5.json. Approved 19 Dec 2026: that file is copied to src/entities/graphs/cart.json,
+the cart in every mode (Turrets, Target Range, Chill, Joyride). docs/art/specs/cart-v5.md.
 
     REPO = '/path/to/TeeTimeTurrets'
     bpy.ops.wm.open_mainfile(filepath=REPO + '/art/cart-v4.blend')
     exec(open(REPO + '/art/ttt_authoring.py').read(), globals())
     exec(open(REPO + '/art/cart_v5_kit.py').read(), globals())
     add_detail(); export_cart_v5(REPO)
+    # then: cp art/exports/cart_v5.json src/entities/graphs/cart.json
 
 **Contract kept.** Nothing in v4 moves or is renamed: the wheel nodes and their centres, the
 `turret_pivot` the cannon hangs from, the `canopy` slot the team paint writes, and the outside

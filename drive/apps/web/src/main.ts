@@ -19,6 +19,7 @@ import { WaterPanel } from './debug/waterPanel';
 import { envConfig } from './env/envConfig';
 import { addLights } from './env/lights';
 import { createHoleFlags } from './env/holeFlags';
+import { createClubhouse } from './env/clubhouse';
 import { createTeeSigns } from './env/teeSigns';
 import { createTrees } from './env/trees';
 import { skyColor, waterUniforms } from './env/oceanWaves';
@@ -35,6 +36,7 @@ import { Hud } from './ui/hud';
 import { MenuFlow } from './ui/menuFlow';
 import { Menus } from './ui/menus';
 import { CourseMap } from './ui/courseMap';
+import { clubhouseSite } from './level/clubhouseSite';
 import { HoleLocator } from './level/holeLocator';
 import { FrameStats } from './ui/stats';
 import { CartView } from './vehicle/CartView';
@@ -127,6 +129,9 @@ async function main(): Promise<void> {
     const holeFlags = createHoleFlags(level.holes.holes, sim.heights);
     const teeSigns = createTeeSigns(level.holes.holes, level.paths.paths, sim.heights, sim.paths);
     scene.add(holeFlags.group, teeSigns.group);
+    const site = clubhouseSite(level.course.id);
+    const clubhouse = site ? createClubhouse(site, sim.heights) : null;
+    if (clubhouse) scene.add(clubhouse.group);
     void holeFlags.paintFaces();
     void teeSigns.paintFaces();
     // Free drive loads one level per page, so leaving the page is the level's teardown.
@@ -135,6 +140,7 @@ async function main(): Promise<void> {
       () => {
         holeFlags.dispose();
         teeSigns.dispose();
+        clubhouse?.dispose();
       },
       { once: true },
     );
@@ -164,7 +170,13 @@ async function main(): Promise<void> {
     const hud = new Hud(hudRoot, backend, settings.debug);
     const holeLocator = new HoleLocator(level.holes.holes);
     const courseMap = new CourseMap(
-      { grid: level.grid, material: level.material, materials: level.course.materials, holes: level.holes.holes },
+      {
+        grid: level.grid,
+        material: level.material,
+        materials: level.course.materials,
+        holes: level.holes.holes,
+        clubhouse: site,
+      },
       hud.mapSlot,
       hudRoot,
     );

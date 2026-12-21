@@ -69,6 +69,8 @@ export const uiConfig = {
     /** Marker sizes in CSS pixels. */
     arrowPx: 9,
     teePx: 9,
+    /** The clubhouse's house icon, its width; drawn 1.5x on the full map. */
+    clubhousePx: 13,
     /** The surface colours are darkened this much so the markers read over them. */
     groundShade: 0.88,
   },

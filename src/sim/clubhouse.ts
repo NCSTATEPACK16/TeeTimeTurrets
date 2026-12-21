@@ -70,13 +70,22 @@ const BARN_POST_Z = [-11.845, -6.005, 0, 6.005, 11.845];
  * `team-barn.md`, `food-cart.md`, `lot.md`), corrected to the as-built exports.
  */
 export const KIT_SHAPES: Readonly<Record<CollidingPiece, readonly LocalShape[]>> = {
+  // Clubhouse v2 (`clubhouse.md`, "v2 as built"; numbers from art/clubhouse_v2_kit.py).
   clubhouse: [
-    box("clubhouse_block", -10, 10, -7, 4, 6.4),
-    // Over the whole plinth, so carts cannot drive onto the verandah: a 0.6 m step is a KCC edge
-    // case not worth owning.
+    // Ground floor to the terrace slab.
+    box("clubhouse_block", -10, 10, -7, 4, 4.45),
+    // Over the whole plinth, so carts cannot drive onto the porch: a 0.6 m step is a KCC edge
+    // case not worth owning. Topped at the porch roof.
     box("clubhouse_verandah", -12, 12, -7, 7, 3.6),
-    // The entrance steps stand outside the plinth (`clubhouse.md`, As built).
+    // The upper storey to its eaves, then the hip roof as one box over its middle half: the
+    // ridge is 3.5 m each side of centre and the slopes run 4.9 m to the eaves.
+    box("clubhouse_upper", -8, 8, -6.5, 2.5, 7.45),
+    box("clubhouse_roof", -5.95, 5.95, -4.45, 0.45, 10.28),
+    // The entrance steps stand outside the plinth.
     box("clubhouse_steps", -1.5, 1.5, 7, 7.9, 0.6),
+    // The 1:12 ramp down the front right, beside the steps: 7.2 m long, 0.85 m wide.
+    box("clubhouse_ramp", 3.8, 11, 7.025, 7.875, 0.6),
+    { name: "clubhouse_flagpole", kind: "cylinder", x: -11.55, z: 7.6, radius: 0.22, top: 9.2 },
   ],
   team_barn: [
     box("barn_back", -4, -3.7, -12, 12, 3.5),
@@ -110,7 +119,7 @@ export const KIT_FOOTPRINTS: Readonly<
  * inside one is hidden, which is a feature.
  */
 const KIT_BLOCKERS: readonly { piece: CollidingPiece; box: LocalBox }[] = [
-  { piece: "clubhouse", box: box("clubhouse", -12, 12, -7, 7, 6.4) },
+  { piece: "clubhouse", box: box("clubhouse", -12, 12, -7, 7, 10.28) },
   { piece: "team_barn", box: box("team_barn", -4, 4, -12, 12, 4.9) },
   { piece: "food_cart", box: box("food_cart", -1.3, 1.3, -0.7, 0.7, 2.1) },
 ];
