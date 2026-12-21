@@ -16,9 +16,8 @@
  * Usage: npm run smoke:touch                                (builds, then serves `dist` itself)
  *        node tools/touchLayout.mjs http://localhost:5173   (against a server you are running)
  *
- * Most of its time is the match starting: headless, the course build alone takes 8 s or more on the
- * main thread (src/sim/spline.ts's nearestInto, a brute-force scan its own comment expects to be
- * replaced once measured). The measuring takes about a second.
+ * Most of its time is the match starting, about 13 s in a headless browser with no GPU: building the
+ * course's ground and the shaders, on the main thread. The measuring takes about a second.
  */
 import { spawn } from "node:child_process";
 import puppeteer from "puppeteer";
@@ -37,6 +36,12 @@ const CONTROLS = ["brake", "fire", "cancel", "putter", "iron", "driver", "caddie
 
 const started = Date.now();
 const lap = (what) => console.log(`[${((Date.now() - started) / 1000).toFixed(1)} s] ${what}`);
+// --no-sandbox and friends: see tools/sceneGate.mjs's launch for why, and why it is safe here.
+// Launched while the server starts, not after: the two take about a second each.
+const launching = puppeteer.launch({
+  headless: true,
+  args: ["--enable-unsafe-swiftshader", "--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+});
 let server = null;
 if (OWNS_SERVER) {
   server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore", detached: true });
@@ -59,12 +64,8 @@ if (OWNS_SERVER) {
   }
 }
 
-// --no-sandbox and friends: see tools/sceneGate.mjs's launch for why, and why it is safe here.
-const browser = await puppeteer.launch({
-  headless: true,
-  args: ["--enable-unsafe-swiftshader", "--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
-});
-lap("browser up");
+const browser = await launching;
+lap("browser and server up");
 const failures = [];
 try {
   const page = await browser.newPage();
