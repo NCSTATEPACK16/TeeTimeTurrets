@@ -33,6 +33,8 @@ import { MatchTally } from "./scoring";
 import { DEFAULT_KIT, applyLoadout } from "./upgrades";
 import { kitAtDifficulty } from "./difficulty";
 import type { Difficulty } from "./difficulty";
+import { caddieStartsOn } from "./handicap";
+import type { Handicap } from "./handicap";
 import type { CartKit } from "./upgrades";
 import { CaptureField } from "./flags";
 import { Barrage, MAX_BARRAGES, MORTAR_CHANNEL, MORTAR_DROP_SPEED } from "./mortar";
@@ -46,7 +48,7 @@ import type { ArenaGround } from "./arena";
 import type { ArenaZone } from "./arenaZone";
 import { Match } from "./match";
 import type { MatchPhase } from "./match";
-import { ARENA_MAX_HEALTH, MATCH_DURATION_S, SPAWN_CHANNEL } from "./matchConfig";
+import { ARENA_MAX_HEALTH, MATCH_DURATION_S, RANGE_POINTS_TO_WIN, SPAWN_CHANNEL } from "./matchConfig";
 import { createSpawnSet, createTeamPads } from "./spawn";
 import type { SpawnPoint } from "./spawn";
 import { hashChannel, mulberry32 } from "./rng";
@@ -66,6 +68,8 @@ import {
   previewTrajectory,
 } from "./shots";
 import { IDLE_INTENT, intentFor } from "./botDriver";
+import { ASSIST_CHANNEL, PlayerAssist, stepAssist } from "./assist";
+import { stepDraw } from "./draw";
 import { collectPickups } from "./simPickups";
 import { holdPrevious, syncCurrentCart, syncCurrentPool } from "./snapshot";
 
@@ -122,6 +126,11 @@ export interface SimOptions {
   readonly kit?: CartKit;
   /** How hard the bots play (`sim/difficulty.ts`). Defaults to `standard`, today's bots. */
   readonly difficulty?: Difficulty;
+  /**
+   * How much help the player's aim gets (`sim/handicap.ts`). Defaults to `scratch`, none: the game
+   * sets the player's choice, and everything else -- tests, the golden -- plays unassisted.
+   */
+  readonly handicap?: Handicap;
   /**
    * `battle` (the default) is the arena as it has always been. `range` is Target Range: no damage,
    * no capture flags, and gophers to bonk for points (`sim/gophers.ts`).
@@ -244,11 +253,17 @@ export class Sim {
   private readonly gopherBalls: GopherBalls;
   private readonly onBonk: OnBonk;
   private readonly onGopherUp: OnPop;
-  /** Seconds left on the match clock. Counts down every `step()` until it hits zero. */
+  /**
+   * Seconds left on the match clock. Counts down every `step()` until it hits zero, or stops where
+   * it stood when Target Range's finish line ends the match first.
+   */
   get matchTimeRemaining(): number {
     return this.match.remaining;
   }
-  /** Set once, on the tick the clock reaches zero. Every later `step()` is a no-op. */
+  /**
+   * Set once: on the tick the clock reaches zero, or in Target Range on the tick a cart reaches
+   * `RANGE_POINTS_TO_WIN`. Every later `step()` is a no-op.
+   */
   get matchOver(): boolean {
     return this.match.over;
   }
@@ -271,6 +286,13 @@ export class Sim {
   /** How hard the bots play; read by `physicsWorld.ts` when it gives each bot its mind. */
   difficulty: Difficulty = "standard";
   /**
+   * How much help the player's aim gets. Changed mid-match by `setHandicap`, from the pause menu;
+   * it is the player's setting, so a rematch (`reset`) keeps it.
+   */
+  handicap: Handicap = "scratch";
+  /** The player's aim help this tick (`assist.ts`): whose lead is shown. Read by the HUD. */
+  readonly assist = new PlayerAssist();
+  /**
    * The stream respawn tees are drawn from. Seeded from the ground rather than the clock, per the
    * `AGENTS.md` no-`Math.random`-in-the-sim rule, and re-seeded by `reset()` so "play again" is a
    * genuine rerun.
@@ -284,6 +306,13 @@ export class Sim {
    * @internal
    */
   mortarRandom: () => number;
+  /**
+   * The spread of the player's assisted shots (`assist.ts`'s `assistSpread`): one stream for the
+   * match on its own channel, rebuilt by `reset`. Drawn only by a Beginner's locked shot, so it moves
+   * nothing else, and a match on any other handicap never draws on it.
+   * @internal
+   */
+  assistRandom: () => number;
   /** @internal Mortars in the air, in fixed slots. See `mortar.ts`. */
   readonly barrages: Barrage[] = Array.from({ length: MAX_BARRAGES }, () => new Barrage());
   /** @internal The arc a mortar is aimed along, written by `previewTrajectory`. Made once. */
@@ -322,7 +351,14 @@ export class Sim {
     this.pickupStates = createPickupStates(ground.pickupSites);
     this.spawnRandom = mulberry32(hashChannel(this.seed, SPAWN_CHANNEL));
     this.mortarRandom = mulberry32(hashChannel(this.seed, MORTAR_CHANNEL));
-    this.match = new Match({ playerCount: 1, durationS: matchDurationS, countdownS });
+    this.assistRandom = mulberry32(hashChannel(this.seed, ASSIST_CHANNEL));
+    // Target Range ends at the finish line as well as on the clock; a battle only on the clock.
+    this.match = new Match({
+      playerCount: 1,
+      durationS: matchDurationS,
+      countdownS,
+      pointsToWin: mode === "range" ? RANGE_POINTS_TO_WIN : 0,
+    });
     // Target Range fights over no flags: the field is built with no sites, so it never ticks one.
     this.captures = new CaptureField(
       mode === "range" ? [] : ground.captureSites.map((p) => ({ x: p.x, y: heightAt(p.x, p.z), z: p.z })),
@@ -403,6 +439,8 @@ export class Sim {
       options.mode ?? "battle",
     );
     sim.difficulty = options.difficulty ?? "standard";
+    sim.handicap = options.handicap ?? "scratch";
+    sim.assist.caddie = caddieStartsOn(sim.handicap);
     // The one place the player's purchases become stats (Stage 8).
     applyLoadout(sim.cart, kitAtDifficulty(options.kit ?? DEFAULT_KIT, sim.difficulty));
 
@@ -521,26 +559,32 @@ export class Sim {
     this.ballPool.step(FIXED_DT, this.simTime);
     applySplash(this);
     stepBarrages(this);
+    // The player's balls bend toward their targets; nothing else has one (`draw.ts`).
+    stepDraw(this.ballPool, cartsOf(this), FIXED_DT);
 
     for (let i = 0; i < this.rigs.length; i++) {
       const rig = this.rigs[i]!;
       // During the countdown a bot idles without drawing on its RNG stream, so its first live
       // tick is the same whatever the countdown's length.
       const rigIntent = counting && rig.random !== null ? IDLE_INTENT : intentFor(this, rig, intent);
-      this.stepRig(rig, rigIntent);
+      // The player's aim help reads the world as the tick finds it, before the cart steps.
+      this.stepRig(rig, rig.index === 0 ? stepAssist(this, rig, rigIntent) : rigIntent);
     }
   }
 
   /**
    * The player's intent with only the aim and the club kept: the countdown lets a player line up
-   * a shot -- turn and distance -- but not drive, and a gauge filled before FORE! is cancelled
-   * rather than banked.
+   * a shot -- turn, distance and a lock -- but not drive, and a gauge filled before FORE! is
+   * cancelled rather than banked.
    */
   private holdIntent(intent: PlayerIntent): PlayerIntent {
     const held = this.countdownIntent;
     held.aimDelta = intent.aimDelta;
     held.aimRangeDelta = intent.aimRangeDelta;
     held.selectClub = intent.selectClub;
+    held.nextTarget = intent.nextTarget;
+    held.toggleCaddie = intent.toggleCaddie;
+    held.aimDevice = intent.aimDevice;
     return held;
   }
 
@@ -561,6 +605,8 @@ export class Sim {
       this.events.push("plateBroken", this.tickCount, NO_RIG, rig.index, cart.shield, c.x, c.y, c.z);
     }
     moveCartBody(this, rig);
+    // A shot in hand keeps its ring on the ground where it was marked (shooting spec §5).
+    cart.holdRing();
     checkCartWater(this, rig);
     // Water can kill: a dead cart is out of the world, and the zone has nothing more to say to it.
     if (!cart.dead) checkCartZone(this, rig);
@@ -572,6 +618,18 @@ export class Sim {
       resolveShot(this, rig);
     }
     if (intent.callMortar && cart.mortars > 0) callMortar(this, rig);
+  }
+
+  /**
+   * The player changed the aim help: it applies from the next tick, with the caddie as that handicap
+   * starts it. Setting the handicap already in play changes nothing, so the pause menu can pass it on
+   * every change of any setting.
+   */
+  setHandicap(handicap: Handicap): void {
+    if (handicap === this.handicap) return;
+    this.handicap = handicap;
+    this.assist.clear();
+    this.assist.caddie = caddieStartsOn(handicap);
   }
 
   /** Where a shot from the player's turret would leave from. */
@@ -602,12 +660,14 @@ export class Sim {
    */
   reset(): void {
     this.lastShotWasStrike = false;
+    this.assist.clear();
     this.match.reset();
     this.tally.reset();
     this.captures.reset();
     this.gophers?.reset();
     this.spawnRandom = mulberry32(hashChannel(this.seed, SPAWN_CHANNEL));
     this.mortarRandom = mulberry32(hashChannel(this.seed, MORTAR_CHANNEL));
+    this.assistRandom = mulberry32(hashChannel(this.seed, ASSIST_CHANNEL));
     for (const barrage of this.barrages) barrage.clear();
     freePhysics(this);
     buildPhysics(this);

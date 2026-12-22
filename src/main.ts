@@ -91,10 +91,11 @@ async function main(): Promise<void> {
   window.addEventListener("resize", () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
-  let settings: Settings = loadSettings(pageStorage());
   // The preset the device gets unless the player picks one (render/quality.ts). Its pixel ratio
   // applies at once; the rest is read when a match builds its scene.
   const deviceSignals = readDeviceSignals(renderer.capabilities.maxTextureSize);
+  // A touch-first device starts on the Beginner aim help, the rest on Bogey (sim/handicap.ts).
+  let settings: Settings = loadSettings(pageStorage(), deviceSignals.coarsePointer);
   let quality: QualityName = resolveQuality(settings.quality, deviceSignals);
   applyQuality(renderer, QUALITY_PRESETS[quality], window.devicePixelRatio);
   const applySettings = (next: Settings): void => {
@@ -211,6 +212,7 @@ async function main(): Promise<void> {
       matchDurationS: matchSecondsFromQuery(window.location.search),
       countdownS: MATCH_COUNTDOWN_S,
       difficulty: settings.difficulty,
+      handicap: settings.handicap,
       mode,
     });
     screens.show("match");

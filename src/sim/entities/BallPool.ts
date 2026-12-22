@@ -67,6 +67,13 @@ export interface PooledBall {
   /** Consecutive ticks spent grounded and slow, toward `REST_HOLD_TICKS`. */
   restTicks: number;
   /**
+   * The cart this ball draws toward (`sim/draw.ts`), by rig index, or `NO_KILLER` for none: the
+   * player's aim help picks it as the shot leaves (`shots.ts`), and no other shot has one.
+   */
+  home: number;
+  /** The most the draw may bend this ball, m/s² sideways and along: its handicap's cap. */
+  drawCap: number;
+  /**
    * Where the body was, and how fast it was going, after the last world step: read once per tick by
    * `BallPool.sync` and used by everything else that asks. Rapier's `translation()` and `linvel()`
    * each return a fresh object, so asking three times a tick was three allocations, and nothing
@@ -180,6 +187,8 @@ export class BallPool {
         touchedDown: false,
         bounced: false,
         restTicks: 0,
+        home: NO_KILLER,
+        drawCap: 0,
         position: new Float64Array([PARKED_POSITION.x, PARKED_POSITION.y, PARKED_POSITION.z]),
         velocity: new Float64Array(3),
       });
@@ -234,6 +243,8 @@ export class BallPool {
     ball.struck = NO_KILLER;
     ball.touchedDown = false;
     ball.bounced = false;
+    ball.home = NO_KILLER;
+    ball.drawCap = 0;
     // The cache still holds the last flight's until the next `sync`; a stale fall there would read
     // as a bounce on this flight's first step.
     ball.velocity.fill(0);
@@ -253,6 +264,8 @@ export class BallPool {
     ball.mortar = false;
     ball.struck = NO_KILLER;
     ball.bounced = false;
+    ball.home = NO_KILLER;
+    ball.drawCap = 0;
     ball.body.setTranslation(PARKED_POSITION, true);
     ball.body.setLinvel(ZERO, true);
     ball.body.setAngvel(ZERO, true);

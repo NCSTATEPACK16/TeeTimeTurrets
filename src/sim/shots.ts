@@ -28,6 +28,8 @@ import { PREVIEW_MAX_POINTS, PREVIEW_MAX_TICKS, PREVIEW_SAMPLE_STRIDE } from "./
 import type { Sim } from "./world";
 import type { CartRig } from "./rigs";
 import { killCart } from "./respawn";
+import { assistSpread, drawHomeFor } from "./assist";
+import { DRAW_CAP } from "./handicap";
 
 export function writePreviewPoint(out: Vec3[], i: number, x: number, y: number, z: number): void {
   const p = out[i]!;
@@ -206,6 +208,15 @@ export function resolveShot(sim: Sim, rig: CartRig): void {
     // from ammo's own decrement, which a 0-ammo blank also triggers.
     sim.stats.shotsFired += 1;
   }
+  if (cart.shot.held) {
+    // The ring held its spot while the cart moved, this tick's move included: the ball goes to the
+    // spot from where the turret is now, so the spot marked is the spot shot at.
+    cart.aimAt(cart.shot.spotX, cart.shot.spotZ);
+    cart.shot.yaw = cart.turretYaw;
+    cart.shot.power01 = cart.aimPower;
+  }
+  // A Beginner's locked shot takes a little spread; the turret stays where it was aimed.
+  if (isPlayer) cart.shot.yaw += assistSpread(sim, cart.shot.club);
   computeMuzzle(cart, sim.muzzleScratch);
   pooled.body.setTranslation(sim.muzzleScratch, true);
   pooled.body.setRotation(IDENTITY_ROTATION, true);
@@ -219,6 +230,11 @@ export function resolveShot(sim: Sim, rig: CartRig): void {
   pooled.body.setGravityScale(stats.gravityScale, true);
   pooled.damage = stats.damage + (cart.shot.flush ? FLUSH_BONUS_DAMAGE : 0);
   pooled.club = cart.shot.club;
+  if (isPlayer) {
+    // The aim help's draw: toward the target the help is on, if the shot was aimed at it.
+    pooled.home = drawHomeFor(sim, cart);
+    pooled.drawCap = DRAW_CAP[sim.handicap];
+  }
   const m = sim.muzzleScratch;
   sim.events.push("shot", sim.tickCount, rig.index, NO_RIG, cart.shot.flush ? 1 : 0, m.x, m.y, m.z, cart.shot.club);
 }

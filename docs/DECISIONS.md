@@ -940,3 +940,68 @@ cannon and cart refinement, with clubhouse specs and attachments, to be noted fo
   The worm burner rolls below `ROLL_LIVE_MPS` 27–38 m out depending on the ground, and off the tee
   it is down to 4 m/s by 30 m, so a bot firing from farther wasted its ammo.
 - **The golden fingerprint was re-recorded** for all of the above: the match is meant to change.
+
+
+## The aim help: Scratch, Bogey and Beginner (19 Dec 2026)
+
+The user's goal for step 3 of the shooting redesign (`superpowers/specs/2026-12-14-shooting-rigs-design.md`
+§6, §9; the build is in §12) set the numbers. The prototype measured cart hits at 1–3% of shots
+with no lead, 21–27% with it, and 32–36% with the lead and the draw. The calls made in building it:
+
+- **The lead solves by secant, five steps.** The prototype replaces its guess of the flight time
+  with the time it computes, five times. For a cart driving at or away from the shooter that leaves
+  more than half a metre unsettled. A secant step through the same five evaluations settles to
+  millimetres (`lead.test.ts`).
+- **The putter's flight times are measured, not computed.** The putter is not aimed by distance and
+  it skips and rolls on Rapier contacts, so the range table cannot give its time to a point. A
+  table of times from a real pooled ball over fairway can. Rough is 0.07 s slower at 30 m, which
+  the lead accepts.
+- **The ring holds its spot at every handicap, and the golden did not move.** The hold is in §5,
+  not a help. The golden's scripted player only streams the putter, which fires on the press and
+  never holds. So the slice the goal allowed to move the golden did not move it, and it was not
+  re-recorded.
+- **Beginner's spread is a fraction of the club's own cone.** The club's `spreadDeg` is the wobble
+  bots already shoot with, so "0.35 × the club's wobble" needs no new number. It comes from its own
+  seeded stream (`ASSIST_CHANNEL` 8), rebuilt by `reset`, so a rematch replays it.
+- **The caddie reads leads only.** The prototype's Bogey caddie also picked from the ring's
+  distance with no target near. The putter has no ring distance, and the spec says the caddie reads
+  the lead.
+- **Mid-shot, every lead is for the club in hand.** The prototype solved for the caddie's club
+  mid-swing, and its turret lined up on a lead for a club it was not holding.
+- **Tab goes round, to the right.** The prototype's next target was the best one other than the
+  lock, so with three in view it flipped between two. Here it goes to the next by bearing and
+  wraps round.
+- **Pad: the caddie is on d-pad down and the next target on R3.** The spec's X and Y are the horn
+  and the mortar here. D-pad down sits beside the d-pad's club picks. R3 is the click of the stick
+  that aims, where twin-stick games put a lock-on.
+- **Tab is swallowed only while nothing on the page has focus**, so it still moves through the
+  pause menu's buttons.
+- **One help per handicap, never two.** Bogey's slowdown replaces the old pad slowdown rather than
+  multiplying it: stacked, the pad turned at 18%. Scratch keeps the old slowdown exactly.
+- **No help in Target Range.** Nobody can be hurt there, and the gophers are not the help's targets.
+- **The HUD came forward from step 4.** Without the lead ring, the lock box and the toast the help
+  could not be play-tested with a mouse or a pad. Touch stays step 4.
+- **Open, built to these defaults for the user to judge:**
+  - Beginner is allowed everywhere, because there is no PvP yet.
+  - Damage stays 1/2/3 against 8 health.
+  - Bots do not lead. The first play-test question is whether Bogey makes Standard bots too easy.
+
+
+## Target Range ends at 8 gophers (user, 19 Dec 2026)
+
+The user asked for Target Range to end when the gopher count reaches 8 instead of running the full
+three minutes, so it plays faster. Spec: `superpowers/specs/2026-11-30-target-range-design.md` §6.
+
+- **First to 8, by any cart.** Bots count. Otherwise a match the player is losing would still run
+  three minutes, which is the wait the user wanted gone. Measured, the first bot gets there in
+  33–67 s depending on difficulty.
+- **The rule is the match's.** It lives in `Match.pointsToWin`, not in the gopher field, so the
+  scoreboard owns every way a match can end. A battle passes 0 and plays to the clock. The golden is
+  a battle match and does not move.
+- **It ends on that tick.** `scorePoints` sets `over`, and `Sim.step` already freezes a match at the
+  end of the tick that ended it. A second bonk later in the same tick still scores, so two carts
+  reaching the top together is a draw (`topScorer`), not a race decided by array order.
+- **The clock stops; it is not zeroed.** `Match.finish()` zeroes it, the buzzer. This end leaves
+  the time showing, so a finish at 1:52 reads as a finish and not as time running out.
+- **Said on screen**: `GOPHERS n/8` in the HUD, and `FIRST TO 8` on the banner at FORE!.
+

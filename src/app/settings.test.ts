@@ -75,6 +75,7 @@ describe("settings", () => {
       seenControls: true,
       quality: "auto",
       difficulty: "standard",
+      handicap: "bogey",
     });
   });
 
@@ -89,10 +90,29 @@ describe("settings", () => {
     expect(loadSettings(storage).difficulty).toBe("family");
   });
 
+  /**
+   * Version 4 added the aim help's handicap (shooting spec §6). With none saved, a player gets the
+   * one their device defaults to -- Bogey with a mouse or a pad, Beginner where touch is the main
+   * input -- and a choice they have saved beats the device.
+   */
+  it("gives a version-3 save the device's handicap, and keeps a saved one", () => {
+    const v3 = { version: 3, master: 0.5, sfx: 1, music: 0.5, muted: false, sensitivity: 1, seenControls: true, quality: "low", difficulty: "tough" };
+    const stored = (): Pick<Storage, "getItem" | "setItem"> => memoryStorage({ [SETTINGS_KEY]: JSON.stringify(v3) });
+    expect(loadSettings(stored()).handicap).toBe("bogey");
+    expect(loadSettings(stored(), true).handicap).toBe("beginner");
+    expect(loadSettings(stored(), true).difficulty).toBe("tough");
+    expect(loadSettings(null, true).handicap).toBe("beginner");
+    const storage = memoryStorage();
+    saveSettings(storage, { ...DEFAULT_SETTINGS, handicap: "scratch" });
+    expect(loadSettings(storage, true).handicap).toBe("scratch");
+    const bad = memoryStorage({ [SETTINGS_KEY]: JSON.stringify({ version: 4, handicap: "pro" }) });
+    expect(loadSettings(bad, true).handicap).toBe("beginner");
+  });
+
   it("writes the current version", () => {
     const storage = memoryStorage();
     saveSettings(storage, DEFAULT_SETTINGS);
-    expect(JSON.parse(storage.getItem(SETTINGS_KEY)!).version).toBe(3);
+    expect(JSON.parse(storage.getItem(SETTINGS_KEY)!).version).toBe(4);
   });
 
   it("ignores a save from a different version rather than misreading it", () => {

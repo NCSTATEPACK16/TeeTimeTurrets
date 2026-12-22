@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { BallSwarm } from "../entities/BallSwarm";
 import { AimArc } from "../entities/AimArc";
+import { LeadMarks } from "../entities/LeadMarks";
+import type { LeadView } from "./leadView";
 import { EffectsLayer } from "./effects";
 import { MotionTrails } from "./trails";
 import { BattleAmbience } from "./battleAmbience";
@@ -147,6 +149,8 @@ export interface FrameView {
   /** The player's aim arc from `Sim.previewTrajectory`: the first `aimArcCount` points. */
   aimArc: Vec3[];
   aimArcCount: number;
+  /** The aim help's lead ring and path dots (`leadView.ts`). Absent: none. */
+  lead?: LeadView;
   /** The player's cart is out of the world awaiting respawn, so it is not drawn. */
   playerDead: boolean;
   /** Per bot, as `botCarts`: out of the world awaiting respawn. */
@@ -190,6 +194,7 @@ export class RenderScene {
   private readonly wheelsKnown: Uint8Array;
   private readonly pooledBalls: BallSwarm;
   private readonly aimArc: AimArc;
+  private readonly leadMarks: LeadMarks;
   /** Puffs, sparks, death bursts and splashes; triggered by `MatchScreen` from `Sim.events`. */
   readonly effects: EffectsLayer;
   /** Roost, tracers and landing puffs, read off motion between frames. */
@@ -365,6 +370,8 @@ export class RenderScene {
 
     this.aimArc = new AimArc();
     this.scene.add(this.aimArc);
+    this.leadMarks = new LeadMarks();
+    this.scene.add(this.leadMarks);
 
     this.effects = new EffectsLayer(fxRandom(arena.seed ?? 0, 1), heightAt, [
       TEAM_CANOPY[0],
@@ -501,6 +508,7 @@ export class RenderScene {
     this.shieldPlates.commit();
     this.pooledBalls.setFromTransforms(view.poolTransforms);
     this.aimArc.setPoints(view.aimArc, view.aimArcCount, CLUB_STATS[view.club].splashM);
+    this.leadMarks.set(view.lead, view.elapsedSeconds);
     this.trails.cart(0, view.cart, view.playerDead, view.frameSeconds);
     this.knockables.cart(0, view.cart, view.playerDead, view.frameSeconds);
     for (let i = 0; i < view.botCarts.length; i++) {
@@ -552,6 +560,7 @@ export class RenderScene {
     for (const bot of this.botCarts) bot.dispose();
     this.pooledBalls.dispose();
     this.aimArc.dispose();
+    this.leadMarks.dispose();
     this.effects.onSplash = null;
     this.effects.onBlast = null;
     this.effects.dispose();

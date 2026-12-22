@@ -1,8 +1,12 @@
 import * as THREE from "three";
 import type { QualityPreset } from "../../render/quality";
 import { MatchInput } from "../../input/MatchInput";
-import { aimAssistScale } from "../../input/aimAssist";
-import type { AssistTarget } from "../../input/aimAssist";
+import { aimAssistScale, aimFeel } from "../../input/aimAssist";
+import type { AssistTarget, FeelLead } from "../../input/aimAssist";
+import { createLeadView } from "../../render/leadView";
+import { aimMiss } from "../../sim/assist";
+import { aimsRange } from "../../sim/cannon";
+import { AssistHud } from "../assistHud";
 import { RenderScene } from "../../render/scene";
 import type { ArenaSource, FrameView } from "../../render/scene";
 import { CLUB_STATS, ClubType as Club } from "../../physics/Ballistics";
@@ -32,7 +36,7 @@ import { gopherLabel } from "../hitFeedback";
 /** `MapMarker` with its fields writable, for the reused pool behind the maps' marker list. */
 type MutableMarker = { -readonly [K in keyof MapMarker]-?: NonNullable<MapMarker[K]> };
 import { courseMapHoles, nearestHoleNumber } from "../courseMapHoles";
-import { teamOf } from "../../sim/matchConfig";
+import { NO_KILLER, teamOf } from "../../sim/matchConfig";
 import type { Settings } from "../../app/settings";
 import { buildSettingsPanel } from "../settingsPanel";
 import { el } from "../dom";
@@ -179,23 +183,38 @@ export class MatchScreen implements Screen {
   }
 
   /**
-   * Pad aim assist for this tick, from the enemies the player can see: the nameplates' sight lines
-   * (`lastSeenAtMs`), so an enemy behind a ridge never pulls the aim. Measured from the turret's
-   * yaw. Render-side only; it changes how fast the pad turns the turret, nothing the sim keeps.
+   * The aim help's feel for this tick (`aimAssist.ts`'s `aimFeel`), written into the input. On
+   * Scratch, the pad's slowdown on the enemies the player can see: the nameplates' sight lines
+   * (`lastSeenAtMs`), so an enemy behind a ridge never pulls the aim, measured from the turret's yaw.
+   * On Bogey, the slowdown and the pad's pull near the focus's lead (`Sim.assist`, as of last tick).
+   * Render-side only; it changes how fast the aim moves, nothing the sim keeps.
    */
-  private aimAssist(sim: Sim): number {
-    const now = performance.now();
-    const targets = this.assistTargets;
-    for (let i = 0; i < targets.length; i++) {
-      const bot = sim.bots[i]!;
-      const t = targets[i]!;
-      const seen = this.lastSeenAtMs[i];
-      t.x = bot.position.x;
-      t.z = bot.position.z;
-      t.eligible = teamOf(i + 1) !== teamOf(0) && !bot.dead && seen !== undefined && now - seen < ASSIST_SEEN_MS;
+  private aimFeel(sim: Sim, input: MatchInput): void {
+    let padScale = 1;
+    if (sim.handicap === "scratch") {
+      const now = performance.now();
+      const targets = this.assistTargets;
+      for (let i = 0; i < targets.length; i++) {
+        const bot = sim.bots[i]!;
+        const t = targets[i]!;
+        const seen = this.lastSeenAtMs[i];
+        t.x = bot.position.x;
+        t.z = bot.position.z;
+        t.eligible = teamOf(i + 1) !== teamOf(0) && !bot.dead && seen !== undefined && now - seen < ASSIST_SEEN_MS;
+      }
+      const me = sim.cart.position;
+      padScale = aimAssistScale(sim.cart.turretYaw, me.x, me.z, targets, targets.length);
     }
-    const me = sim.cart.position;
-    return aimAssistScale(sim.cart.turretYaw, me.x, me.z, targets, targets.length);
+    const cart = sim.cart;
+    const lead = sim.assist.lead;
+    const feel = this.feelLead;
+    feel.has = sim.assist.focus !== NO_KILLER && lead.ok && lead.club === cart.equippedClub;
+    if (feel.has) {
+      feel.miss = aimMiss(cart, lead.x, lead.z);
+      feel.turn = Math.atan2(Math.sin(lead.yaw - cart.turretYaw), Math.cos(lead.yaw - cart.turretYaw));
+      feel.range = aimsRange(cart.equippedClub) ? lead.range - cart.aimRange : 0;
+    }
+    aimFeel(sim.handicap, padScale, feel, input.feel);
   }
 
   /** The pad's match-screen buttons, read once a tick whether or not the match is paused. */
@@ -228,6 +247,10 @@ export class MatchScreen implements Screen {
   private readonly lastSeenAtMs: number[] = [];
   /** One per bot, refilled each tick for pad aim assist. Grown once per match in `enter`. */
   private readonly assistTargets: AssistTarget[] = [];
+  /** The focus's lead as `aimFeel` reads it, rewritten every tick. */
+  private readonly feelLead: FeelLead = { has: false, miss: 0, turn: 0, range: 0 };
+  /** The aim help's tag, lock box and caddie toast (`assistHud.ts`). */
+  private assistHud: AssistHud | null = null;
   /** When each enemy plate walks its sight line, and what it found: see `sightlines.ts`. */
   private sightlines = new Sightlines(0);
   /** Wall-clock time of the last drawn frame, for `FrameView.frameSeconds`. */
@@ -269,6 +292,7 @@ export class MatchScreen implements Screen {
     // The holes are sampled on first open (courseMapHoles), not here: most matches never open it.
     this.courseMap = new CourseMap(nameplateRoot, () => courseMapHoles(arena));
     this.miniMap = new MiniMap(nameplateRoot, () => courseMapHoles(arena));
+    this.assistHud = new AssistHud(nameplateRoot);
     this.overlayPanel = "";
     window.addEventListener("keydown", this.onKeyDown);
     document.addEventListener("pointerlockchange", this.onPointerLockChange);
@@ -323,6 +347,7 @@ export class MatchScreen implements Screen {
       flagOwners: sim.captures.owner,
       gophers: sim.gophers ?? undefined,
       shields: [sim.cart, ...sim.bots].map(() => 0),
+      lead: createLeadView(),
     };
     this.lastDrawMs = performance.now();
   }
@@ -344,7 +369,7 @@ export class MatchScreen implements Screen {
       return;
     }
     this.input.club = sim.cart.equippedClub;
-    this.input.assistScale = this.aimAssist(sim);
+    this.aimFeel(sim, this.input);
     sim.step(this.input.sample());
     this.input.endTick();
     this.elapsedSeconds += FIXED_DT;
@@ -400,7 +425,10 @@ export class MatchScreen implements Screen {
       POOL_TRANSFORM_STRIDE,
     );
 
+    // The aim help's lead ring and path dots, on the course with the arc.
+    if (this.assistHud && view.lead) this.assistHud.fillLead(sim, view.lead);
     this.render.draw(view);
+    if (this.assistHud && view.lead) this.assistHud.draw(sim, this.render, view.lead, this.elapsedSeconds);
     this.drawNameplates();
     this.drainEvents(sim);
     this.drawCourseMap();
@@ -440,6 +468,8 @@ export class MatchScreen implements Screen {
     this.courseMap = null;
     this.miniMap?.dispose();
     this.miniMap = null;
+    this.assistHud?.dispose();
+    this.assistHud = null;
     this.killFeedRoot?.replaceChildren();
     this.killFeedRoot = null;
     this.damageRoot?.replaceChildren();
@@ -525,6 +555,7 @@ export class MatchScreen implements Screen {
         const earned = next !== null && next.kind === "mortarEarned" && next.actor === 0;
         this.onKillPacing(e.actor, e.target, e.tick, earned);
       }
+      if (e.kind === "caddie" && e.actor === 0) this.assistHud?.caddie(e, this.elapsedSeconds, this.input?.active === "pad");
       if (e.kind === "mortarCalled") {
         this.render?.mortarRings.show(e.x, e.y, e.z, this.elapsedSeconds);
         const slot = this.incoming[this.incomingNext]!;
@@ -587,7 +618,11 @@ export class MatchScreen implements Screen {
     const beat = countdownBeat(match.countdownRemaining, sinceLive, this.beatScratch);
     if (this.countdown.draw(beat)) {
       if (beat.beat >= 2 && beat.beat <= 4) gameAudio.play(BEEP);
-      else if (beat.beat === 5) gameAudio.play(FORE);
+      else if (beat.beat === 5) {
+        gameAudio.play(FORE);
+        // Target Range's rule, said once as it starts: the first cart to the finish line ends it.
+        if (match.pointsToWin > 0) this.bannerFeed.push(`FIRST TO ${match.pointsToWin}`, "BONK GOPHERS · A GOLDEN ONE IS 3");
+      }
     }
     if (!this.finalStretch && match.phase === "live" && match.durationS > FINAL_STRETCH_S && match.remaining <= FINAL_STRETCH_S) {
       this.finalStretch = true;
@@ -790,6 +825,8 @@ export class MatchScreen implements Screen {
                 row("L2", "Brake"),
                 row("SELECT", "Course map"),
                 row("X", "Call in a Mulligan Mortar (earned at 3 kills)"),
+                row("D-PAD ↓", "Caddie on or off: it hands you the club for the target"),
+                row("R3", "Next target (Beginner aim help)"),
                 row("Y", "Honk the horn"),
                 row("START", "Pause"),
               ]
@@ -803,6 +840,8 @@ export class MatchScreen implements Screen {
                 row("SHIFT", "Brake"),
                 row("M", "Course map"),
                 row("G", "Call in a Mulligan Mortar (earned at 3 kills)"),
+                row("C", "Caddie on or off: it hands you the club for the target"),
+                row("TAB", "Next target (Beginner aim help)"),
                 row("H", "Honk the horn"),
                 row("ESC", "Pause"),
               ],
@@ -824,6 +863,8 @@ export class MatchScreen implements Screen {
     const panel = buildSettingsPanel(this.settings!, (next) => {
       this.settings = next;
       if (this.input) this.input.sensitivity = next.sensitivity;
+      // The aim help changes the match being played, from the next tick.
+      this.options.sim.setHandicap(next.handicap);
       this.options.onSettingsChange({ ...next });
     });
     return el("div", { class: "screen screen--scrim match-overlay" }, [

@@ -32,6 +32,16 @@ export const MATCH_DURATION_S = 180;
 export const MATCH_COUNTDOWN_S = 4;
 
 /**
+ * Target Range's finish line: the match ends on the tick a cart reaches this many gopher points,
+ * whatever the clock says (user, 19 Dec 2026: end it at 8 "instead of a full 3 minutes", for a
+ * faster game). Measured on the shipped course with seven bots and an idle player, a bot reached 8
+ * at 33 s on Standard, 42 s on Tough and 67 s on Family; after the full three minutes each had 20
+ * or so. A golden gopher is worth 3, so a winner finishes on 8, 9 or 10. The clock still ends a
+ * match that nobody finishes first. A battle has no finish line.
+ */
+export const RANGE_POINTS_TO_WIN = 8;
+
+/**
  * Every player-indexed structure in `match.ts` is sized for this and allocated once.
  *
  * It is a Phase 5 target and this build ships single-player against bots, so the arrays will
