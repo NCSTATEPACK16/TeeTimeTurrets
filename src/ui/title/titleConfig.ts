@@ -9,7 +9,7 @@
 
 import { paintHex } from "../../render/teamColors";
 
-export type RideId = "turrets" | "range" | "chill" | "joyride";
+export type RideId = "run" | "turrets" | "range" | "chill" | "joyride";
 
 export interface Ride {
   readonly id: RideId;
@@ -19,8 +19,8 @@ export interface Ride {
   readonly tags: readonly string[];
   /** `match` starts the arena; `drive` opens free drive in that mode. */
   readonly kind: "match" | "drive";
-  /** For a `match`: the arena's battle (the default) or Target Range (`SimOptions.mode`). */
-  readonly mode?: "battle" | "range";
+  /** For a `match`: the arena's battle (the default), Target Range or the run (`SimOptions.mode`). */
+  readonly mode?: "battle" | "range" | "run";
 }
 
 export const RIDES: readonly Ride[] = [
@@ -62,6 +62,18 @@ export const RIDES: readonly Ride[] = [
     kind: "drive",
   },
 ];
+
+/** The nine-hole run's prototype, first on the row and only with `?run=1` (`app/matchQuery.ts`). */
+export const RUN_RIDE: Ride = {
+  id: "run",
+  name: "Nine-Hole Run",
+  badge: "Prototype",
+  blurb:
+    "The gophers fight back. Clear the waves, sink the putt, pick an upgrade and drive on to the next hole. Something big waits at the end.",
+  tags: ["Waves", "Upgrades", "Boss"],
+  kind: "match",
+  mode: "run",
+};
 
 export const TITLE_CONFIG = {
   /** Design size of the menu stages; they scale to the window (scene: cover, buttons: contain). */

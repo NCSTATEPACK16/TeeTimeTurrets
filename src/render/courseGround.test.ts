@@ -338,7 +338,8 @@ describe("near tiles over a drive around the whole course", () => {
     const inset = 150;
     // Three sides of the course, not all four, to keep `npm test` under its cap. Two sides built
     // 39 tiles, one short of the premise below (more than twice the cap), so three is the least
-    // that still proves eviction happened.
+    // that still proves eviction happened -- and the drive stops as soon as it has.
+    const proven = (): boolean => ground.nearBuilds > NEAR_TILE_CAP * 2;
     const corners = [
       [minX + inset, minZ + inset],
       [maxX - inset, minZ + inset],
@@ -348,11 +349,11 @@ describe("near tiles over a drive around the whole course", () => {
     let most = 0;
     let underCamera = 0;
     let waypoints = 0;
-    for (let c = 0; c + 1 < corners.length; c++) {
+    for (let c = 0; c + 1 < corners.length && !proven(); c++) {
       const [ax, az] = corners[c]!;
       const [bx, bz] = corners[c + 1]!;
       const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 90);
-      for (let s = 0; s < steps; s++) {
+      for (let s = 0; s < steps && !proven(); s++) {
         const x = ax + ((bx - ax) * s) / steps;
         const z = az + ((bz - az) * s) / steps;
         settle(ground, x, z);

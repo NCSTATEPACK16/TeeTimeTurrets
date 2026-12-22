@@ -43,7 +43,9 @@ export interface HudSource {
     readonly pointsToWin?: number;
   };
   /** `range` is Target Range: the scoreboard counts gophers and the player's place. */
-  readonly mode?: "battle" | "range";
+  readonly mode?: "battle" | "range" | "run";
+  /** The nine-hole run: the score to par, the clock on this hole, and gophers bonked. */
+  readonly run?: { readonly toPar: number; readonly holeTime: number; readonly bonks: number } | null;
   /**
    * Capture flags A-C (`sim/flags.ts`, Stage 3.5c). Absent, or with no sites, on a ground without
    * them: the HUD then shows no flag row at all.
@@ -170,7 +172,11 @@ export function deriveHudState(source: HudSource, out: HudState): void {
   out.healthText = `${Math.max(0, Math.round(cart.health.hp))}`;
   out.ammoText = `${Math.max(0, Math.round(cart.ammo))}`;
   out.timerText = formatClock(source.matchTimeRemaining);
-  if (source.mode === "range") {
+  if (source.run) {
+    out.teamScoreText = `SCORE ${toParText(source.run.toPar)}`;
+    out.pointsText = `BONKS ${source.run.bonks}`;
+    out.timerText = formatClock(source.run.holeTime);
+  } else if (source.mode === "range") {
     const mine = source.match.pointsFor(PLAYER);
     // `GOPHERS 3/8` against the finish line, which ends the match at 8; plain `GOPHERS 3` without.
     const goal = source.match.pointsToWin ?? 0;
@@ -253,6 +259,11 @@ function placeText(match: HudSource["match"], mine: number): string {
   let ahead = 0;
   for (let i = 0; i < count; i++) if (i !== PLAYER && match.pointsFor(i) > mine) ahead++;
   return `${ordinal(ahead + 1)} OF ${count}`;
+}
+
+/** A score against par as a card writes it: `−2`, `E`, `+1`. */
+export function toParText(toPar: number): string {
+  return toPar === 0 ? "E" : toPar < 0 ? `−${-toPar}` : `+${toPar}`;
 }
 
 /** 1ST, 2ND, 3RD, 4TH ... 11TH, 12TH, 13TH, 21ST. */

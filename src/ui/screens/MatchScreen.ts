@@ -32,6 +32,10 @@ import { CourseMap } from "../courseMap";
 import type { MapMarker } from "../courseMap";
 import { MiniMap } from "../miniMap";
 import { gopherLabel } from "../hitFeedback";
+import { RunHud } from "../runHud";
+import { buildRunPick } from "../runPick";
+import { BossState } from "../../sim/run/boss";
+import { CRITTER_CAPACITY, CritterState } from "../../sim/run/critters";
 
 /** `MapMarker` with its fields writable, for the reused pool behind the maps' marker list. */
 type MutableMarker = { -readonly [K in keyof MapMarker]-?: NonNullable<MapMarker[K]> };
@@ -121,6 +125,18 @@ export class MatchScreen implements Screen {
   private settings: Settings | null = null;
   private overlay: HTMLElement | null = null;
   private overlayPanel = "";
+  /** The nine-hole run: its HUD strip, the upgrade cards while they are up, and what was last seen. */
+  private runHud: RunHud | null = null;
+  private pickCards: HTMLElement | null = null;
+  private runArrivals = 0;
+  private bossState: BossState = BossState.Out;
+  /** 1, 2 and 3 take a card. Caught before the match input, where they would also change club. */
+  private readonly onPickKey = (event: KeyboardEvent): void => {
+    const slot = PICK_KEYS.indexOf(event.code);
+    if (slot < 0 || this.pickCards === null || this.pause.paused) return;
+    event.stopPropagation();
+    if (!event.repeat) this.takePick(slot);
+  };
   /** The `M` map: closed, framed on the hole you are on, or the whole course. */
   private courseMap: CourseMap | null = null;
   private miniMap: MiniMap | null = null;
@@ -226,6 +242,8 @@ export class MatchScreen implements Screen {
   }
   private readonly onPointerLockChange = (): void => {
     if (document.pointerLockElement !== null) return;
+    // The upgrade cards let the mouse go themselves; that is not a player leaving.
+    if (this.options.sim.run?.phase === "pick") return;
     this.pause.pointerLockLost(this.options.sim.matchOver, this.input?.active ?? "keyboard");
     this.syncPause();
   };
@@ -265,7 +283,11 @@ export class MatchScreen implements Screen {
     const { renderer, sim, hudRoot, nameplateRoot, arena } = this.options;
 
     // Target Range draws its gophers and no capture flags.
-    const sceneArena = sim.gophers ? { ...arena, burrows: sim.gophers.burrows } : arena;
+    const sceneArena = sim.gophers
+      ? { ...arena, burrows: sim.gophers.burrows }
+      : sim.run
+        ? { ...arena, run: sim.run }
+        : arena;
     this.render = new RenderScene(renderer, sceneArena, sim.bots.length, this.options.quality);
     if (this.options.playerLook) this.render.setPlayerLook(this.options.playerLook);
     this.render.onPropKnock = (x, z) => {
@@ -300,6 +322,9 @@ export class MatchScreen implements Screen {
     this.hud = readHud();
     if (!this.hud) throw new Error("expected the #hud elements in index.html");
     hudRoot.hidden = false;
+    this.runHud = sim.run ? new RunHud(document.getElementById("hud-top") ?? hudRoot, hudRoot) : null;
+    this.runArrivals = sim.run?.arrivals ?? 0;
+    this.bossState = BossState.Out;
     // Optional polish -- a missing #event-banner leaves `banner` null and the match runs without it.
     this.banner = readBanner();
     this.bannerFeed = new BannerFeed();
@@ -346,6 +371,7 @@ export class MatchScreen implements Screen {
       // The sim's own array, read in place: a frame never copies it, and the render only reads it.
       flagOwners: sim.captures.owner,
       gophers: sim.gophers ?? undefined,
+      run: sim.run ?? undefined,
       shields: [sim.cart, ...sim.bots].map(() => 0),
       lead: createLeadView(),
     };
@@ -373,6 +399,7 @@ export class MatchScreen implements Screen {
     sim.step(this.input.sample());
     this.input.endTick();
     this.elapsedSeconds += FIXED_DT;
+    if (sim.run?.phase === "pick" && this.pickCards === null) this.showPick(sim);
 
     if (!this.matchOverReported && sim.matchOver) {
       this.matchOverReported = true;
@@ -414,6 +441,11 @@ export class MatchScreen implements Screen {
     // Capped, so a frame after the tab was hidden does not snap the camera across the course.
     view.frameSeconds = Math.min((now - this.lastDrawMs) / 1000, MAX_FRAME_SECONDS);
     this.lastDrawMs = now;
+    view.alpha = alpha;
+    if (sim.run && sim.run.arrivals !== this.runArrivals) {
+      this.runArrivals = sim.run.arrivals;
+      this.render.cutToCart();
+    }
     // The arc of the shot the cannon would fire now, out to the landing ring the player has set, so
     // the player aims where the ball comes down. Nothing while dead: there is no turret to aim.
     view.aimArcCount = sim.cart.dead ? 0 : sim.previewTrajectory(sim.cart.aimPower, sim.cart.turretYaw, view.aimArc);
@@ -433,7 +465,52 @@ export class MatchScreen implements Screen {
     this.drainEvents(sim);
     this.drawCourseMap();
     drawHud(this.hud, sim);
+    if (sim.run && this.runHud) {
+      this.runHud.draw(sim.run, this.bannerFeed);
+      this.feelBoss(sim);
+    }
     this.updateBanner(sim);
+  }
+
+  /** The boss's landings are felt: a boom, a shake that fades with distance, and dirt. */
+  private feelBoss(sim: Sim): void {
+    const boss = sim.run!.boss;
+    if (boss.state === this.bossState) return;
+    this.bossState = boss.state;
+    if (boss.state === BossState.Dazed) {
+      const d = Math.hypot(boss.x - sim.cart.position.x, boss.z - sim.cart.position.z);
+      this.render?.trauma.add(Math.max(0.15, 0.7 - d / 60));
+      this.render?.effects.ram(boss.x, boss.y + 0.5, boss.z);
+      gameAudio.play({ cue: "boom", gain: 1, pan: 0 });
+    } else if (boss.state === BossState.Down) {
+      this.hitstop(HITSTOP_BOSS_TICKS, FLASH_KILL);
+      this.render?.trauma.add(TRAUMA_DEATH);
+      gameAudio.play(STINGER);
+    }
+  }
+
+  /** The hole is cleared: three upgrades, and the mouse let go so one can be clicked. */
+  private showPick(sim: Sim): void {
+    this.pickCards = buildRunPick(sim.run!, (slot) => this.takePick(slot));
+    this.options.overlayRoot.appendChild(this.pickCards);
+    window.addEventListener("keydown", this.onPickKey, { capture: true });
+    if (document.pointerLockElement !== null) document.exitPointerLock();
+  }
+
+  private takePick(slot: number): void {
+    const { sim } = this.options;
+    const run = sim.run;
+    if (run === null || this.pause.paused) return;
+    run.pick(sim, slot);
+    if (run.phase === "pick") return;
+    this.hidePick();
+    if (this.input?.active === "keyboard") this.input.lockPointer();
+  }
+
+  private hidePick(): void {
+    this.pickCards?.remove();
+    this.pickCards = null;
+    window.removeEventListener("keydown", this.onPickKey, { capture: true });
   }
 
   /** The live scene, for the dev console hook and the smoke harness. */
@@ -450,6 +527,9 @@ export class MatchScreen implements Screen {
 
   exit(): void {
     this.options.hudRoot.hidden = true;
+    this.hidePick();
+    this.runHud?.dispose();
+    this.runHud = null;
     // #hud-combat is a sibling of #hud, not a child, so hiding the HUD root leaves the health
     // and ammo cards lit over whatever screen comes next.
     if (this.hud) this.hud.combat.hidden = true;
@@ -500,7 +580,7 @@ export class MatchScreen implements Screen {
     const source: BannerSource = this.bannerSourceScratch;
     this.bannerSourceScratch.playerInWater = sim.cart.wasInWater;
     this.bannerSourceScratch.playerDead = sim.cart.dead;
-    this.bannerSourceScratch.playerKills = sim.match.pointsFor(0);
+    this.bannerSourceScratch.playerKills = sim.run ? 0 : sim.match.pointsFor(0);
     this.updatePacing(sim);
 
     this.bannerFeed.update(source, dt);
@@ -578,10 +658,18 @@ export class MatchScreen implements Screen {
       // Markers are the player's feedback: the player's own hits, rams, kills and flushed shots,
       // nobody else's. A hit's number is the health it knocked off.
       if (e.actor === 0) {
-        if (e.kind === "gopher") this.spawnHitMarker(e.amount > 1 ? "kill" : "hit", gopherLabel(e.amount), e.x, e.y, e.z);
+        if (e.kind === "gopher") {
+          const label = sim.run ? (e.target >= 0 ? "BONK!" : e.amount > 1 ? "TIMBER!" : "SUNK IT!") : gopherLabel(e.amount);
+          this.spawnHitMarker(e.amount > 1 || label === "SUNK IT!" ? "kill" : "hit", label, e.x, e.y, e.z);
+        }
         if (e.kind === "hit" || e.kind === "ram") this.spawnHitMarker("hit", hitLabel(e.kind, e.amount, e.club, e.splash), e.x, e.y, e.z);
         else if (e.kind === "kill") this.spawnHitMarker("kill", killLabel(), e.x, e.y, e.z);
         else if (e.kind === "shot" && e.amount > 0) this.spawnHitMarker("flush", FLUSH_LABEL, e.x, e.y, e.z);
+      }
+      // A gopher's hit is stamped where it came from: it has no cart to point at.
+      if (sim.run && e.target === 0 && e.kind === "hit" && e.actor < 0) {
+        const me = sim.cart.position;
+        this.damageIndicators.add(damageScreenAngle(e.x, e.z, me.x, me.z, sim.cart.turretYaw));
       }
       // The player was hurt: flash the side it came from, pointing at the cart that did it.
       if (e.target === 0 && (e.kind === "hit" || e.kind === "ram") && e.actor > 0) {
@@ -741,6 +829,15 @@ export class MatchScreen implements Screen {
         this.pushMarker(gophers.golden[i] === 1 ? "goldGopher" : "gopher", b.x, b.z);
       }
     }
+    const run = sim.run;
+    if (run !== null) {
+      for (let i = 0; i < CRITTER_CAPACITY; i++) {
+        // Diggers under their mounds too: the map is how a mound behind you is noticed.
+        const state = run.field.state[i]!;
+        if (state !== CritterState.None && state !== CritterState.Bonked) this.pushMarker("gopher", run.field.x[i]!, run.field.z[i]!);
+      }
+      if (run.boss.up) this.pushMarker("goldGopher", run.boss.x, run.boss.z);
+    }
     for (const slot of this.incoming) {
       if (this.elapsedSeconds <= slot.until) this.pushMarker("mortar", slot.x, slot.z);
     }
@@ -779,6 +876,8 @@ export class MatchScreen implements Screen {
     this.overlayPanel = panel;
     this.overlay?.remove();
     this.overlay = null;
+    // One card at a time: the upgrades wait behind the pause menu.
+    if (this.pickCards) this.pickCards.style.display = panel === "none" ? "" : "none";
     if (panel === "none" || !this.settings) return;
     // The lock is released while a card is up, so its buttons can be clicked.
     if (document.pointerLockElement !== null) document.exitPointerLock();
@@ -846,7 +945,7 @@ export class MatchScreen implements Screen {
                 row("ESC", "Pause"),
               ],
         ),
-        el("p", { class: "match-overlay__note", text: "Knock the other team out. Every time you drop to zero, your team takes a stroke. Fewest strokes wins." }),
+        el("p", { class: "match-overlay__note", text: this.options.sim.run ? RUN_NOTE : BATTLE_NOTE }),
         go,
       ]),
     ]);
@@ -919,10 +1018,17 @@ export class MatchScreen implements Screen {
         this.sightlines,
         this.lastSeenAtMs,
         now,
+        // The run's rival is parked off the hole until its wave: no plate over nothing.
+        sim.run !== null && bot.dead,
       );
     }
   }
 }
+
+const BATTLE_NOTE = "Knock the other team out. Every time you drop to zero, your team takes a stroke. Fewest strokes wins.";
+const RUN_NOTE = "Clear every gopher off the hole before the par time, then sink a shot in the cup. Three mulligans: run out and the round is over.";
+/** The keys that take the first, second and third upgrade card. */
+const PICK_KEYS: readonly string[] = ["Digit1", "Digit2", "Digit3"];
 
 /** An enemy seen by its nameplate's sight line this recently counts as visible for aim assist. */
 const ASSIST_SEEN_MS = 250;
@@ -945,6 +1051,8 @@ const MAX_FRAME_SECONDS = 0.1;
 /** Hitstop: 4 ticks (about 66 ms) on the player's kill, 2 when the player takes a hit. */
 const HITSTOP_KILL_TICKS = 4;
 const HITSTOP_HURT_TICKS = 2;
+/** The boss going down holds longer than any kill. */
+const HITSTOP_BOSS_TICKS = 14;
 /** Impact veil strength (0..1) and how fast it fades. */
 const FLASH_KILL = 0.55;
 const FLASH_HURT = 0.25;
@@ -1005,8 +1113,9 @@ function placeNameplate(
   sightlines: Sightlines,
   lastSeenAtMs: number[],
   nowMs: number,
+  hidden: boolean,
 ): void {
-  const onScreen = render.projectToScreen(
+  const onScreen = !hidden && render.projectToScreen(
     cart.position.x,
     cart.position.y + NAMEPLATE_HEIGHT,
     cart.position.z,

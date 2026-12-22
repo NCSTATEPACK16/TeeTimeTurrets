@@ -13,6 +13,9 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { initPhysics } from "./physicsInit";
 import { GopherField, placeBurrows } from "./gophers";
 import type { GopherBalls, GopherCarts, OnBonk, OnPop } from "./gophers";
+import { RunDirector } from "./run/runDirector";
+import type { RunGround } from "./run/runDirector";
+import { toCourseFrame } from "./courseGeometry";
 import { ClubType } from "../physics/Ballistics";
 import { neutralIntent } from "./intent";
 import type { PlayerIntent } from "./intent";
@@ -136,9 +139,12 @@ export interface SimOptions {
    * no capture flags, and gophers to bonk for points (`sim/gophers.ts`).
    */
   readonly mode?: SimMode;
+  /** For a `run`: the hole of the run to start on, from 0. Defaults to the first. */
+  readonly runStartHole?: number;
 }
 
-export type SimMode = "battle" | "range";
+/** `run` is the nine-hole run (`sim/run/`): holes of gophers that fight back, for one player. */
+export type SimMode = "battle" | "range" | "run";
 
 /**
  * The match: carts on the arena ground, the balls they fire, and the clock and scoreboard that
@@ -244,10 +250,12 @@ export class Sim {
    * with no `captureSites`.
    */
   readonly captures: CaptureField;
-  /** `battle` or `range` (`SimOptions.mode`), fixed for the sim's life. */
+  /** `SimOptions.mode`, fixed for the sim's life. */
   readonly mode: SimMode;
   /** Target Range's gophers; null in a battle, which never builds or steps them. */
   readonly gophers: GopherField | null;
+  /** The nine-hole run; null in every other mode, which never builds or steps it. */
+  readonly run: RunDirector | null;
   /** The field's views of the carts and the pool, made once so a tick allocates nothing. */
   private readonly gopherCarts: GopherCarts;
   private readonly gopherBalls: GopherBalls;
@@ -330,6 +338,7 @@ export class Sim {
     countdownS: number,
     tire: TireType,
     mode: SimMode,
+    runStartHole: number,
   ) {
     // The adapters below read the sim through this, not `this`, so they keep working however
     // they are called.
@@ -342,12 +351,18 @@ export class Sim {
     this.spawnSet = createSpawnSet(ground.holes, (x, z) => ground.playfield.heightAt(x, z));
     const heightAt = (x: number, z: number): number => ground.playfield.heightAt(x, z);
     this.teamPads = ground.clubhouse === null ? null : createTeamPads(ground.clubhouse, heightAt);
-    this.staticShapes = ground.clubhouse === null ? [] : clubhouseShapes(ground.clubhouse, heightAt);
-    this.obstacles = ground.clubhouse === null ? [] : clubhouseObstacles(ground.clubhouse, heightAt);
+    this.run = mode === "run" ? new RunDirector(runGround(ground), ground.seed, runStartHole) : null;
+    const buildings = ground.clubhouse === null ? [] : clubhouseShapes(ground.clubhouse, heightAt);
+    this.staticShapes = this.run === null ? buildings : [...buildings, ...this.run.coverShapes];
+    const walls = ground.clubhouse === null ? [] : clubhouseObstacles(ground.clubhouse, heightAt);
+    this.obstacles = this.run === null ? walls : [...walls, ...this.run.coverObstacles];
     this.nav =
       ground.zone === null
         ? null
-        : navGraphFor({ heightAt, surfaces: ground.playfield.surfaces, zone: ground.zone, obstacles: this.obstacles });
+        : navGraphFor(
+            { heightAt, surfaces: ground.playfield.surfaces, zone: ground.zone, obstacles: this.obstacles },
+            this.run === null ? "arena" : "run",
+          );
     this.pickupStates = createPickupStates(ground.pickupSites);
     this.spawnRandom = mulberry32(hashChannel(this.seed, SPAWN_CHANNEL));
     this.mortarRandom = mulberry32(hashChannel(this.seed, MORTAR_CHANNEL));
@@ -359,9 +374,9 @@ export class Sim {
       countdownS,
       pointsToWin: mode === "range" ? RANGE_POINTS_TO_WIN : 0,
     });
-    // Target Range fights over no flags: the field is built with no sites, so it never ticks one.
+    // Only a battle is fought over flags: elsewhere the field is built with no sites, so it never ticks one.
     this.captures = new CaptureField(
-      mode === "range" ? [] : ground.captureSites.map((p) => ({ x: p.x, y: heightAt(p.x, p.z), z: p.z })),
+      mode !== "battle" ? [] : ground.captureSites.map((p) => ({ x: p.x, y: heightAt(p.x, p.z), z: p.z })),
     );
     const zone = ground.zone;
     this.gophers =
@@ -437,12 +452,15 @@ export class Sim {
       options.countdownS ?? 0,
       (options.kit ?? DEFAULT_KIT).tire,
       options.mode ?? "battle",
+      options.runStartHole ?? 0,
     );
     sim.difficulty = options.difficulty ?? "standard";
     sim.handicap = options.handicap ?? "scratch";
     sim.assist.caddie = caddieStartsOn(sim.handicap);
     // The one place the player's purchases become stats (Stage 8).
-    applyLoadout(sim.cart, kitAtDifficulty(options.kit ?? DEFAULT_KIT, sim.difficulty));
+    const kit = kitAtDifficulty(options.kit ?? DEFAULT_KIT, sim.difficulty);
+    applyLoadout(sim.cart, kit);
+    if (sim.run !== null) sim.run.kit = kit;
 
     const botCount = options.botCount ?? 1;
     for (let i = 0; i < botCount; i++) {
@@ -472,6 +490,7 @@ export class Sim {
     // Now that every rig exists. The scoreboard is indexed by rig index.
     sim.match.setRoster(sim.rigs.length);
     for (const rig of sim.rigs) placeRig(rig, openingPoint(sim, rig.index));
+    sim.run?.open(sim);
 
     syncCurrentCart(sim);
     holdPrevious(sim);
@@ -520,7 +539,9 @@ export class Sim {
     const swapBots = this.previousBotCarts;
     this.previousBotCarts = this.currentBotCarts;
     this.currentBotCarts = swapBots;
-    this.stepCarts(counting ? this.holdIntent(intent) : intent, counting);
+    // Choosing an upgrade holds the cart the way the countdown does; the world runs on.
+    const held = counting || (this.run !== null && this.run.phase === "pick");
+    this.stepCarts(held ? this.holdIntent(intent) : intent, counting);
     syncCurrentCart(this);
 
     // Stepping with the queue is what fills it; combat.ts drains it immediately afterwards, so
@@ -537,6 +558,8 @@ export class Sim {
     if (this.gophers !== null && !counting && !this.match.over) {
       this.gophers.step(FIXED_DT, this.gopherCarts, this.gopherBalls, this.onBonk, this.onGopherUp);
     }
+
+    if (this.run !== null && !counting && !this.match.over) this.run.step(this, FIXED_DT);
 
     // The tick that ends the match is still a whole tick -- carts move, balls fly, a hit lands and
     // a kill scores -- and only then does the world freeze. Every previous/current pair collapses
@@ -665,6 +688,7 @@ export class Sim {
     this.tally.reset();
     this.captures.reset();
     this.gophers?.reset();
+    this.run?.reset(this);
     this.spawnRandom = mulberry32(hashChannel(this.seed, SPAWN_CHANNEL));
     this.mortarRandom = mulberry32(hashChannel(this.seed, MORTAR_CHANNEL));
     this.assistRandom = mulberry32(hashChannel(this.seed, ASSIST_CHANNEL));
@@ -680,6 +704,7 @@ export class Sim {
       rig.cart.revive();
       rig.cart.rearm();
     }
+    this.run?.open(this);
 
     syncCurrentCart(this);
     holdPrevious(this);
@@ -697,6 +722,25 @@ export class Sim {
     this.disposed = true;
     freePhysics(this);
   }
+}
+
+/** The ground as the run lays its holes out on it. */
+function runGround(ground: ArenaGround): RunGround {
+  const zone = ground.zone;
+  return {
+    heightAt: (x, z) => ground.playfield.heightAt(x, z),
+    surfaceAt: (x, z) => ground.playfield.surfaces.surfaceAt(x, z),
+    inside: (x, z) => (zone === null ? true : zone.contains(x, z)),
+    hole: (number) => {
+      const hole = ground.holes.find((h) => h.spec.index === number - 1);
+      if (hole === undefined) throw new Error(`runGround: no hole ${number}`);
+      const tee = { x: 0, z: 0 };
+      const cup = { x: 0, z: 0 };
+      toCourseFrame(hole.placement, hole.spec.tee.x, hole.spec.tee.z, tee);
+      toCourseFrame(hole.placement, hole.spec.cup.x, hole.spec.cup.z, cup);
+      return { tee, cup };
+    },
+  };
 }
 
 /** The box round a polygon: where Target Range samples for burrows inside the zone. */

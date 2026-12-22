@@ -412,10 +412,14 @@ function insideObstacle(obstacles: readonly Obstacle[], x: number, z: number, re
   return false;
 }
 
-const built = new WeakMap<object, WeakMap<object, NavGraph>>();
+type GraphCache = WeakMap<object, WeakMap<object, NavGraph>>;
+const arenaGraphs: GraphCache = new WeakMap();
+const runGraphs: GraphCache = new WeakMap();
 
-/** One graph per ground and zone, so a rematch on the same ground does not rebuild it (§2.4). */
-export function navGraphFor(source: NavSource): NavGraph {
+/** One graph per ground and zone, so a rematch on the same ground does not rebuild it (§2.4).
+ * The run stands its own cover on the arena's ground, so it keeps its own: `use` says which. */
+export function navGraphFor(source: NavSource, use: "arena" | "run" = "arena"): NavGraph {
+  const built = use === "run" ? runGraphs : arenaGraphs;
   let byZone = built.get(source.surfaces);
   if (byZone === undefined) {
     byZone = new WeakMap();

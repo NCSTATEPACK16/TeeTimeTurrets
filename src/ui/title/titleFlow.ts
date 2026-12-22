@@ -12,8 +12,11 @@ export class TitleFlow {
   ride: RideId;
   private readonly listeners: (() => void)[] = [];
 
-  constructor(ride: RideId = "turrets") {
+  private readonly rides: readonly Ride[];
+
+  constructor(ride: RideId = "turrets", rides: readonly Ride[] = RIDES) {
     this.ride = ride;
+    this.rides = rides;
   }
 
   onChange(fn: () => void): void {
@@ -32,15 +35,15 @@ export class TitleFlow {
   }
 
   pick(ride: RideId): void {
-    if (this.ride === ride || !RIDES.some((r) => r.id === ride)) return;
+    if (this.ride === ride || !this.rides.some((r) => r.id === ride)) return;
     this.ride = ride;
     this.changed();
   }
 
   /** Step through the rides (arrow keys), wrapping. */
   nudge(dir: -1 | 1): void {
-    const i = RIDES.findIndex((r) => r.id === this.ride);
-    this.pick(RIDES[(i + dir + RIDES.length) % RIDES.length]!.id);
+    const i = this.rides.findIndex((r) => r.id === this.ride);
+    this.pick(this.rides[(i + dir + this.rides.length) % this.rides.length]!.id);
   }
 
   /** Esc: back to the title from ride select. False when there is nowhere further back. */
@@ -54,6 +57,6 @@ export class TitleFlow {
   /** Ride select's TEE OFF: the ride to start, or null when not on ride select. */
   start(): Ride | null {
     if (this.view !== "ride") return null;
-    return RIDES.find((r) => r.id === this.ride)!;
+    return this.rides.find((r) => r.id === this.ride)!;
   }
 }

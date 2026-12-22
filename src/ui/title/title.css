@@ -1037,3 +1037,23 @@
     animation: none;
   }
 }
+
+/* With the run's prototype on the row (?run=1) there are five. */
+.mn-cards--five {
+  gap: 16px;
+}
+.mn-cards--five .mn-card {
+  zoom: 0.62;
+}
+.mn-card[data-ride='run'][aria-pressed='true'] {
+  transform: translate(-4px, -6px) rotate(-1deg);
+}
+.mn-card[data-ride='run'] .mn-card-stage {
+  background: #f2a65a;
+}
+.mn-card[data-ride='run'] .mn-ball-x {
+  animation-name: mn-ball-x-card;
+}
+.mn-card[data-ride='run'] .mn-ball-y {
+  animation-name: mn-ball-y-card;
+}

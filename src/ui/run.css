@@ -1,0 +1,131 @@
+/* The nine-hole run: its strip under the scoreboard, the boss bar, and the upgrade cards. Tokens are
+   hud.css's. */
+.run-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 16px 4px;
+  background: var(--hud-pine);
+  color: var(--hud-cream);
+  border: 3px solid var(--hud-ink);
+  border-radius: 16px;
+  box-shadow: var(--hud-shadow);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.run-strip__balls {
+  color: #fff;
+  letter-spacing: 0.12em;
+}
+.run-boss {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  width: min(520px, 38vw);
+  text-align: center;
+}
+.run-boss[hidden],
+.run-prompt[hidden] {
+  display: none;
+}
+.run-boss__name {
+  font-family: var(--hud-display);
+  font-size: 22px;
+  color: var(--hud-cream);
+  text-shadow: 0 3px 0 var(--hud-ink), 0 0 4px var(--hud-ink);
+}
+.run-boss__bar {
+  height: 18px;
+  background: var(--hud-ink);
+  border: 3px solid var(--hud-ink);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.run-boss__fill {
+  height: 100%;
+  background: var(--hud-clay);
+}
+.run-boss.dazed .run-boss__fill {
+  background: var(--hud-sun);
+}
+.run-prompt {
+  padding: 6px 20px;
+  background: var(--hud-sun);
+  border: 4px solid var(--hud-ink);
+  border-radius: 18px;
+  box-shadow: var(--hud-shadow);
+  font-family: var(--hud-display);
+  font-size: 24px;
+  color: var(--hud-ink);
+}
+.run-pick__cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+}
+.run-pick__title,
+.run-pick__line {
+  margin: 0;
+  text-align: center;
+  color: var(--hud-cream);
+  font-family: var(--hud-display);
+  font-size: 40px;
+  font-weight: 400;
+  text-shadow: 0 4px 0 var(--hud-ink);
+}
+.run-pick__line {
+  margin: 6px 0 22px;
+  font-family: var(--hud-body);
+  font-weight: 700;
+  font-size: 17px;
+  text-shadow: 0 2px 0 var(--hud-ink);
+}
+.run-pick__card {
+  width: 230px;
+  min-height: 190px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  background: var(--hud-cream);
+  color: var(--hud-ink);
+  border: 4px solid var(--hud-ink);
+  border-radius: 22px;
+  box-shadow: 0 6px 0 var(--hud-ink);
+  font-family: var(--hud-body);
+  cursor: pointer;
+}
+.run-pick__card:hover,
+.run-pick__card:focus-visible {
+  background: var(--hud-sun);
+  transform: translateY(-4px);
+  outline: none;
+}
+.run-pick__key {
+  padding: 2px 12px;
+  background: var(--hud-pine);
+  color: var(--hud-cream);
+  border-radius: 10px;
+  font-weight: 800;
+}
+.run-pick__name {
+  font-family: var(--hud-display);
+  font-size: 26px;
+  line-height: 1.05;
+}
+.run-pick__note {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.run-pick__level {
+  margin-top: auto;
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 0.7;
+}

@@ -8,6 +8,10 @@ import { xpToNext } from "../../sim/scoring";
 import type { Earnings } from "../../sim/scoring";
 import { DRIVER_UNLOCK_LEVEL } from "../../sim/upgrades";
 import { TEAM_DRAW } from "../../sim/match";
+import { toParText } from "../hudState";
+import { holeName } from "../runPick";
+import { MULLIGANS } from "../../sim/run/runConfig";
+import type { RunDirector } from "../../sim/run/runDirector";
 import "@fontsource/shrikhand/latin-400.css";
 import "@fontsource/rubik/latin-700.css";
 import "@fontsource/rubik/latin-800.css";
@@ -53,7 +57,9 @@ export interface MatchResultsScreenOptions {
   readonly drawBehind?: () => void;
   readonly earnings?: ResultsEarnings;
   /** `range` shows Target Range's ranking by gophers; absent or `battle`, the team scoreboard. */
-  readonly mode?: "battle" | "range";
+  readonly mode?: "battle" | "range" | "run";
+  /** The finished nine-hole run: its scorecard is shown instead of any ranking. */
+  readonly run?: RunDirector;
 }
 
 export class MatchResultsScreen implements Screen {
@@ -79,6 +85,12 @@ export class MatchResultsScreen implements Screen {
     this.teardown.push(on(mainMenu, "click", actions.mainMenu));
     buttons.append(playAgain, mainMenu);
     const earnings = this.options.earnings ? [buildEarnings(this.options.earnings)] : [];
+
+    if (this.options.run) {
+      this.container = buildRunCard(this.options.run, buttons);
+      root.append(this.container);
+      return;
+    }
 
     if (this.options.mode === "range") {
       const range = deriveRangeScoreboard(match);
@@ -152,6 +164,40 @@ function buildRange(state: RangeScoreboardState, earnings: HTMLElement[], button
         ),
       ),
       ...earnings,
+      buttons,
+    ]),
+  ]);
+}
+
+/** The run's scorecard: the score to par, and a line per hole with what made it. */
+function buildRunCard(run: RunDirector, buttons: HTMLElement): HTMLElement {
+  const outcome = run.completed ? "win" : "lose";
+  return el("div", { class: "screen screen--scrim arena-results sunset-results", attrs: { "data-outcome": outcome } }, [
+    ...(run.completed ? [buildConfetti()] : []),
+    el("div", { class: "panel arena-results__panel" }, [
+      el("h1", { class: "arena-results__title", text: run.completed ? "ROUND COMPLETE" : "OUT OF MULLIGANS" }),
+      el("div", { class: "arena-results__score" }, [
+        el("span", { class: "arena-results__score-value", text: toParText(run.toPar) }),
+        el("span", { class: "arena-results__score-value", text: `${run.bonks} BONKS` }),
+      ]),
+      el("p", {
+        class: "arena-results__mvp",
+        text: run.completed ? `${run.mulligans} of ${MULLIGANS} mulligans left` : `Made it to hole ${run.hole + 1} of ${run.routes.length}`,
+      }),
+      el(
+        "div",
+        { class: "arena-results__rows" },
+        run.results.map((r, i) =>
+          el("div", { class: "arena-results__row" }, [
+            el("span", { class: "arena-results__row-name", text: `HOLE ${i + 1}` }),
+            el("span", {
+              class: "arena-results__row-stat",
+              text: r.played ? `${Math.round(r.timeS)}s / ${run.routes[i]!.spec.parS}s${r.sunk ? " + CUP" : ""}` : "",
+            }),
+            el("span", { class: "arena-results__row-stat", text: r.played ? `${holeName(r.toPar)}  ${toParText(r.toPar)}` : "—" }),
+          ]),
+        ),
+      ),
       buttons,
     ]),
   ]);

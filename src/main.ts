@@ -6,7 +6,7 @@ import { FrameGovernor } from "./engine/frameGovernor";
 import { FIXED_DT } from "./sim/tickConstants";
 import { authoredCourse } from "./sim/authoredCourse";
 import type { CourseWorld } from "./sim/courseWorld";
-import type { Sim } from "./sim/world";
+import type { Sim, SimMode } from "./sim/world";
 import { ARENA_BOTS, MATCH_COUNTDOWN_S } from "./sim/matchConfig";
 import { kitFor } from "./sim/upgrades";
 import { slotColorsFor } from "./sim/loadout";
@@ -24,7 +24,7 @@ import { loadSettings, pageStorage, saveSettings } from "./app/settings";
 import type { Settings } from "./app/settings";
 import { SettingsScreen } from "./ui/screens/SettingsScreen";
 import { mountPerfOverlay } from "./ui/perfOverlay";
-import { matchSecondsFromQuery } from "./app/matchQuery";
+import { matchSecondsFromQuery, runFromQuery } from "./app/matchQuery";
 import { QUALITY_PRESETS, readDeviceSignals, resolveQuality } from "./render/quality";
 import type { QualityName } from "./render/quality";
 import { applyQuality, configureRenderer } from "./render/renderer";
@@ -47,6 +47,8 @@ type MatchPath = typeof import("./app/matchPath");
 /** The course is authored; the seed drives only its seeded detail (bunkers, rough, trees). */
 const COURSE_SEED = 2026;
 const VERSION = "v0.1.0";
+/** Seconds: longer than any run takes. A run ends itself (`sim/run/runDirector.ts`). */
+const RUN_LIMIT_S = 3600;
 
 type ScreenName = "title" | "match" | "matchResults" | "clubhouse" | "settings";
 
@@ -175,8 +177,10 @@ async function main(): Promise<void> {
   let lastDrawMs = -1;
 
   /** The last match's mode, so PLAY AGAIN after a level-up starts the same kind of match. */
-  let lastMode: "battle" | "range" = "battle";
-  const startMatch = async (mode: "battle" | "range" = lastMode): Promise<void> => {
+  let lastMode: SimMode = "battle";
+  // The nine-hole run's prototype, only with `?run=1`.
+  const runQuery = runFromQuery(window.location.search);
+  const startMatch = async (mode: SimMode = lastMode): Promise<void> => {
     lastMode = mode;
     // Every match tries 120 again.
     governor.reset();
@@ -208,8 +212,10 @@ async function main(): Promise<void> {
     // What the player bought is what the physics uses: tyre, armour, ammo, reload, the driver.
     sim = await path.Sim.create(path.arenaFromCourse(courseWorld, arenaSource?.pickupSites), {
       kit: kitFor(profile.loadout, profile.upgrades, profile.level),
-      botCount: ARENA_BOTS,
-      matchDurationS: matchSecondsFromQuery(window.location.search),
+      // The run has one rival, and ends when it is finished rather than on a clock.
+      botCount: mode === "run" ? 1 : ARENA_BOTS,
+      matchDurationS: mode === "run" ? RUN_LIMIT_S : matchSecondsFromQuery(window.location.search),
+      runStartHole: runQuery?.startHole ?? 0,
       countdownS: MATCH_COUNTDOWN_S,
       difficulty: settings.difficulty,
       handicap: settings.handicap,
@@ -223,7 +229,7 @@ async function main(): Promise<void> {
    * it on the main thread -- and the failure on screen if there is one. A failure inside the match
    * screen's `enter` happens after the title has gone, so the way out rebuilds the title.
    */
-  const playMatch = async (mode?: "battle" | "range"): Promise<void> => {
+  const playMatch = async (mode?: SimMode): Promise<void> => {
     if (status.visible) return;
     status.busy("TEEING OFF", "Building the course. On a phone or tablet this takes a few seconds.");
     // Let the card paint before the build holds the main thread.
@@ -248,6 +254,7 @@ async function main(): Promise<void> {
       root: screensRoot,
       renderer,
       version: VERSION,
+      showRun: runQuery !== null,
       actions: {
         play: (mode) => void playMatch(mode),
         clubhouse: () => screens.show("clubhouse"),
@@ -273,6 +280,12 @@ async function main(): Promise<void> {
       hudRoot,
       nameplateRoot,
       onMatchOver: () => {
+        // The run's prototype pays nothing, so it cannot unbalance the shop.
+        if (live.mode === "run") {
+          lastEarnings = undefined;
+          screens.show("matchResults");
+          return;
+        }
         const earned =
           live.mode === "range"
             ? rangeEarnings(live.tally, live.match.pointsFor(0), live.match.topScorer(), 0, createEarnings())
@@ -301,6 +314,7 @@ async function main(): Promise<void> {
       root: screensRoot,
       match: live.match,
       mode: live.mode,
+      run: live.run ?? undefined,
       earnings: lastEarnings,
       // Keeps the finished match on screen under the scrim.
       drawBehind: behind ? () => behind.drawStill() : undefined,

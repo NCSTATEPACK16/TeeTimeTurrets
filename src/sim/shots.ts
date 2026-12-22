@@ -41,6 +41,9 @@ export function writePreviewPoint(out: Vec3[], i: number, x: number, y: number, 
 /** Handed to Rapier; read, never kept. */
 export const IDENTITY_ROTATION = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 
+/** Radians between a split shot's balls. */
+const SPLIT_FAN_RAD = 0.09;
+
 export const ZERO_VECTOR = Object.freeze({ x: 0, y: 0, z: 0 });
 
 /**
@@ -237,6 +240,24 @@ export function resolveShot(sim: Sim, rig: CartRig): void {
   }
   const m = sim.muzzleScratch;
   sim.events.push("shot", sim.tickCount, rig.index, NO_RIG, cart.shot.flush ? 1 : 0, m.x, m.y, m.z, cart.shot.club);
+  if (isPlayer && sim.run !== null && sim.run.perks.split > 0) splitShot(sim, rig, pooled.damage, sim.run.perks.split);
+}
+
+/** The run's Split Shot: a pair of extra balls fanned either side of the one just fired, per level. */
+function splitShot(sim: Sim, rig: CartRig, damage: number, pairs: number): void {
+  const shot = rig.cart.shot;
+  for (let i = 0; i < pairs * 2; i++) {
+    const extra = sim.ballPool.acquire(rig.index, true);
+    if (extra === null) return;
+    const yaw = shot.yaw + (i % 2 === 0 ? 1 : -1) * SPLIT_FAN_RAD * (1 + Math.floor(i / 2));
+    extra.body.setTranslation(sim.muzzleScratch, true);
+    extra.body.setRotation(IDENTITY_ROTATION, true);
+    extra.body.setAngvel(ZERO_VECTOR, true);
+    extra.body.setLinvel(computeLaunchVelocityInto(shot.club, shot.power01, yaw, sim.launchScratch), true);
+    extra.body.setGravityScale(CLUB_STATS[shot.club].gravityScale, true);
+    extra.damage = damage;
+    extra.club = shot.club;
+  }
 }
 
 /** A trigger pull that put nothing in the air, at the cart's own muzzle. */

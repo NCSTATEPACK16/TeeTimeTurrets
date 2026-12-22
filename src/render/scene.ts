@@ -11,6 +11,12 @@ import { createSprinklers } from "./sprinklers";
 import { SandDrift } from "./sandDrift";
 import { createGopherRender } from "./gophers";
 import type { GopherRender, GopherView } from "./gophers";
+import { createRunCritterRender } from "./runCritters";
+import type { RunCritterRender } from "./runCritters";
+import { createRunCoverRender } from "./runCover";
+import type { RunCoverRender } from "./runCover";
+import { CRITTER_CAPACITY, LOB_CAPACITY } from "../sim/run/critters";
+import type { RunDirector } from "../sim/run/runDirector";
 import type { Sprinklers } from "./sprinklers";
 import type { AmbientLife } from "./ambientLife";
 import { Knockables } from "./knockables";
@@ -106,6 +112,8 @@ export interface ArenaSource {
    * the sprinklers, which are the course's.
    */
   readonly burrows?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+  /** The nine-hole run (`Sim.run`): its cover and routes. Present, the capture flags are not drawn. */
+  readonly run?: Pick<RunDirector, "cover" | "routes">;
   /**
    * The cart paths (`sim/cartPaths.ts`), the polylines the sim painted into its grids. None drawn
    * when absent. `surfaces` should then be `withCartPaths`, so the woods and tufts keep off them.
@@ -169,6 +177,9 @@ export interface FrameView {
   flagOwners?: ArrayLike<number>;
   /** Target Range: the sim's gopher field, read in place. Absent in a battle. */
   gophers?: GopherView;
+  /** The nine-hole run, read in place, and how far this frame is between its last two ticks. */
+  run?: Pick<RunDirector, "field" | "boss" | "hole" | "cupOpen">;
+  alpha?: number;
 }
 
 /** What `flagOwners` reads as when a frame leaves it out: every flag neutral. */
@@ -207,6 +218,11 @@ export class RenderScene {
   private readonly sprinklers: Sprinklers;
   /** Target Range's gophers; null in a battle. */
   private readonly gopherRender: GopherRender | null;
+  /** The nine-hole run's gophers and boss, and what stands on its holes; null in every other mode. */
+  private readonly runCritters: RunCritterRender | null;
+  private readonly runCover: RunCoverRender | null;
+  /** Set to cut the chase camera to the cart on the next frame instead of sweeping there. */
+  private cutCamera = false;
   /** Wind-blown sand off the bunkers near the camera (Stage 3.5b). */
   private readonly sandDrift: SandDrift;
   /** Tee furniture carts bowl over. Render-only: no collider, the sim never sees it. */
@@ -318,12 +334,19 @@ export class RenderScene {
     if (this.pickups) for (const object of this.pickups.objects) this.scene.add(object);
     // Stage 3.5c: capture flags A-C, on the greens the sim fights over.
     this.captureFlags =
-      arena.captureSites && arena.captureSites.length > 0 && !arena.burrows
+      arena.captureSites && arena.captureSites.length > 0 && !arena.burrows && !arena.run
         ? createCaptureFlagView(arena.captureSites, heightAt)
         : null;
     // Target Range's gophers and their mounds.
     this.gopherRender = arena.burrows && arena.burrows.length > 0 ? createGopherRender(arena.burrows) : null;
     if (this.gopherRender) this.scene.add(this.gopherRender.group);
+    this.runCritters = arena.run ? createRunCritterRender(CRITTER_CAPACITY, LOB_CAPACITY) : null;
+    this.runCover = arena.run ? createRunCoverRender(arena.run.cover, arena.run.routes, heightAt) : null;
+    if (this.runCritters) {
+      this.scene.add(this.runCritters.group);
+      this.runCritters.onLand = (x, y, z) => this.effects.knock(x, y, z);
+    }
+    if (this.runCover) this.scene.add(this.runCover.group);
     if (this.captureFlags) for (const object of this.captureFlags.objects) this.scene.add(object);
     this.mortarRings = createMortarRings();
     for (const object of this.mortarRings.objects) this.scene.add(object);
@@ -540,6 +563,10 @@ export class RenderScene {
     if (this.gopherRender && view.gophers) {
       this.gopherRender.update(view.gophers, this.camera.position.x, this.camera.position.z, view.elapsedSeconds, view.frameSeconds);
     }
+    if (view.run) {
+      this.runCritters?.update(view.run.field, view.run.boss, this.groundHeightAt, view.elapsedSeconds, view.alpha ?? 1);
+      this.runCover?.update(view.run.hole, view.run.cupOpen, view.elapsedSeconds);
+    }
     this.sandDrift.update(view.frameSeconds, this.camera.position.x, this.camera.position.z, this.effects);
     this.shadows.update(this.cameraTarget);
     if (this.post) this.post.render();
@@ -576,6 +603,8 @@ export class RenderScene {
     this.life.dispose();
     this.sprinklers.dispose();
     this.gopherRender?.dispose();
+    this.runCritters?.dispose();
+    this.runCover?.dispose();
     this.zoneStakes?.dispose();
     this.shieldPlates.dispose();
     this.courseGround.decorateMaterial = null;
@@ -671,6 +700,11 @@ export class RenderScene {
     model.setWheels(spin, steer);
   }
 
+  /** The cart was moved across the course: the next frame starts behind it. */
+  cutToCart(): void {
+    this.cutCamera = true;
+  }
+
   private frameChase(view: FrameView): void {
     chasePose(view.cart, this.chaseEyeScratch, this.chaseLookScratch);
 
@@ -679,6 +713,11 @@ export class RenderScene {
     const p = view.cart.position;
     fitChaseToGround(p.x, p.y, p.z, view.cart.turretYaw, this.groundHeightAt, this.chaseEyeScratch, this.chaseLookScratch);
 
+    if (this.cutCamera) {
+      this.cutCamera = false;
+      this.chaseEye.copy(this.chaseEyeScratch);
+      this.cameraTarget.copy(this.chaseLookScratch);
+    }
     this.chaseEye.lerp(this.chaseEyeScratch, chaseSmoothing(CHASE_POSITION_LERP, view.frameSeconds));
     this.cameraTarget.lerp(this.chaseLookScratch, chaseSmoothing(CHASE_TARGET_LERP, view.frameSeconds));
     this.camera.position.copy(this.chaseEye);

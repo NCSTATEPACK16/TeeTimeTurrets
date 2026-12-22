@@ -60,6 +60,7 @@ export function stepRespawn(sim: Sim, rig: CartRig): void {
 
 /** Where rig `index` starts a match: its team's pad by the clubhouse, or its dealt tee. */
 export function openingPoint(sim: Sim, index: number): SpawnPoint {
+  if (sim.run !== null && index === 0) return sim.run.startPoint();
   return sim.teamPads === null ? openingSpawn(sim.spawnSet, index) : padSpawn(sim.teamPads, index);
 }
 
@@ -69,6 +70,7 @@ export function openingPoint(sim: Sim, index: number): SpawnPoint {
  * is still lying where it died, and counting it would make its nearest tee unavailable to it.
  */
 export function respawnPointFor(sim: Sim, index: number): SpawnPoint {
+  if (sim.run !== null && index === 0) return sim.run.respawnPoint(sim.cart.position.x, sim.cart.position.z);
   if (sim.teamPads !== null) return padSpawn(sim.teamPads, index);
   return respawnPoint(sim.spawnSet, sim.spawnRandom, cartsOf(sim), index);
 }

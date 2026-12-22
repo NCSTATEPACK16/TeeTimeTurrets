@@ -11,7 +11,7 @@ import { gameAudio } from "../../audio/audioEngine";
 import { CLOUDS, FLAG_ICON, RIDE_SCENE, TITLE_SCENE, ballsHtml, cartSvg } from "../title/titleArt";
 import { PAINTS, paintHex, type Paint } from "../../render/teamColors";
 import type { Difficulty } from "../../sim/difficulty";
-import { RIDES, TITLE_CONFIG, freeDriveUrl, type Ride, type RideId } from "../title/titleConfig";
+import { RIDES, RUN_RIDE, TITLE_CONFIG, freeDriveUrl, type Ride, type RideId } from "../title/titleConfig";
 import { TitleFlow } from "../title/titleFlow";
 
 /**
@@ -27,7 +27,7 @@ import { TitleFlow } from "../title/titleFlow";
 
 export interface TitleActions {
   /** Starts an arena match: the Turrets ride (`battle`) or Target Range (`range`). */
-  readonly play: (mode: "battle" | "range") => void;
+  readonly play: (mode: "battle" | "range" | "run") => void;
   /** Opens free drive in a mode. Defaults to navigating to drive/ under the site's base. */
   readonly freeDrive?: (mode: "chill" | "joyride", paint: number) => void;
   readonly clubhouse?: () => void;
@@ -36,6 +36,8 @@ export interface TitleActions {
 }
 
 export interface TitleScreenOptions {
+  /** `?run=1`: the nine-hole run's prototype joins the rides (`app/matchQuery.ts`). */
+  readonly showRun?: boolean;
   readonly root: HTMLElement;
   readonly renderer: THREE.WebGLRenderer;
   readonly version: string;
@@ -103,7 +105,8 @@ function savePaint(paint: Paint): void {
 
 export class TitleScreen implements Screen {
   private readonly options: TitleScreenOptions;
-  private readonly flow = new TitleFlow();
+  private readonly rides: readonly Ride[];
+  private readonly flow: TitleFlow;
   private container: HTMLElement | null = null;
   private readonly teardown: (() => void)[] = [];
   /** Free drive's cart paint (Chill and Joyride; Turrets paints by team). */
@@ -111,6 +114,8 @@ export class TitleScreen implements Screen {
 
   constructor(options: TitleScreenOptions) {
     this.options = options;
+    this.rides = options.showRun ? [RUN_RIDE, ...RIDES] : RIDES;
+    this.flow = new TitleFlow(options.showRun ? "run" : "turrets", this.rides);
   }
 
   enter(): void {
@@ -163,7 +168,7 @@ export class TitleScreen implements Screen {
         <div class="mn-stage mn-cover">${RIDE_SCENE}</div>
         <div class="mn-stage mn-contain mn-ui">
           <div class="mn-ride-head"><h2>Choose your ride</h2><p class="mn-sticker">Turrets and Target Range are the arena; Chill and Joyride are free drive on Tee Time Links</p></div>
-          <div class="mn-cards${RIDES.length > 3 ? " mn-cards--four" : ""}" role="group" aria-label="Rides">${RIDES.map(card).join("")}</div>
+          <div class="mn-cards${this.rides.length > 4 ? " mn-cards--five" : " mn-cards--four"}" role="group" aria-label="Rides">${this.rides.map(card).join("")}</div>
           <div class="mn-ride-actions">
             <div class="mn-paint mn-bots mn-sticker" role="radiogroup" aria-label="Bots" hidden>
               <span>Bots</span>
@@ -249,7 +254,7 @@ export class TitleScreen implements Screen {
     const box = this.container;
     if (!box) return;
     // Both arena rides have bots: Turrets and Target Range.
-    const turrets = RIDES.find((r) => r.id === this.flow.ride)?.kind === "match";
+    const turrets = this.rides.find((r) => r.id === this.flow.ride)?.kind === "match";
     const difficulty = this.options.difficulty;
     const bots = box.querySelector<HTMLElement>(".mn-bots");
     const paint = box.querySelector<HTMLElement>("[data-paint-group]");
@@ -362,7 +367,7 @@ function card(ride: Ride): string {
         <div class="mn-card-cart">
           ${cartSvg({ firing: turret, turret, driving: true, speedLines: false })}
           ${turret ? ballsHtml(TITLE_CONFIG.balls, swing, TITLE_CONFIG.contactAt) : ""}
-          ${ride.mode === "range" ? GOPHER_CARD_SVG : ""}
+          ${ride.mode === "range" || ride.mode === "run" ? GOPHER_CARD_SVG : ""}
         </div>
       </div>
       <div class="mn-card-title"><span>${ride.name}</span><span class="mn-badge">${ride.badge}</span></div>

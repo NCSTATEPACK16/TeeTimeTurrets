@@ -73,7 +73,7 @@ function coloured(geometry: THREE.BufferGeometry, colour: THREE.Color): THREE.Bu
   return g;
 }
 
-function part(geometry: THREE.BufferGeometry, colour: THREE.Color, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry {
+export function part(geometry: THREE.BufferGeometry, colour: THREE.Color, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry {
   geometry.scale(sx, sy, sz);
   geometry.translate(x, y, z);
   return coloured(geometry, colour);
@@ -81,9 +81,10 @@ function part(geometry: THREE.BufferGeometry, colour: THREE.Color, x: number, y:
 
 /**
  * One gopher, facing +x, its feet at y 0 (the hole's mouth), about 0.75 m tall before `SCALE`.
- * Built from spheres and boxes, flat-shaded in the toy style.
+ * Built from spheres and boxes, flat-shaded in the toy style. `wearing` is parts to add before it is
+ * scaled (`part`'s output), which it takes and disposes.
  */
-export function gopherGeometry(golden: boolean): THREE.BufferGeometry {
+export function gopherGeometry(golden: boolean, wearing: readonly THREE.BufferGeometry[] = []): THREE.BufferGeometry {
   const fur = golden ? GOLD : BROWN;
   const furDark = golden ? GOLD_DARK : BROWN_DARK;
   const belly = golden ? GOLD_LIGHT : CREAM;
@@ -109,6 +110,7 @@ export function gopherGeometry(golden: boolean): THREE.BufferGeometry {
     // Paws, held up in front.
     part(new THREE.SphereGeometry(0.06, 6, 4), furDark, 0.2, 0.36, 0.11),
     part(new THREE.SphereGeometry(0.06, 6, 4), furDark, 0.2, 0.36, -0.11),
+    ...wearing,
   ];
   const merged = mergeGeometries(parts, false)!;
   for (const p of parts) p.dispose();

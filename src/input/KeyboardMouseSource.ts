@@ -113,7 +113,7 @@ export class KeyboardMouseSource implements InputSource {
   };
 
   private readonly onCanvasClick = (): void => {
-    if (document.pointerLockElement !== this.canvas) void this.canvas.requestPointerLock();
+    if (document.pointerLockElement !== this.canvas) requestLock(this.canvas);
   };
 
   // A window that loses focus mid-drive keeps the key held forever, because the keyup lands on
@@ -153,7 +153,7 @@ export class KeyboardMouseSource implements InputSource {
 
   /** Asks for the pointer lock again, from a user gesture such as the pause menu's RESUME. */
   lockPointer(): void {
-    if (document.pointerLockElement !== this.canvas) void this.canvas.requestPointerLock();
+    if (document.pointerLockElement !== this.canvas) requestLock(this.canvas);
   }
 
   endTick(): void {
@@ -180,4 +180,9 @@ export class KeyboardMouseSource implements InputSource {
 function nothingFocused(): boolean {
   const active = document.activeElement;
   return active === null || active === document.body || active instanceof HTMLCanvasElement;
+}
+
+/** A refused lock is not an error: the next click on the canvas asks again. */
+function requestLock(canvas: HTMLElement): void {
+  void Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
 }
