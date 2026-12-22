@@ -1,0 +1,2853 @@
+{
+  "name": "cart",
+  "version": 1,
+  "units": "m",
+  "slots": {
+    "canopy": {
+      "color": 16119023,
+      "roughness": 0.55,
+      "metalness": 0.05
+    },
+    "chassis": {
+      "color": 15723744,
+      "roughness": 0.62,
+      "metalness": 0.05
+    },
+    "club_bag": {
+      "color": 3033720,
+      "roughness": 0.7,
+      "metalness": 0.03
+    },
+    "frame": {
+      "color": 6188156,
+      "roughness": 0.6,
+      "metalness": 0.1
+    },
+    "lamp": {
+      "color": 16773572,
+      "roughness": 0.3,
+      "metalness": 0.0
+    },
+    "rims": {
+      "color": 11843773,
+      "roughness": 0.42,
+      "metalness": 0.55
+    },
+    "seats": {
+      "color": 14268810,
+      "roughness": 0.75,
+      "metalness": 0.02
+    },
+    "tail": {
+      "color": 13120043,
+      "roughness": 0.35,
+      "metalness": 0.0
+    },
+    "tires": {
+      "color": 1447448,
+      "roughness": 0.92,
+      "metalness": 0.0
+    }
+  },
+  "root": {
+    "name": "chassis_pan",
+    "kind": "rbox",
+    "params": [
+      1.26,
+      0.26,
+      2.2,
+      0.06
+    ],
+    "position": [
+      0.0,
+      0.4,
+      -0.02
+    ],
+    "rotation": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "slot": "frame",
+    "children": [
+      {
+        "name": "bag",
+        "kind": "cylinder",
+        "params": [
+          0.17,
+          0.2,
+          0.74,
+          10.0
+        ],
+        "position": [
+          0.34,
+          0.84,
+          -0.98
+        ],
+        "rotation": [
+          0.2,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "club_bag",
+        "children": [
+          {
+            "name": "bag_club_a",
+            "kind": "cylinder",
+            "params": [
+              0.018,
+              0.018,
+              0.36,
+              6.0
+            ],
+            "position": [
+              -0.05,
+              0.5,
+              0.04
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "club_bag",
+            "children": [
+              {
+                "name": "bag_cover",
+                "kind": "capsule",
+                "params": [
+                  0.04,
+                  0.07,
+                  4.0,
+                  8.0
+                ],
+                "position": [
+                  0.0,
+                  0.2,
+                  0.0
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "canopy",
+                "children": null
+              },
+              {
+                "name": "bag_cover_pom",
+                "kind": "sphere",
+                "params": [
+                  0.03,
+                  8.0,
+                  6.0
+                ],
+                "position": [
+                  0.0,
+                  0.3,
+                  -0.0
+                ],
+                "rotation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "scale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "slot": "chassis",
+                "children": null
+              }
+            ]
+          },
+          {
+            "name": "bag_club_b",
+            "kind": "cylinder",
+            "params": [
+              0.018,
+              0.018,
+              0.36,
+              6.0
+            ],
+            "position": [
+              0.05,
+              0.5,
+              0.02
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "club_bag",
+            "children": null
+          },
+          {
+            "name": "bag_club_c",
+            "kind": "cylinder",
+            "params": [
+              0.018,
+              0.018,
+              0.36,
+              6.0
+            ],
+            "position": [
+              -0.0,
+              0.5,
+              -0.05
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "club_bag",
+            "children": null
+          },
+          {
+            "name": "bag_pocket",
+            "kind": "rbox",
+            "params": [
+              0.12,
+              0.3,
+              0.06,
+              0.02
+            ],
+            "position": [
+              -0.0,
+              -0.05,
+              -0.19
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "seats",
+            "children": null
+          },
+          {
+            "name": "bag_strap0",
+            "kind": "torus",
+            "params": [
+              0.19,
+              0.014,
+              5.0,
+              16.0
+            ],
+            "position": [
+              -0.0,
+              -0.18,
+              -0.0
+            ],
+            "rotation": [
+              1.5708,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "seats",
+            "children": null
+          },
+          {
+            "name": "bag_strap1",
+            "kind": "torus",
+            "params": [
+              0.195,
+              0.014,
+              5.0,
+              16.0
+            ],
+            "position": [
+              -0.0,
+              0.14,
+              0.0
+            ],
+            "rotation": [
+              1.5708,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "seats",
+            "children": null
+          }
+        ]
+      },
+      {
+        "name": "body_tub",
+        "kind": "rbox",
+        "params": [
+          1.1,
+          0.36,
+          0.86,
+          0.08
+        ],
+        "position": [
+          0.0,
+          0.31,
+          -0.53
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "chassis",
+        "children": null
+      },
+      {
+        "name": "bumper_front",
+        "kind": "rbox",
+        "params": [
+          1.26,
+          0.17,
+          0.14,
+          0.06
+        ],
+        "position": [
+          0.0,
+          0.02,
+          1.2
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "bumper_rear",
+        "kind": "rbox",
+        "params": [
+          1.26,
+          0.17,
+          0.14,
+          0.06
+        ],
+        "position": [
+          0.0,
+          0.06,
+          -1.14
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "canopy",
+        "kind": "rbox",
+        "params": [
+          1.48,
+          0.09,
+          1.92,
+          0.04
+        ],
+        "position": [
+          0.0,
+          1.605,
+          0.24
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "canopy",
+        "children": null
+      },
+      {
+        "name": "cup_holder0",
+        "kind": "cylinder",
+        "params": [
+          0.045,
+          0.04,
+          0.03,
+          10.0
+        ],
+        "position": [
+          -0.32,
+          0.685,
+          0.3
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "cup_holder1",
+        "kind": "cylinder",
+        "params": [
+          0.045,
+          0.04,
+          0.03,
+          10.0
+        ],
+        "position": [
+          -0.12,
+          0.685,
+          0.3
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "dash",
+        "kind": "rbox",
+        "params": [
+          1.1,
+          0.26,
+          0.18,
+          0.05
+        ],
+        "position": [
+          0.0,
+          0.54,
+          0.32
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "chassis",
+        "children": null
+      },
+      {
+        "name": "grab_bar_l",
+        "kind": "cylinder",
+        "params": [
+          0.016,
+          0.016,
+          0.32,
+          6.0
+        ],
+        "position": [
+          -0.68,
+          1.0,
+          -0.66
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "grab_bar_r",
+        "kind": "cylinder",
+        "params": [
+          0.016,
+          0.016,
+          0.32,
+          6.0
+        ],
+        "position": [
+          0.68,
+          1.0,
+          -0.66
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "grab_stub_l0",
+        "kind": "cylinder",
+        "params": [
+          0.014,
+          0.014,
+          0.08,
+          6.0
+        ],
+        "position": [
+          -0.64,
+          0.85,
+          -0.66
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          1.5708
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "grab_stub_l1",
+        "kind": "cylinder",
+        "params": [
+          0.014,
+          0.014,
+          0.08,
+          6.0
+        ],
+        "position": [
+          -0.64,
+          1.15,
+          -0.66
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          1.5708
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "grab_stub_r0",
+        "kind": "cylinder",
+        "params": [
+          0.014,
+          0.014,
+          0.08,
+          6.0
+        ],
+        "position": [
+          0.64,
+          0.85,
+          -0.66
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          1.5708
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "grab_stub_r1",
+        "kind": "cylinder",
+        "params": [
+          0.014,
+          0.014,
+          0.08,
+          6.0
+        ],
+        "position": [
+          0.64,
+          1.15,
+          -0.66
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          1.5708
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "gutter_f",
+        "kind": "rbox",
+        "params": [
+          1.5,
+          0.035,
+          0.04,
+          0.012
+        ],
+        "position": [
+          0.0,
+          1.655,
+          1.2
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "gutter_r",
+        "kind": "rbox",
+        "params": [
+          1.5,
+          0.035,
+          0.04,
+          0.012
+        ],
+        "position": [
+          0.0,
+          1.655,
+          -0.72
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "head_bezel_l",
+        "kind": "torus",
+        "params": [
+          0.05,
+          0.01,
+          5.0,
+          12.0
+        ],
+        "position": [
+          0.38,
+          0.3,
+          1.195
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "head_bezel_r",
+        "kind": "torus",
+        "params": [
+          0.05,
+          0.01,
+          5.0,
+          12.0
+        ],
+        "position": [
+          -0.38,
+          0.3,
+          1.195
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "head_lens_l",
+        "kind": "cylinder",
+        "params": [
+          0.045,
+          0.045,
+          0.02,
+          12.0
+        ],
+        "position": [
+          0.38,
+          0.3,
+          1.19
+        ],
+        "rotation": [
+          1.5708,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "lamp",
+        "children": null
+      },
+      {
+        "name": "head_lens_r",
+        "kind": "cylinder",
+        "params": [
+          0.045,
+          0.045,
+          0.02,
+          12.0
+        ],
+        "position": [
+          -0.38,
+          0.3,
+          1.19
+        ],
+        "rotation": [
+          1.5708,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "lamp",
+        "children": null
+      },
+      {
+        "name": "headlight_l",
+        "kind": "rbox",
+        "params": [
+          0.16,
+          0.09,
+          0.04,
+          0.015
+        ],
+        "position": [
+          0.38,
+          0.3,
+          1.165
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "headlight_r",
+        "kind": "rbox",
+        "params": [
+          0.16,
+          0.09,
+          0.04,
+          0.015
+        ],
+        "position": [
+          -0.38,
+          0.3,
+          1.165
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "hood",
+        "kind": "rbox",
+        "params": [
+          1.1,
+          0.42,
+          0.9,
+          0.1
+        ],
+        "position": [
+          0.0,
+          0.23,
+          0.71
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "chassis",
+        "children": null
+      },
+      {
+        "name": "hood_badge",
+        "kind": "torus",
+        "params": [
+          0.045,
+          0.012,
+          5.0,
+          12.0
+        ],
+        "position": [
+          0.0,
+          0.36,
+          1.165
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "hood_badge_core",
+        "kind": "cylinder",
+        "params": [
+          0.04,
+          0.04,
+          0.015,
+          12.0
+        ],
+        "position": [
+          0.0,
+          0.36,
+          1.166
+        ],
+        "rotation": [
+          1.5708,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "canopy",
+        "children": null
+      },
+      {
+        "name": "kick_plate_l",
+        "kind": "rbox",
+        "params": [
+          0.1,
+          0.025,
+          0.9,
+          0.01
+        ],
+        "position": [
+          -0.6,
+          0.145,
+          0.02
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "kick_plate_r",
+        "kind": "rbox",
+        "params": [
+          0.1,
+          0.025,
+          0.9,
+          0.01
+        ],
+        "position": [
+          0.6,
+          0.145,
+          0.02
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "mirror_arm_l",
+        "kind": "cylinder",
+        "params": [
+          0.012,
+          0.012,
+          0.14,
+          6.0
+        ],
+        "position": [
+          -0.67,
+          1.22,
+          0.84
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          1.5708
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "mirror_arm_r",
+        "kind": "cylinder",
+        "params": [
+          0.012,
+          0.012,
+          0.14,
+          6.0
+        ],
+        "position": [
+          0.67,
+          1.22,
+          0.84
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          1.5708
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "mirror_glass_l",
+        "kind": "box",
+        "params": [
+          0.012,
+          0.08,
+          0.11
+        ],
+        "position": [
+          -0.725,
+          1.22,
+          0.84
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "mirror_glass_r",
+        "kind": "box",
+        "params": [
+          0.012,
+          0.08,
+          0.11
+        ],
+        "position": [
+          0.725,
+          1.22,
+          0.84
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "mirror_l",
+        "kind": "rbox",
+        "params": [
+          0.05,
+          0.1,
+          0.14,
+          0.02
+        ],
+        "position": [
+          -0.75,
+          1.22,
+          0.84
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "mirror_r",
+        "kind": "rbox",
+        "params": [
+          0.05,
+          0.1,
+          0.14,
+          0.02
+        ],
+        "position": [
+          0.75,
+          1.22,
+          0.84
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "plate",
+        "kind": "rbox",
+        "params": [
+          0.28,
+          0.13,
+          0.02,
+          0.008
+        ],
+        "position": [
+          0.0,
+          0.21,
+          -1.215
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "chassis",
+        "children": null
+      },
+      {
+        "name": "plate_frame",
+        "kind": "rbox",
+        "params": [
+          0.31,
+          0.16,
+          0.015,
+          0.007
+        ],
+        "position": [
+          0.0,
+          0.21,
+          -1.21
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "post_fl",
+        "kind": "cylinder",
+        "params": [
+          0.042,
+          0.042,
+          1.06,
+          8.0
+        ],
+        "position": [
+          -0.6,
+          1.03,
+          0.82
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "post_fr",
+        "kind": "cylinder",
+        "params": [
+          0.042,
+          0.042,
+          1.06,
+          8.0
+        ],
+        "position": [
+          0.6,
+          1.03,
+          0.82
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "post_rl",
+        "kind": "cylinder",
+        "params": [
+          0.042,
+          0.042,
+          1.05,
+          8.0
+        ],
+        "position": [
+          -0.6,
+          1.035,
+          -0.66
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "post_rr",
+        "kind": "cylinder",
+        "params": [
+          0.042,
+          0.042,
+          1.05,
+          8.0
+        ],
+        "position": [
+          0.6,
+          1.035,
+          -0.66
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "rear_deck",
+        "kind": "rbox",
+        "params": [
+          1.1,
+          0.41,
+          0.58,
+          0.07
+        ],
+        "position": [
+          0.0,
+          0.305,
+          -0.92
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "chassis",
+        "children": null
+      },
+      {
+        "name": "sand_bottle",
+        "kind": "cylinder",
+        "params": [
+          0.05,
+          0.05,
+          0.2,
+          10.0
+        ],
+        "position": [
+          -0.42,
+          0.61,
+          -1.05
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "seats",
+        "children": null
+      },
+      {
+        "name": "sand_cap",
+        "kind": "cylinder",
+        "params": [
+          0.035,
+          0.035,
+          0.05,
+          10.0
+        ],
+        "position": [
+          -0.42,
+          0.735,
+          -1.05
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "club_bag",
+        "children": null
+      },
+      {
+        "name": "scorecard",
+        "kind": "rbox",
+        "params": [
+          0.22,
+          0.012,
+          0.15,
+          0.005
+        ],
+        "position": [
+          0.05,
+          0.69,
+          0.33
+        ],
+        "rotation": [
+          -0.4363,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "chassis",
+        "children": null
+      },
+      {
+        "name": "seat_back_l",
+        "kind": "rbox",
+        "params": [
+          0.52,
+          0.48,
+          0.14,
+          0.05
+        ],
+        "position": [
+          -0.29,
+          0.87,
+          -0.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "seats",
+        "children": null
+      },
+      {
+        "name": "seat_back_r",
+        "kind": "rbox",
+        "params": [
+          0.52,
+          0.48,
+          0.14,
+          0.05
+        ],
+        "position": [
+          0.29,
+          0.87,
+          -0.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "seats",
+        "children": null
+      },
+      {
+        "name": "seat_base",
+        "kind": "rbox",
+        "params": [
+          1.14,
+          0.16,
+          0.54,
+          0.06
+        ],
+        "position": [
+          0.0,
+          0.57,
+          -0.32
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "seats",
+        "children": null
+      },
+      {
+        "name": "seat_piping_front",
+        "kind": "box",
+        "params": [
+          1.13,
+          0.026,
+          0.026
+        ],
+        "position": [
+          0.0,
+          0.65,
+          -0.05
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "chassis",
+        "children": null
+      },
+      {
+        "name": "seat_piping_top_l",
+        "kind": "box",
+        "params": [
+          0.5,
+          0.026,
+          0.026
+        ],
+        "position": [
+          -0.29,
+          1.11,
+          -0.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "chassis",
+        "children": null
+      },
+      {
+        "name": "seat_piping_top_r",
+        "kind": "box",
+        "params": [
+          0.5,
+          0.026,
+          0.026
+        ],
+        "position": [
+          0.29,
+          1.11,
+          -0.6
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "chassis",
+        "children": null
+      },
+      {
+        "name": "seat_tuck_l0",
+        "kind": "box",
+        "params": [
+          0.46,
+          0.012,
+          0.01
+        ],
+        "position": [
+          -0.29,
+          0.78,
+          -0.526
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "seat_tuck_l1",
+        "kind": "box",
+        "params": [
+          0.46,
+          0.012,
+          0.01
+        ],
+        "position": [
+          -0.29,
+          0.93,
+          -0.526
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "seat_tuck_r0",
+        "kind": "box",
+        "params": [
+          0.46,
+          0.012,
+          0.01
+        ],
+        "position": [
+          0.29,
+          0.78,
+          -0.526
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "seat_tuck_r1",
+        "kind": "box",
+        "params": [
+          0.46,
+          0.012,
+          0.01
+        ],
+        "position": [
+          0.29,
+          0.93,
+          -0.526
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "steer_column",
+        "kind": "cylinder",
+        "params": [
+          0.035,
+          0.035,
+          0.44,
+          8.0
+        ],
+        "position": [
+          0.33,
+          0.62,
+          0.22
+        ],
+        "rotation": [
+          -0.55,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "tires",
+        "children": null
+      },
+      {
+        "name": "steer_wheel",
+        "kind": "torus",
+        "params": [
+          0.15,
+          0.028,
+          8.0,
+          20.0
+        ],
+        "position": [
+          0.33,
+          0.79,
+          0.33
+        ],
+        "rotation": [
+          -1.12,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "tires",
+        "children": [
+          {
+            "name": "steer_hub",
+            "kind": "sphere",
+            "params": [
+              0.045,
+              10.0,
+              8.0
+            ],
+            "position": [
+              -0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "canopy",
+            "children": null
+          }
+        ]
+      },
+      {
+        "name": "tail_bezel_l",
+        "kind": "rbox",
+        "params": [
+          0.16,
+          0.09,
+          0.02,
+          0.008
+        ],
+        "position": [
+          0.418,
+          0.4,
+          -1.205
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "tail_bezel_r",
+        "kind": "rbox",
+        "params": [
+          0.16,
+          0.09,
+          0.02,
+          0.008
+        ],
+        "position": [
+          -0.418,
+          0.4,
+          -1.205
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "tail_light_l",
+        "kind": "rbox",
+        "params": [
+          0.14,
+          0.07,
+          0.03,
+          0.012
+        ],
+        "position": [
+          0.418,
+          0.4,
+          -1.215
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "tail",
+        "children": null
+      },
+      {
+        "name": "tail_light_r",
+        "kind": "rbox",
+        "params": [
+          0.14,
+          0.07,
+          0.03,
+          0.012
+        ],
+        "position": [
+          -0.418,
+          0.4,
+          -1.215
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "tail",
+        "children": null
+      },
+      {
+        "name": "trim_bumper_f",
+        "kind": "rbox",
+        "params": [
+          1.2,
+          0.035,
+          0.03,
+          0.012
+        ],
+        "position": [
+          0.0,
+          0.06,
+          1.275
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "trim_bumper_r",
+        "kind": "rbox",
+        "params": [
+          1.2,
+          0.035,
+          0.03,
+          0.012
+        ],
+        "position": [
+          0.0,
+          0.1,
+          -1.215
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "rims",
+        "children": null
+      },
+      {
+        "name": "turret_pivot",
+        "kind": "cylinder",
+        "params": [
+          0.36,
+          0.4,
+          0.12,
+          16.0
+        ],
+        "position": [
+          0.0,
+          1.65,
+          0.47
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "wheel_fl",
+        "kind": "cylinder",
+        "params": [
+          0.3,
+          0.3,
+          0.24,
+          16.0
+        ],
+        "position": [
+          -0.68,
+          -0.1,
+          0.78
+        ],
+        "rotation": [
+          -0.0,
+          0.0,
+          -1.5708
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "tires",
+        "children": [
+          {
+            "name": "rim_fl",
+            "kind": "cylinder",
+            "params": [
+              0.18,
+              0.18,
+              0.255,
+              12.0
+            ],
+            "position": [
+              0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              -0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_fl_hub",
+            "kind": "cylinder",
+            "params": [
+              0.075,
+              0.075,
+              0.27,
+              12.0
+            ],
+            "position": [
+              0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_fl_lug0",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              0.0813,
+              0.0,
+              0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_fl_lug1",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              -0.0813,
+              0.0,
+              0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_fl_lug2",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              -0.0813,
+              0.0,
+              -0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_fl_lug3",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              0.0813,
+              0.0,
+              -0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          }
+        ]
+      },
+      {
+        "name": "wheel_fr",
+        "kind": "cylinder",
+        "params": [
+          0.3,
+          0.3,
+          0.24,
+          16.0
+        ],
+        "position": [
+          0.68,
+          -0.1,
+          0.78
+        ],
+        "rotation": [
+          -0.0,
+          0.0,
+          -1.5708
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "tires",
+        "children": [
+          {
+            "name": "rim_fr",
+            "kind": "cylinder",
+            "params": [
+              0.18,
+              0.18,
+              0.255,
+              12.0
+            ],
+            "position": [
+              -0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              -0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_fr_hub",
+            "kind": "cylinder",
+            "params": [
+              0.075,
+              0.075,
+              0.27,
+              12.0
+            ],
+            "position": [
+              -0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_fr_lug0",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              0.0813,
+              0.0,
+              0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_fr_lug1",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              -0.0813,
+              0.0,
+              0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_fr_lug2",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              -0.0813,
+              0.0,
+              -0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_fr_lug3",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              0.0813,
+              0.0,
+              -0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          }
+        ]
+      },
+      {
+        "name": "wheel_rl",
+        "kind": "cylinder",
+        "params": [
+          0.3,
+          0.3,
+          0.24,
+          16.0
+        ],
+        "position": [
+          -0.68,
+          -0.1,
+          -0.76
+        ],
+        "rotation": [
+          -0.0,
+          0.0,
+          -1.5708
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "tires",
+        "children": [
+          {
+            "name": "rim_rl",
+            "kind": "cylinder",
+            "params": [
+              0.18,
+              0.18,
+              0.255,
+              12.0
+            ],
+            "position": [
+              0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              -0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_rl_hub",
+            "kind": "cylinder",
+            "params": [
+              0.075,
+              0.075,
+              0.27,
+              12.0
+            ],
+            "position": [
+              0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_rl_lug0",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              0.0813,
+              0.0,
+              0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_rl_lug1",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              -0.0813,
+              0.0,
+              0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_rl_lug2",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              -0.0813,
+              0.0,
+              -0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_rl_lug3",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              0.0813,
+              0.0,
+              -0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          }
+        ]
+      },
+      {
+        "name": "wheel_rr",
+        "kind": "cylinder",
+        "params": [
+          0.3,
+          0.3,
+          0.24,
+          16.0
+        ],
+        "position": [
+          0.68,
+          -0.1,
+          -0.76
+        ],
+        "rotation": [
+          -0.0,
+          0.0,
+          -1.5708
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "tires",
+        "children": [
+          {
+            "name": "rim_rr",
+            "kind": "cylinder",
+            "params": [
+              0.18,
+              0.18,
+              0.255,
+              12.0
+            ],
+            "position": [
+              -0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              -0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_rr_hub",
+            "kind": "cylinder",
+            "params": [
+              0.075,
+              0.075,
+              0.27,
+              12.0
+            ],
+            "position": [
+              -0.0,
+              0.0,
+              -0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_rr_lug0",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              0.0813,
+              0.0,
+              0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_rr_lug1",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              -0.0813,
+              0.0,
+              0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_rr_lug2",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              -0.0813,
+              0.0,
+              -0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          },
+          {
+            "name": "wheel_rr_lug3",
+            "kind": "cylinder",
+            "params": [
+              0.014,
+              0.014,
+              0.275,
+              6.0
+            ],
+            "position": [
+              0.0813,
+              0.0,
+              -0.0813
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "slot": "rims",
+            "children": null
+          }
+        ]
+      },
+      {
+        "name": "ws_post_l",
+        "kind": "box",
+        "params": [
+          0.055,
+          1.11,
+          0.05
+        ],
+        "position": [
+          -0.61,
+          1.005,
+          0.9
+        ],
+        "rotation": [
+          -0.15,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "ws_post_r",
+        "kind": "box",
+        "params": [
+          0.055,
+          1.11,
+          0.05
+        ],
+        "position": [
+          0.61,
+          1.005,
+          0.9
+        ],
+        "rotation": [
+          -0.15,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "ws_rail_bottom",
+        "kind": "box",
+        "params": [
+          1.22,
+          0.055,
+          0.05
+        ],
+        "position": [
+          0.0,
+          0.4562,
+          0.9829
+        ],
+        "rotation": [
+          -0.15,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      },
+      {
+        "name": "ws_rail_top",
+        "kind": "box",
+        "params": [
+          1.22,
+          0.055,
+          0.05
+        ],
+        "position": [
+          0.0,
+          1.5538,
+          0.8171
+        ],
+        "rotation": [
+          -0.15,
+          0.0,
+          -0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "frame",
+        "children": null
+      }
+    ]
+  }
+}

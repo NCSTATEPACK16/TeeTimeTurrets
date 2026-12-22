@@ -555,6 +555,50 @@
   font-weight: 800;
   font-size: 16px;
 }
+.hud-tr {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+.hud-hole {
+  padding-right: 10px;
+  border-right: 3px solid rgba(20, 32, 24, 0.25);
+  color: var(--pine);
+}
+/* The corner map (ui/courseMap.ts): a round window on the course in the sticker frame. */
+.hud-minimap {
+  display: block;
+  border-radius: 50%;
+  border: 5px solid var(--ink);
+  box-shadow: 0 6px 0 var(--ink);
+  background: var(--pine);
+}
+/* The full course map: centred, over a dim veil, closed with N or the d-pad. */
+.hud-fullmap {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(20, 32, 24, 0.55);
+}
+.hud-fullmap[hidden] {
+  display: none;
+}
+.hud-fullmap canvas {
+  border-radius: 18px;
+  border: 6px solid var(--ink);
+  box-shadow: 0 8px 0 var(--ink);
+  background: var(--pine);
+}
+.hud-fullmap-title {
+  padding: 6px 18px;
+  font-weight: 800;
+  font-size: 16px;
+}
 .hud-dot {
   width: 16px;
   height: 16px;

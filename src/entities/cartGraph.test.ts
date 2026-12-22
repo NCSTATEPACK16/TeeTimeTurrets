@@ -54,8 +54,19 @@ describe("the cart graph matches what the sim believes about the cart", () => {
 });
 
 describe("material slots", () => {
-  it("declares the loadout's slots, less the turret's two, which the cannon paints", () => {
-    expect(Object.keys(CART_GRAPH.slots).sort()).toEqual(["canopy", "chassis", "club_bag", "frame", "rims", "seats", "tires"]);
+  it("declares the loadout's slots, less the turret's two, which the cannon paints, plus v5's fixed lamps", () => {
+    // `lamp` and `tail` (cart v5's head and tail lights) are fixed colours, in no loadout cosmetic.
+    expect(Object.keys(CART_GRAPH.slots).sort()).toEqual([
+      "canopy",
+      "chassis",
+      "club_bag",
+      "frame",
+      "lamp",
+      "rims",
+      "seats",
+      "tail",
+      "tires",
+    ]);
   });
 
   it("uses every declared slot -- an unused slot is a swatch that paints nothing", () => {

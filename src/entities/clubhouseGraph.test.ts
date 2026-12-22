@@ -25,13 +25,14 @@ describe("clubhouse kit", () => {
     for (const name of KIT_NAMES) expect(() => measure(name), name).not.toThrow();
   });
 
-  it("clubhouse: 24 m wide, plinth 14 m deep plus the entrance steps, 8.55 m to the cupola, <= 5,000 tris", () => {
+  // Clubhouse v2 (`docs/art/specs/clubhouse.md`, "v2 as built"), spliced in by art/clubhouse_v2_kit.py.
+  it("clubhouse: 24 m wide, plinth 14 m deep plus the entrance steps, 13.4 m to the vane, <= 16,000 tris", () => {
     const { box, triangles } = measure("clubhouse");
-    expect(box.max.x - box.min.x).toBeCloseTo(24.4, 1); // verandah roof eaves overhang the 24 m plinth by 0.2 each side
-    expect(box.min.z).toBeCloseTo(-7.4, 1); // rear roof overhang
+    expect(box.max.x - box.min.x).toBeCloseTo(24.43, 1); // porch roof eaves overhang the 24 m plinth
+    expect(box.min.z).toBeCloseTo(-7.25, 1); // rear porch roof overhang
     expect(box.max.z).toBeCloseTo(7.9, 1); // bottom step
-    expect(box.max.y).toBeCloseTo(8.55, 1); // cupola cone tip: RIDGE_Y 7.35 + 0.9 + half its 0.6 height
-    expect(triangles).toBeLessThanOrEqual(5000);
+    expect(box.max.y).toBeCloseTo(13.39, 1); // weather vane arrow on the cupola
+    expect(triangles).toBeLessThanOrEqual(16000); // 15,380 as built: once a scene, in ten draws
   });
 
   it("team barn: 8 x 24 m footprint within its roof overhang, <= 1,100 tris", () => {

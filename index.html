@@ -60,6 +60,11 @@
       .connect-controller__panel h1 { margin: 0 0 14px; font-size: 28px; letter-spacing: 0.04em; }
       .connect-controller__panel ol { margin: 0 0 14px; padding-left: 22px; line-height: 1.5; }
       .connect-controller__panel p { margin: 0; opacity: 0.8; }
+      /* What the page itself sees of controllers, live: the first thing to read when a pad does nothing. */
+      .connect-controller__panel .connect-controller__check {
+        margin-top: 14px; padding: 8px 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.3); opacity: 1;
+        font: 12px/1.45 ui-monospace, Menlo, monospace; letter-spacing: 0; white-space: pre-wrap;
+      }
       .glyphs-pad { display: none; }
       body[data-input="pad"] .glyphs-pad { display: inline; }
       body[data-input="pad"] .glyphs-keys { display: none; }
@@ -472,9 +477,11 @@
         <ol>
           <li>Put the controller in pairing mode. On an 8BitDo pad, check its manual for the mode Apple devices use.</li>
           <li>On this device, open <b>Settings › Bluetooth</b> and tap the controller when it appears.</li>
-          <li>Come back here and press any button.</li>
+          <li>Come back here and press any button. If nothing happens, tap the screen once, then press a button again.</li>
         </ol>
-        <p>Any controller iOS supports works: 8BitDo, Xbox, PlayStation, Backbone.</p>
+        <p>Any controller iOS supports works: 8BitDo, Xbox, PlayStation, Backbone. If it is paired but missing from
+          <b>Settings › General › Game Controller</b>, iOS does not see it as a controller: pair it again in its Apple mode.</p>
+        <p class="connect-controller__check" id="connect-controller-check"></p>
       </div>
     </div>
     <div id="event-banner" hidden>

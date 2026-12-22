@@ -98,6 +98,23 @@ The first iPad test (17 Dec 2026) found two things, and the game now covers both
   failure on screen, with its error text and a way back to the menu (`src/ui/statusCard.ts`). A
   lost graphics context gets its own card with RELOAD.
 
+**Stuck on "Connect a controller".** The second iPad test found the card would not clear however
+many buttons were pressed. Two changes:
+
+- The app keeps its web view first responder: after every page load and whenever the app comes
+  back to the front (`GameBridgeViewController` in `ios/App/App/SceneDelegate.swift`). WebKit on
+  iOS hands controllers to a web view only while it is first responder, and Capacitor makes it one
+  just once, before the page has loaded.
+- The card has a live check line: whether the page has the Gamepad API, which controllers
+  `getGamepads()` returns with the buttons held now, and the last key. A key press also clears the
+  card, since some 8BitDo modes pair as a keyboard.
+
+Reading the check line while pressing a button tells the cases apart. "Controllers the page sees:
+none" means iOS is not passing the pad to the app: check that **Settings › General › Game
+Controller** lists it, and pair it again in its Apple mode if not. A controller listed with
+"held now: none" while a button is down means it is seen but its buttons are not. A last key that
+changes means the pad paired as a keyboard.
+
 If a card shows an error, photograph it. For the full console, `capacitor.config.json` sets
 `ios.webContentsDebuggingEnabled`, so even a TestFlight build can be inspected:
 

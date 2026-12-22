@@ -139,3 +139,59 @@ Built by `art/stage7_kit.py` (`build_clubhouse`), exported to `src/entities/grap
   - **Window mullions** on all 11 windows, and a **double door** (a centre split plus a pane in each leaf), as in the hero sheet.
   - **Cupola louvres:** three slats per face over a dark backing.
   - **Still cut:** the weathervane. It read at 40 m in the test, but it remains the spec's call.
+
+## v2, as built (approved 19 Dec 2026)
+
+A new building, not an amendment of v3. It is built by `art/clubhouse_v2_kit.py` into
+`art/clubhouse-v2.blend` and `art/exports/clubhouse_v2.json`, then spliced into `clubhouse.json` as
+its `clubhouse` piece (`splice_into_set`). Free drive draws the same piece on Tee Time Links
+(`drive/apps/web/src/level/clubhouseSite.ts`).
+
+### What it is
+
+**The building**
+- A two-storey clubhouse. The ground floor is 20 × 11 m with walls to 4.2.
+- The upper storey is x ±8, z -6.5..2.5, from 4.45 to its eaves at 7.45.
+- Its front 1.5 m of the ground-floor roof is a terrace with a balustrade and lamps.
+
+**Roof**
+- A hip roof at 30°, with the ridge at 10.28.
+- Dormers, a chimney, and a cupola with louvres.
+- A weather vane carries a golf club and ball. It is the top, at 13.39.
+
+**Porch and entrance**
+- A wraparound porch with turned columns, railings, benches, planters and string lights.
+- The v1 steps, plus a 1:12 ramp down the front right (x 3.8–11).
+- A gable portico over the double doors carries the Tee Time Links sign.
+
+**Windows and pro shop**
+- Shuttered windows with mullions and sills.
+- The pro shop has awnings.
+
+**Yard**
+- A bag drop rack with three bags, inside the footprint.
+- A 9 m flagpole at (-11.55, 7.6).
+
+### Numbers
+
+- **Footprint:** unchanged. Everything within 0.5 m of the ground stays inside x -12..12 and z -7..7.9 (`KIT_FOOTPRINTS`, held by `clubhouseGraph.test.ts`). Bounds are 24.43 wide, with the rear overhang at -7.25 and the bottom step at 7.9.
+- **Slots:** 10, so 10 draws.
+  - v1's six: `cb_wall`, `cb_roof`, `cb_brick`, `cb_trim`, `cb_glass`, `cb_door`.
+  - The lamp kit's two: `lamp_metal`, `lamp_glow`.
+  - Two new: `cb_shutter` (pine) and `cb_awning` (sunset orange).
+- **Triangles:** 15,380 as the game builds it; the budget is raised to 16,000. The building is drawn once a scene.
+
+### Colliders (`src/sim/clubhouse.ts`, shared by free drive)
+
+| Shape | Extent | Top | Notes |
+|---|---|---|---|
+| Ground floor block | x ±10, z -7..4 | 4.45 | |
+| Porch | x ±12, z -7..7 | 3.6 | Over the whole plinth, as before |
+| Upper storey | x ±8, z -6.5..2.5 | 7.45 | |
+| Roof | x ±5.95, z -4.45..0.45 | 10.28 | One box over the middle half of the hip |
+| Steps | | 0.6 | Unchanged |
+| Ramp | x 3.8–11, z 7.025–7.875 | 0.6 | |
+| Flagpole | cylinder r 0.22 | 9.2 | |
+
+- The sight-line blocker rises from 6.4 to the ridge, 10.28.
+- The arena's determinism fingerprint was re-recorded for this change (`arenaGolden.test.ts`).

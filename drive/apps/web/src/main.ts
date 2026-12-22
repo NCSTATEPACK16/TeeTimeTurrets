@@ -19,6 +19,7 @@ import { WaterPanel } from './debug/waterPanel';
 import { envConfig } from './env/envConfig';
 import { addLights } from './env/lights';
 import { createHoleFlags } from './env/holeFlags';
+import { createClubhouse } from './env/clubhouse';
 import { createTeeSigns } from './env/teeSigns';
 import { createTrees } from './env/trees';
 import { skyColor, waterUniforms } from './env/oceanWaves';
@@ -34,6 +35,9 @@ import { createTerrainMaterial, createTerrainWireframeMaterial } from './terrain
 import { Hud } from './ui/hud';
 import { MenuFlow } from './ui/menuFlow';
 import { Menus } from './ui/menus';
+import { CourseMap } from './ui/courseMap';
+import { clubhouseSite } from './level/clubhouseSite';
+import { HoleLocator } from './level/holeLocator';
 import { FrameStats } from './ui/stats';
 import { CartView } from './vehicle/CartView';
 import type { CartTuning } from './vehicle/cartTuning';
@@ -125,6 +129,9 @@ async function main(): Promise<void> {
     const holeFlags = createHoleFlags(level.holes.holes, sim.heights);
     const teeSigns = createTeeSigns(level.holes.holes, level.paths.paths, sim.heights, sim.paths);
     scene.add(holeFlags.group, teeSigns.group);
+    const site = clubhouseSite(level.course.id);
+    const clubhouse = site ? createClubhouse(site, sim.heights) : null;
+    if (clubhouse) scene.add(clubhouse.group);
     void holeFlags.paintFaces();
     void teeSigns.paintFaces();
     // Free drive loads one level per page, so leaving the page is the level's teardown.
@@ -133,6 +140,7 @@ async function main(): Promise<void> {
       () => {
         holeFlags.dispose();
         teeSigns.dispose();
+        clubhouse?.dispose();
       },
       { once: true },
     );
@@ -160,6 +168,18 @@ async function main(): Promise<void> {
     const stepper = new FixedStepper(FIXED_DT, physicsConfig.maxSubsteps);
     const stats = new FrameStats();
     const hud = new Hud(hudRoot, backend, settings.debug);
+    const holeLocator = new HoleLocator(level.holes.holes);
+    const courseMap = new CourseMap(
+      {
+        grid: level.grid,
+        material: level.material,
+        materials: level.course.materials,
+        holes: level.holes.holes,
+        clubhouse: site,
+      },
+      hud.mapSlot,
+      hudRoot,
+    );
     const audio = new CartAudio(window);
     const particles = new Particles();
     scene.add(particles.mesh);
@@ -247,6 +267,7 @@ async function main(): Promise<void> {
       const controls = input.poll();
       if (controls.mode) setMode(nextMode(sim.mode.name));
       if (controls.honk) audio.honk();
+      if (controls.map) courseMap.toggleFull();
       if (controls.reset) {
         sim.reset();
         snapAll();
@@ -305,12 +326,16 @@ async function main(): Promise<void> {
 
       pipeline.render();
       stats.frame(now, frameMs, physicsMs, renderer.info.render.drawCalls, renderer.info.render.triangles);
+      const hole = holeLocator.locate(drawPos.x, drawPos.z);
       hud.update(frameSeconds, cart.forwardSpeed(), wheels, stats, {
         modeLabel: sim.mode.label,
         modeName: sim.mode.name,
         boost: cart.tuning.boost.enabled ? cart.boostMeter() : null,
         resetOffered: cart.resetSuggested(),
+        hole,
       });
+      const fwd = cart.forward();
+      courseMap.update(frameSeconds, { x: drawPos.x, z: drawPos.z, forwardX: fwd.x, forwardZ: fwd.z, hole });
       handle.frames++;
     });
 

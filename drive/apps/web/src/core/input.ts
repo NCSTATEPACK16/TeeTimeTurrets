@@ -7,6 +7,8 @@ export interface Controls extends VehicleInput {
   mode: boolean;
   /** Sound the horn (Turrets' H-key honk). */
   honk: boolean;
+  /** Open or close the full course map. */
+  map: boolean;
 }
 
 export const IDLE: Controls = Object.freeze({
@@ -18,6 +20,7 @@ export const IDLE: Controls = Object.freeze({
   reset: false,
   mode: false,
   honk: false,
+  map: false,
 });
 
 /** The subset of the Gamepad API the game reads; real Gamepad objects satisfy it. */
@@ -41,6 +44,7 @@ export function readKeyboard(keys: ReadonlySet<string>): Controls {
     reset: anyDown(keys, k.reset),
     mode: anyDown(keys, k.mode),
     honk: anyDown(keys, k.honk),
+    map: anyDown(keys, k.map),
   };
 }
 
@@ -65,6 +69,7 @@ export function readGamepad(pad: GamepadLike | null | undefined): Controls {
     reset: pressed(g.resetButton),
     mode: pressed(g.modeButton),
     honk: pressed(g.honkButton),
+    map: pressed(g.mapButton),
   };
 }
 
@@ -80,12 +85,13 @@ export function mergeControls(...sources: Controls[]): Controls {
     out.reset ||= s.reset;
     out.mode ||= s.mode;
     out.honk ||= s.honk;
+    out.map ||= s.map;
   }
   return out;
 }
 
 /**
- * Listens to the keyboard and polls gamepads. `reset`, `mode` and `honk` fire once per press. A key
+ * Listens to the keyboard and polls gamepads. `reset`, `mode`, `honk` and `map` fire once per press. A key
  * pressed and released between two polls (a quick tap on a slow frame) still counts once.
  */
 export class InputManager {
@@ -95,6 +101,7 @@ export class InputManager {
   private resetHeld = false;
   private modeHeld = false;
   private honkHeld = false;
+  private mapHeld = false;
   private readonly onDown = (e: KeyboardEvent) => {
     if (isBound(e.code)) e.preventDefault();
     this.keys.add(e.code);
@@ -124,10 +131,12 @@ export class InputManager {
     const resetEdge = merged.reset && !this.resetHeld;
     const modeEdge = merged.mode && !this.modeHeld;
     const honkEdge = merged.honk && !this.honkHeld;
+    const mapEdge = merged.map && !this.mapHeld;
     this.resetHeld = merged.reset;
     this.modeHeld = merged.mode;
     this.honkHeld = merged.honk;
-    return { ...merged, reset: resetEdge, mode: modeEdge, honk: honkEdge };
+    this.mapHeld = merged.map;
+    return { ...merged, reset: resetEdge, mode: modeEdge, honk: honkEdge, map: mapEdge };
   }
 
   dispose(): void {
