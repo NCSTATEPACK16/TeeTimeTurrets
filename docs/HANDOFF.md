@@ -1,5 +1,41 @@
 # Handoff — next session
 
+## Pick up here (22 Dec 2026): the nine-hole run, stage 1 (a three-hole prototype)
+
+**Branch `claude/keen-bardeen-noeid7`, from `main` at `759ee4b` (#114). It waits on the user's
+play-test. Stage 2 is not planned until they have played it.**
+
+An arcade mode on the real course, behind `?run=1` (the title is unchanged without it). Each hole is
+the last 120 m or so up to a green: three waves of gophers that fight back, a 12 s cup shot for a
+stroke, one of three upgrades, then straight on to the next. The boss, Big Gus, is the third hole.
+`?run=1&hole=3` starts at him. It pays no coins.
+
+| Where | What |
+|---|---|
+| `src/sim/run/runConfig.ts` | Every number to tune: holes, waves, par times, gophers, boss. |
+| `src/sim/run/runDirector.ts` | The phases, waves, hits, mulligans, cup, score. `Sim.run`, null in every other mode. |
+| `src/sim/run/critters.ts`, `boss.ts` | Runner, digger, thrower and their thrown balls; the boss's cycle. No Rapier bodies. |
+| `src/sim/run/perks.ts`, `cover.ts` | The eight upgrades; seeded cover, solid through `staticShapes`. |
+| `src/render/runCritters.ts`, `runCover.ts` | Instanced gophers by hat, warning rings, boss; cover, mown stripes, cup beacon. |
+| `src/ui/runHud.ts`, `runPick.ts`, `run.css` | The strip and boss bar; the upgrade cards (mouse, 1-2-3, pad). |
+
+- Randomness is its own channel (9) and nothing is built in a battle: the arena golden is unchanged.
+- The rival cart is rig 1, kept dead with an infinite respawn timer until its wave.
+- The run keeps its own nav graph (`navGraphFor(…, "run")`), since its cover would reroute battle bots.
+- Smoke check: `src/sim/run/runDirector.test.ts` (about 10 s) plays hole 1 on the shipped course.
+- **Not judged yet:** fun, difficulty and frame rate on a real GPU. Aim help and the caddie only see
+  carts, so they do not help against gophers.
+
+Later stages, each with its own plan after the play-test: nine holes; the cover and stripes on the
+main course; iPad touch controls; iPhone and the App Store.
+
+**Play-test list (60 s or less each):**
+- [ ] `?run=1`, hole 1: are the waves fun, and can you tell the three gophers apart?
+- [ ] Sink the cup shot and pick an upgrade: does hole 2 feel different with it?
+- [ ] `?run=1&hole=3`: can you read the boss's attacks before they land?
+
+## Before that (19 Dec 2026): PR #112, merged
+
 ## Pick up here (19 Dec 2026): the aim help (shooting step 3), and first to 8 in Target Range
 
 **Branch `claude/charming-sagan-73uk1y`, from `main` at `c3734c8` (#111). Draft PR #112 waits on

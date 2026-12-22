@@ -109,6 +109,15 @@ clubhouse; until now no document contained the idea that the game has screens at
 | 47 | Match lobby | **→ Phase 5** | Image 12. Mode tabs, two team columns of ready-slots, region/ping. Novel only if the screen manager and mode set don't already exist — which is the point of building both earlier. |
 | 48 | Coin economy | **→ Phase 3.5** | Earnings from #45's four tiles, spent on #16c. Price tire type as a stat, not a skin. |
 
+## Nine-hole run
+
+| # | Item | Status | Notes |
+|---|---|---|---|
+| 50 | Three-hole prototype with a boss, `?run=1` | **PLAY-TEST** (22 Dec) | `src/sim/run/`. PC and pad only. |
+| 51 | Full run: nine holes, a ride card, coins, best score | IDEA | Only six of the course's greens are inside the arena zone; the other holes need the zone and nav widened. |
+| 52 | The run's cover and mown stripes on the main course | IDEA | Whatever the play-test likes. |
+| 53 | Aim help and caddie against gophers | IDEA | `sim/assist.ts` only considers carts. |
+
 ## Platform
 
 | # | Item | Status | Notes |
